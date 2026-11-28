@@ -6,12 +6,7 @@ import { hasPermission } from "../../../../../packages/contracts/src/permissions
 import { BotLinkPanel } from "../../MessengerButtons";
 import { WorkerMeters } from "../operations/WorkerMeters";
 import { ticketStatusOptions } from "../../projectData";
-import {
-  formatDateTime,
-  getSlaState,
-  getTicketStatusLabel,
-} from "../../shared/format";
-import { type TicketFilter } from "../../shared/types";
+import { getSlaState, getTicketStatusLabel } from "../../shared/format";
 import { Button, IconButton } from "../../ui";
 import { ServiceStatusFilter } from "./ServiceStatusFilter";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
@@ -20,8 +15,10 @@ import { Register } from "../business/Register";
 import { ActionIcon } from "../business/ActionIcon";
 import { TicketRecord } from "./ManagerTicketDetail";
 import { TicketCreateFields } from "./TicketCreateFields";
+import { NotificationList } from "../dashboard/NotificationList";
 import "./workspace.css";
 import "./mobile-service.css";
+import "../../ui/personal-register.css";
 
 type ServiceView =
   "list" | "create" | "readings" | "messengers" | "notifications";
@@ -39,9 +36,7 @@ export function Service() {
     selectedTicketId,
     setSelectedTicketId,
     tickets,
-    ui,
     overview,
-    openNotification,
     serviceRecordId,
     setServiceRecordId,
     readingNotification,
@@ -52,16 +47,22 @@ export function Service() {
   const [navHost, setNavHost] = useState<HTMLElement | null>(null);
   const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null);
   const [titleHost, setTitleHost] = useState<HTMLElement | null>(null);
+  const [backHost, setBackHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (isWorker) {
-      setNavHost(document.getElementById("personal-worker-nav"));
-      setHeaderHost(document.getElementById("personal-worker-header-actions"));
-      setTitleHost(document.getElementById("personal-worker-title"));
-    }
+    setNavHost(
+      isWorker ? document.getElementById("personal-worker-nav") : null,
+    );
+    setHeaderHost(document.getElementById("personal-service-header-actions"));
+    setTitleHost(document.getElementById("personal-service-title"));
+    setBackHost(document.getElementById("personal-service-back"));
   }, [isWorker]);
   const [view, setView] = useState<ServiceView>(() => {
     try {
-      return (sessionStorage.getItem(key) as ServiceView) || "list";
+      const saved = sessionStorage.getItem(key) as ServiceView;
+      return saved === "notifications" &&
+        window.matchMedia("(max-width: 760px)").matches
+        ? "list"
+        : saved || "list";
     } catch {
       return "list";
     }
@@ -88,9 +89,6 @@ export function Service() {
   useEffect(() => {
     if (readingNotification && canReadings) setView("readings");
   }, [readingNotification?.requestId, canReadings]);
-  const unreadCount = overview.notifications.filter(
-    (item) => item.unread,
-  ).length;
   useEffect(() => {
     try {
       sessionStorage.setItem(key, activeView);
@@ -138,7 +136,7 @@ export function Service() {
       className={`mvp-page service-workspace${isWorker ? " service-workspace--worker" : ""}`}
     >
       <div hidden={Boolean(serviceRecordId)}>
-        <div className={isWorker ? "service-desktop-navigation" : undefined}>
+        <div className="service-desktop-navigation">
           <WorkspaceTabs
             idPrefix={prefix}
             label="Мои заявки: разделы"
@@ -152,7 +150,7 @@ export function Service() {
         </div>
         <section
           {...panel("list")}
-          className="workspace-surface service-list-panel"
+          className="workspace-surface service-list-panel personal-register"
         >
           <Register
             title={isWorker ? "Мои задания" : "Мои заявки"}
@@ -191,16 +189,6 @@ export function Service() {
                   })),
                 ]}
               />
-            }
-            action={
-              canCreate ? (
-                <IconButton
-                  label="Создать заявку"
-                  onClick={() => setView("create")}
-                >
-                  <ActionIcon name="plus" />
-                </IconButton>
-              ) : undefined
             }
             columns={[
               {
@@ -292,34 +280,9 @@ export function Service() {
         {
           <section
             {...panel("notifications")}
-            className="workspace-surface service-notifications"
+            className="service-notifications"
           >
-            <h3>{ui.notifications}</h3>
-            <div className="notification-stack">
-              {overview.notifications.length > 0 ? (
-                overview.notifications.map((item) => (
-                  <Button
-                    variant="plain"
-                    className={`notification-card notification-card--${item.tone}`}
-                    key={item.id}
-                    onClick={() => void openNotification(item)}
-                    type="button"
-                  >
-                    <div className="notification-card-top">
-                      <span className="notification-dot" />
-                      <strong>{item.title}</strong>
-                    </div>
-                    <p>{item.message}</p>
-                    <small>
-                      {formatDateTime(item.createdAt, locale)} ·{" "}
-                      {item.unread ? "Не прочитано" : "Прочитано"}
-                    </small>
-                  </Button>
-                ))
-              ) : (
-                <div className="empty-state">{ui.noNotifications}</div>
-              )}
-            </div>
+            <NotificationList />
           </section>
         }
       </div>
@@ -344,35 +307,38 @@ export function Service() {
             </IconButton>
           </section>
         ))}
-      {isWorker &&
-        titleHost &&
+      {titleHost &&
         createPortal(
           <span>
             {serviceRecordId
-              ? "Задание"
+              ? isWorker
+                ? "Задание"
+                : "Заявка"
               : items.find((item) => item.id === activeView)?.label}
           </span>,
           titleHost,
         )}
-      {isWorker &&
+      {canCreate &&
+        activeView === "list" &&
+        !serviceRecordId &&
         headerHost &&
         createPortal(
           <IconButton
-            label="Уведомления"
-            className="worker-notifications-button"
-            aria-pressed={!serviceRecordId && activeView === "notifications"}
-            aria-describedby={unreadCount > 0 ? `${prefix}-unread` : undefined}
-            onClick={() => selectView("notifications")}
+            label="Создать заявку"
+            onClick={() => selectView("create")}
           >
-            <NavigationIcon name="notifications" />
-            {unreadCount > 0 && (
-              <small id={`${prefix}-unread`}>
-                <span className="worker-unread-label">Непрочитанных: </span>
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </small>
-            )}
+            <ActionIcon name="plus" />
           </IconButton>,
           headerHost,
+        )}
+      {activeView === "create" &&
+        !serviceRecordId &&
+        backHost &&
+        createPortal(
+          <IconButton label="Вернуться к моим заявкам" onClick={backToList}>
+            <ActionIcon name="back" />
+          </IconButton>,
+          backHost,
         )}
       {isWorker &&
         navHost &&

@@ -1,0 +1,47 @@
+@media (max-width: 760px) {
+  .personal-register
+    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 8px;
+    align-items: center;
+  }
+  .personal-register
+    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child)
+    > .filter-bar-controls {
+    display: contents;
+  }
+  .personal-register
+    .filter-bar-main:has(> .filter-bar-actions)
+    > .filter-bar-controls
+    > .filter-search:first-child {
+    grid-column: 1 / -1;
+    max-width: none;
+    padding-inline-end: 0;
+  }
+  .personal-register
+    .filter-bar-main
+    .filter-bar-controls
+    > .service-status-filter:nth-child(even):last-child {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .personal-register
+    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child)
+    > .filter-bar-actions {
+    position: static;
+    inset: auto;
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .personal-register .service-status-filter__chip.ui-button {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .personal-register .service-status-filter__chip > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

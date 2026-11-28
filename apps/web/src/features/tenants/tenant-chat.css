@@ -62,7 +62,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
 }
 .tenant-chat .personal-chat-heading {
   align-items: center;
@@ -78,7 +78,7 @@
 }
 .tenant-chat .personal-chat-heading .record-number {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
 }
 .tenant-chat .personal-chat-heading h2 {
@@ -102,74 +102,8 @@
 .tenant-chat .personal-chat-thread {
   gap: 0;
 }
-.tenant-chat.personal-chat .mvp-chat-body {
-  flex: 1 1 0;
-  min-height: 0;
-  max-height: none;
-  gap: 8px;
-  padding: 12px;
-  overscroll-behavior: contain;
-  background: var(--primary-50);
-}
-.tenant-chat .tenant-chat-day {
-  flex: 0 0 auto;
-  align-self: center;
-  margin: 4px 0;
-  color: var(--ui-muted);
-  font-size: 12px;
-  line-height: 18px;
-}
-.tenant-chat.personal-chat .mvp-chat-message {
-  flex: 0 0 auto;
-  align-self: flex-start;
-  max-width: min(86%, 64ch);
-  gap: 4px;
-  padding: 9px 12px;
-  border: 1px solid var(--ui-border);
-  background: var(--ui-surface);
-  --chat-text: var(--ui-text);
-  --chat-meta: var(--ui-muted);
-}
-.tenant-chat.personal-chat .mvp-chat-message--outgoing {
-  align-self: flex-end;
-  border-color: var(--line-soft);
-  background: var(--line-soft);
-}
-.tenant-chat .mvp-chat-message strong {
-  gap: 6px;
-  font-size: 11px;
-  line-height: 16px;
-}
 .tenant-chat .tenant-chat-message-channel {
   font-weight: 400;
-}
-.tenant-chat .mvp-chat-body .mvp-chat-message > p {
-  font-size: 14px;
-  line-height: 21px;
-}
-.tenant-chat .mvp-chat-message small {
-  justify-self: end;
-  font-size: 10px;
-  line-height: 14px;
-}
-.tenant-chat.personal-chat .mvp-chat-form {
-  gap: 8px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--ui-border);
-  background: var(--ui-surface);
-}
-.tenant-chat.personal-chat .mvp-chat-form textarea {
-  height: 44px;
-  min-height: 44px;
-  max-height: 112px;
-  padding: 10px 12px;
-  resize: none;
-  font-size: 14px;
-  line-height: 22px;
-}
-.tenant-chat .mvp-chat-form .ui-icon-button {
-  width: 44px;
-  height: 44px;
 }
 @media (max-width: 1080px) {
   .tenant-chat .personal-chat-heading .personal-chat-back {
@@ -178,8 +112,8 @@
 }
 @media (max-width: 359px) {
   .tenant-chat .personal-chat-heading,
-  .tenant-chat.personal-chat .mvp-chat-body,
-  .tenant-chat.personal-chat .mvp-chat-form {
+  .tenant-chat .conversation-body,
+  .tenant-chat .conversation-compose {
     padding-inline: 10px;
   }
   .tenant-chat .personal-chat-list .status-pill {

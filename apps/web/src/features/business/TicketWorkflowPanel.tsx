@@ -184,10 +184,12 @@ export function TicketWorkflowView({
   model,
   section,
   workFooter,
+  workDescription,
 }: {
   model: WorkflowModel;
   section: TicketWorkflowSection;
   workFooter?: ReactNode;
+  workDescription?: ReactNode;
 }) {
   const {
     ticketId,
@@ -213,12 +215,15 @@ export function TicketWorkflowView({
   return (
     <section className="ticket-workflow">
       <Feedback {...resource} />
+      {shows("work") && workDescription}
       {w && (
         <>
           {shows("work") && (
             <>
               <div className="register-heading">
-                <h3>{states[w.state]}</h3>
+                {!["registered", "assigned"].includes(w.state) && (
+                  <h3>{states[w.state]}</h3>
+                )}
                 {w.paid && (
                   <strong>
                     {w.amount === null
@@ -292,7 +297,7 @@ export function TicketWorkflowView({
                   </div>
                 </dl>
               )}
-              <div className="mvp-actions">
+              <div className="mvp-actions ticket-execute-actions">
                 {w.state === "awaiting_approval" &&
                   resource.data.capabilities.approve && (
                     <>
@@ -307,9 +312,12 @@ export function TicketWorkflowView({
                           ? "Стоимость доступна согласующему"
                           : money(w.amount)}
                       </Button>
-                      <Button onClick={() => setReasonAction("decline")}>
-                        Отклонить стоимость
-                      </Button>
+                      <IconButton
+                        label="Отклонить стоимость"
+                        onClick={() => setReasonAction("decline")}
+                      >
+                        <ActionIcon name="close" />
+                      </IconButton>
                     </>
                   )}
                 {["registered", "assigned"].includes(w.state) && worker && (
@@ -326,12 +334,13 @@ export function TicketWorkflowView({
                 ) &&
                   worker &&
                   ticket?.assignedTo === user.id && (
-                    <Button
+                    <IconButton
+                      label="Отказаться от задания"
                       busy={resource.busy}
                       onClick={() => setReasonAction("refuse")}
                     >
-                      Отказаться от задания
-                    </Button>
+                      <ActionIcon name="close" />
+                    </IconButton>
                   )}
                 {w.state === "in_progress" && worker && (
                   <>
@@ -342,9 +351,12 @@ export function TicketWorkflowView({
                     >
                       Передать на приемку
                     </Button>
-                    <Button onClick={() => setReasonAction("pause")}>
-                      Приостановить
-                    </Button>
+                    <IconButton
+                      label="Приостановить"
+                      onClick={() => setReasonAction("pause")}
+                    >
+                      <ActionIcon name="pause" />
+                    </IconButton>
                   </>
                 )}
                 {w.state === "paused" && worker && (
@@ -365,9 +377,12 @@ export function TicketWorkflowView({
                     >
                       Принять результат
                     </Button>
-                    <Button onClick={() => setReasonAction("return")}>
-                      Вернуть с замечанием
-                    </Button>
+                    <IconButton
+                      label="Вернуть с замечанием"
+                      onClick={() => setReasonAction("return")}
+                    >
+                      <ActionIcon name="back" />
+                    </IconButton>
                   </>
                 )}
                 {w.state === "accepted" && worker && (

@@ -17,6 +17,7 @@ export function ActionIcon({
     | "document"
     | "key"
     | "power"
+    | "pause"
     | "check"
     | "link"
     | "send"
@@ -89,6 +90,7 @@ export function ActionIcon({
       </>
     ),
     power: <path d="M12 2v10M6 5a9 9 0 1 0 12 0" />,
+    pause: <path d="M8 5v14M16 5v14" />,
     check: <path d="m4 12 5 5L20 6" />,
     link: (
       <path d="m10 13 4-4M8 15l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 9l1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" />

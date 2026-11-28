@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { LoginPage } from "../features/auth/LoginPage";
 import { isRoleAllowedInApp } from "../mobile-product";
 import { usePushNotifications } from "../platform/push";
@@ -8,17 +9,28 @@ import { OutboxBanner } from "../features/shell/OutboxBanner";
 import { QUEUED_MESSAGE } from "../platform/outbox";
 import { Section } from "../features/shell/Section";
 import { Button, IconButton } from "../ui";
-import { SidePanel } from "../ui/SidePanel";
+import { SidePanelPlacementProvider } from "../ui/SidePanel";
+import { AccountMenu } from "../features/shell/AccountMenu";
+import { RoleAvatar } from "../ui/RoleAvatar";
 import { NavigationIcon } from "../features/shell/NavigationIcon";
 import { useWorkspaceContext } from "./WorkspaceContext";
 import "./personal-shell.css";
 export function WorkspaceRouter() {
+  const [accountCloseRequest, setAccountCloseRequest] = useState(0);
+  const [compactPanels, setCompactPanels] = useState(
+    () => window.matchMedia("(max-width: 1080px)").matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1080px)");
+    const update = () => setCompactPanels(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const {
     bootstrapping,
     t,
     isManagerShell,
     productBrand,
-    mobileMenuButton,
     mobileNavOpen,
     setMobileNavOpen,
     visibleSections,
@@ -44,6 +56,8 @@ export function WorkspaceRouter() {
       ? session.token
       : undefined,
     (target) => {
+      setAccountCloseRequest((value) => value + 1);
+      setMobileNavOpen(false);
       if (target.inboxItem)
         void openNotification({
           ...target.inboxItem,
@@ -69,7 +83,7 @@ export function WorkspaceRouter() {
       </main>
     );
   if (isManagerShell) {
-    return <ManagerShell />;
+    return <ManagerShell accountCloseRequest={accountCloseRequest} />;
   }
   const sectionIcons = {
     overview: "dashboard",
@@ -89,187 +103,155 @@ export function WorkspaceRouter() {
         : section === "leases"
           ? "Аренда"
           : t.nav[section];
-  const initials = session.user.fullName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toLocaleUpperCase();
   const hasWorkerNav = session.user.role === "worker";
   const hasPersonalNav = hasWorkerNav || visibleSections.length > 1;
   return (
-    <main
-      className="workspace-shell personal-shell"
-      data-workspace-role={session.user.role}
-      data-workspace-section={activeWorkspaceSection}
-      data-personal-nav={hasPersonalNav || undefined}
-    >
-      <header className="mobile-app-bar">
-        <h1>
-          <span className="personal-header-title-fallback">{sectionTitle}</span>
-          {hasWorkerNav && <span id="personal-worker-title" />}
-        </h1>
-        {hasWorkerNav && <div id="personal-worker-header-actions" />}
-        {/* Sections are in the bottom bar (or there is only one), so the
-            header button opens the profile with sign-out. */}
-        <IconButton
-          label={mobileNavOpen ? "Закрыть профиль" : "Профиль"}
-          ref={mobileMenuButton}
-          className="mobile-menu-button mobile-account-button"
-          aria-haspopup="dialog"
-          aria-expanded={mobileNavOpen}
-          onClick={() => setMobileNavOpen(!mobileNavOpen)}
-        >
-          {mobileNavOpen ? (
-            <NavigationIcon name="close" />
-          ) : (
-            <span className="personal-account__avatar">{initials}</span>
+    <SidePanelPlacementProvider value={compactPanels ? "bottom" : "side"}>
+      <main
+        className="workspace-shell personal-shell"
+        data-workspace-role={session.user.role}
+        data-workspace-section={activeWorkspaceSection}
+        data-personal-nav={hasPersonalNav || undefined}
+      >
+        <header className="mobile-app-bar">
+          {activeWorkspaceSection === "service" && (
+            <span id="personal-service-back" />
           )}
-        </IconButton>
-      </header>
-      {mobileNavOpen && (
-        <SidePanel
-          title="Профиль"
-          placement="bottom"
-          onClose={() => setMobileNavOpen(false)}
-        >
-          <div className="personal-profile">
-            <span className="personal-account__avatar" aria-hidden="true">
-              {initials}
+          <h1>
+            <span className="personal-header-title-fallback">
+              {sectionTitle}
             </span>
+            {activeWorkspaceSection === "service" && (
+              <span id="personal-service-title" />
+            )}
+          </h1>
+          {activeWorkspaceSection === "service" && (
+            <span id="personal-service-header-actions" />
+          )}
+          <AccountMenu closeRequest={accountCloseRequest} />
+        </header>
+        <aside id="workspace-navigation" className="sidebar">
+          <div className="sidebar-brand">
+            <strong>{productBrand.name}</strong>
+            <span>{productBrand.subtitle}</span>
+          </div>
+
+          <nav className="sidebar-nav" aria-label="Разделы приложения">
+            {visibleSections.map((section) => (
+              <Button
+                variant="plain"
+                className={
+                  activeWorkspaceSection === section
+                    ? "nav-button nav-button--active"
+                    : "nav-button"
+                }
+                key={section}
+                aria-current={
+                  activeWorkspaceSection === section ? "page" : undefined
+                }
+                onClick={() => {
+                  setSelectedSection(section);
+                  setMobileNavOpen(false);
+                }}
+                type="button"
+              >
+                <NavigationIcon name={sectionIcons[section]} />
+                <span>{sectionLabel(section)}</span>
+                {section === "service" ? (
+                  <small>{openTicketCount}</small>
+                ) : null}
+                {section === "leases" ? (
+                  <small>
+                    {isTenant
+                      ? overview.leases.length
+                      : overview.expiringLeaseCount}
+                  </small>
+                ) : null}
+              </Button>
+            ))}
+          </nav>
+
+          <div className="sidebar-footer personal-account">
+            <RoleAvatar role={session.user.role} size={32} />
             <div className="personal-account__identity">
               <strong>{session.user.fullName}</strong>
-              <small>{t.roles[session.user.role]}</small>
+              <small>
+                {t.roles[session.user.role]} ·{" "}
+                {selectedProperty?.name ?? productBrand.name}
+              </small>
             </div>
+            <IconButton label={t.topbar.logout} onClick={handleLogout}>
+              <NavigationIcon name="logout" />
+            </IconButton>
           </div>
-          <Button className="personal-profile-signout" onClick={handleLogout}>
+          <Button className="personal-signout" onClick={handleLogout}>
             <NavigationIcon name="logout" />
             {locale === "ru" ? "Выйти из аккаунта" : "Sign out"}
           </Button>
-        </SidePanel>
-      )}
-      <aside id="workspace-navigation" className="sidebar">
-        <div className="sidebar-brand">
-          <strong>{productBrand.name}</strong>
-          <span>{productBrand.subtitle}</span>
-        </div>
+        </aside>
 
-        <nav className="sidebar-nav" aria-label="Разделы приложения">
-          {visibleSections.map((section) => (
-            <Button
-              variant="plain"
-              className={
-                activeWorkspaceSection === section
-                  ? "nav-button nav-button--active"
-                  : "nav-button"
-              }
-              key={section}
-              aria-current={
-                activeWorkspaceSection === section ? "page" : undefined
-              }
-              onClick={() => {
-                setSelectedSection(section);
-                setMobileNavOpen(false);
-              }}
-              type="button"
-            >
-              <NavigationIcon name={sectionIcons[section]} />
-              <span>{sectionLabel(section)}</span>
-              {section === "service" ? <small>{openTicketCount}</small> : null}
-              {section === "leases" ? (
-                <small>
-                  {isTenant
-                    ? overview.leases.length
-                    : overview.expiringLeaseCount}
-                </small>
-              ) : null}
-            </Button>
-          ))}
-        </nav>
+        <section className="workspace-main" inert={mobileNavOpen || undefined}>
+          {activeWorkspaceSection !== "service" && (
+            <header className="ui-page-header">
+              <h1>{sectionTitle}</h1>
+            </header>
+          )}
 
-        <div className="sidebar-footer personal-account">
-          <span className="personal-account__avatar" aria-hidden="true">
-            {initials}
-          </span>
-          <div className="personal-account__identity">
-            <strong>{session.user.fullName}</strong>
-            <small>
-              {t.roles[session.user.role]} ·{" "}
-              {selectedProperty?.name ?? productBrand.name}
-            </small>
-          </div>
-          <IconButton label={t.topbar.logout} onClick={handleLogout}>
-            <NavigationIcon name="logout" />
-          </IconButton>
-        </div>
-        <Button className="personal-signout" onClick={handleLogout}>
-          <NavigationIcon name="logout" />
-          {locale === "ru" ? "Выйти из аккаунта" : "Sign out"}
-        </Button>
-      </aside>
+          <OfflineBanner />
+          <OutboxBanner
+            token={session.token}
+            ticketNumber={(id) =>
+              tickets.find((ticket) => ticket.id === id)?.number
+            }
+          />
+          {error && error !== QUEUED_MESSAGE ? (
+            <div className="banner banner--error" role="alert">
+              {error}
+            </div>
+          ) : null}
+          {notice ? (
+            <div className="banner banner--notice" role="status">
+              {notice}
+            </div>
+          ) : null}
+          {<DocumentPanel />}
 
-      <section className="workspace-main" inert={mobileNavOpen || undefined}>
-        {activeWorkspaceSection !== "service" && (
-          <header className="ui-page-header">
-            <h1>{sectionTitle}</h1>
-          </header>
+          {<Section />}
+        </section>
+        {hasWorkerNav && (
+          <div id="personal-worker-nav" inert={mobileNavOpen || undefined} />
         )}
-
-        <OfflineBanner />
-        <OutboxBanner
-          token={session.token}
-          ticketNumber={(id) =>
-            tickets.find((ticket) => ticket.id === id)?.number
-          }
-        />
-        {error && error !== QUEUED_MESSAGE ? (
-          <div className="banner banner--error" role="alert">
-            {error}
-          </div>
-        ) : null}
-        {notice ? (
-          <div className="banner banner--notice" role="status">
-            {notice}
-          </div>
-        ) : null}
-        {<DocumentPanel />}
-
-        {<Section />}
-      </section>
-      {hasWorkerNav && (
-        <div id="personal-worker-nav" inert={mobileNavOpen || undefined} />
-      )}
-      {!hasWorkerNav && hasPersonalNav && (
-        <nav
-          className="mobile-primary-nav personal-primary-nav"
-          aria-label="Быстрые переходы"
-          inert={mobileNavOpen || undefined}
-        >
-          {visibleSections.map((section) => (
-            <Button
-              key={section}
-              variant="plain"
-              type="button"
-              aria-current={
-                activeWorkspaceSection === section ? "page" : undefined
-              }
-              onClick={() => {
-                setSelectedSection(section);
-                setMobileNavOpen(false);
-              }}
-            >
-              <span className="personal-primary-nav__icon">
-                <NavigationIcon name={sectionIcons[section]} />
-                {section === "service" && openTicketCount > 0 && (
-                  <small>{openTicketCount}</small>
-                )}
-              </span>
-              <span>{sectionLabel(section)}</span>
-            </Button>
-          ))}
-        </nav>
-      )}
-    </main>
+        {!hasWorkerNav && hasPersonalNav && (
+          <nav
+            className="mobile-primary-nav personal-primary-nav"
+            aria-label="Быстрые переходы"
+            inert={mobileNavOpen || undefined}
+          >
+            {visibleSections.map((section) => (
+              <Button
+                key={section}
+                variant="plain"
+                type="button"
+                aria-current={
+                  activeWorkspaceSection === section ? "page" : undefined
+                }
+                onClick={() => {
+                  setSelectedSection(section);
+                  setMobileNavOpen(false);
+                }}
+              >
+                <span className="personal-primary-nav__icon">
+                  <NavigationIcon name={sectionIcons[section]} />
+                  {section === "service" && openTicketCount > 0 && (
+                    <small>{openTicketCount}</small>
+                  )}
+                </span>
+                <span>{sectionLabel(section)}</span>
+              </Button>
+            ))}
+          </nav>
+        )}
+      </main>
+    </SidePanelPlacementProvider>
   );
 }

@@ -1,0 +1,17 @@
+.readings-workspace--tenant .readings-submit-trigger {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+.readings-workspace--tenant .register-heading {
+  display: contents;
+}
+.readings-workspace--tenant .register-heading > h3,
+.readings-workspace--tenant .readings-filter-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

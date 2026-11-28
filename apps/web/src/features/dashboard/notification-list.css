@@ -1,0 +1,31 @@
+.notification-list .notification-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px;
+  white-space: normal;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.notification-list .notification-card-top {
+  align-items: baseline;
+  gap: 8px;
+}
+.notification-list .notification-card-top strong {
+  font-weight: 600;
+}
+.notification-list .notification-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.notification-list .notification-card small {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.notification-list .notification-card:not([data-unread]) .notification-dot {
+  background: var(--ui-border);
+}

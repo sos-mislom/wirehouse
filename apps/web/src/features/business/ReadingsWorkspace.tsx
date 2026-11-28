@@ -11,6 +11,10 @@ import {
   type FormEvent,
 } from "react";
 import "./readings-photo.css";
+import "./readings-personal.css";
+import "../../ui/personal-register.css";
+import { ServiceStatusFilter } from "../tickets/ServiceStatusFilter";
+import { isRequestCancelled } from "../../api/read-errors";
 import { cameraAccept } from "../../platform/photo";
 import { PhotoSourceSheet } from "../../platform/PhotoSourceSheet";
 import { deliverFile, isNativeApp } from "../../platform/native";
@@ -462,7 +466,15 @@ export function ReadingsWorkspace({
     setView("submissions");
     setStatus("");
     setPanel(null);
-    void resource.load();
+    resource.setError("");
+    void resource.load().catch((error: unknown) => {
+      if (!isRequestCancelled(error))
+        resource.setError(
+          error instanceof Error
+            ? error.message
+            : "Не удалось загрузить показание.",
+        );
+    });
     setReadingNotification(null);
   }, [readingNotification?.requestId]);
   useEffect(() => {
@@ -590,8 +602,24 @@ export function ReadingsWorkspace({
       });
   };
   return (
-    <section className="business-stack readings-workspace">
+    <section
+      className={`business-stack readings-workspace${user.role === "tenant" ? " readings-workspace--tenant personal-register" : ""}`}
+    >
       <Feedback {...resource} />
+      {user.role === "tenant" && canSubmit && (
+        <Button
+          className="readings-submit-trigger"
+          variant="primary"
+          onClick={() => {
+            resource.setError("");
+            setDirty(false);
+            setPanel("send");
+          }}
+        >
+          <ActionIcon name="upload" />
+          Передать показания
+        </Button>
+      )}
       {showPeriods && (
         <WorkspaceTabs
           idPrefix="readings-view"
@@ -615,7 +643,8 @@ export function ReadingsWorkspace({
             <Register
               title="Показания"
               action={
-                canSubmit || (onCreateMeter && canManagePeriods) ? (
+                (canSubmit && user.role !== "tenant") ||
+                (onCreateMeter && canManagePeriods) ? (
                   <div className="readings-actions">
                     {onCreateMeter && canManagePeriods && (
                       <IconButton
@@ -625,7 +654,7 @@ export function ReadingsWorkspace({
                         <ActionIcon name="plus" />
                       </IconButton>
                     )}
-                    {canSubmit && (
+                    {canSubmit && user.role !== "tenant" && (
                       <IconButton
                         label="Передать показание"
                         variant="primary"
@@ -672,9 +701,18 @@ export function ReadingsWorkspace({
                   label: "Показание",
                   render: (s) => (
                     <>
-                      {s.previous} → {s.value}
+                      {s.previous.toLocaleString("ru-RU", {
+                        maximumFractionDigits: 3,
+                      })}{" "}
+                      →{" "}
+                      {s.value.toLocaleString("ru-RU", {
+                        maximumFractionDigits: 3,
+                      })}
                       <small>
-                        Расход: {Number((s.value - s.previous).toFixed(3))}
+                        Расход:{" "}
+                        {(s.value - s.previous).toLocaleString("ru-RU", {
+                          maximumFractionDigits: 3,
+                        })}
                       </small>
                     </>
                   ),
@@ -703,19 +741,17 @@ export function ReadingsWorkspace({
                 },
               ]}
               filters={
-                <label>
-                  Решение
-                  <Select
-                    aria-label="Решение"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="">Все</option>
-                    <option value="pending">На проверке</option>
-                    <option value="accepted">Принято</option>
-                    <option value="rejected">Отклонено</option>
-                  </Select>
-                </label>
+                <ServiceStatusFilter
+                  label="Статус показания"
+                  value={status}
+                  onChange={setStatus}
+                  options={[
+                    { value: "", label: "Все статусы" },
+                    { value: "pending", label: "На проверке" },
+                    { value: "accepted", label: "Принято" },
+                    { value: "rejected", label: "Отклонено" },
+                  ]}
+                />
               }
             />
           </>

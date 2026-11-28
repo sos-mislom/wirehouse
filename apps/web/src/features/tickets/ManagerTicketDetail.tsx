@@ -1,4 +1,7 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MessageTime } from "../../ui/MessageTime";
+import { RoleAvatar } from "../../ui/RoleAvatar";
+import { useViewportSpace } from "../../ui/useViewportSpace";
 import { apiRequest } from "../../api/client";
 import { notificationCommentTarget } from "../../shared/notification-comment";
 import { ActionIcon } from "../business/ActionIcon";
@@ -18,6 +21,8 @@ import { TicketOperationsBlock } from "./TicketOperationsBlock";
 import { TicketPath } from "./TicketPath";
 import "./workspace.css";
 import "./mobile-service.css";
+import "./ticket-conversation.css";
+import "../../ui/conversation.css";
 
 const views = [
   { id: "work", label: "Работа" },
@@ -98,6 +103,11 @@ export function TicketRecord({
   const model = useTicketWorkflowModel(ticket.id);
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
   const [view, setView] = useState<View>(() => readView(storageKey));
+  const recordFrame = useRef<HTMLElement>(null);
+  const messageBody = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const followMessages = useRef(true);
+  useViewportSpace(recordFrame, view === "discussion");
   const [commentJump, setCommentJump] = useState<{
     requestId: string;
     message?: string;
@@ -158,11 +168,30 @@ export function TicketRecord({
       `ticket-comment-${commentToReveal.id}`,
     );
     if (!comment) return;
-    comment.scrollIntoView({ block: "center", behavior: "instant" });
+    const body = messageBody.current;
+    if (!body) return;
+    const box = comment.getBoundingClientRect();
+    body.scrollTop +=
+      box.top -
+      body.getBoundingClientRect().top -
+      (body.clientHeight - box.height) / 2;
+    followMessages.current =
+      body.scrollHeight - body.scrollTop - body.clientHeight < 64;
     comment.focus({ preventScroll: true });
     setCommentToReveal(null);
     setCommentJump(null);
   }, [commentToReveal, ticketComments, view, ticketNotification?.requestId]);
+  useLayoutEffect(() => {
+    if (view !== "discussion" || commentJump || ticketNotification) return;
+    const body = messageBody.current;
+    if (body && followMessages.current) body.scrollTop = body.scrollHeight;
+  }, [view, ticketComments.length, ticket.id]);
+  useLayoutEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(112, Math.max(44, input.scrollHeight))}px`;
+  }, [commentForm.content, view]);
   useEffect(() => {
     try {
       sessionStorage.setItem(storageKey, view);
@@ -242,7 +271,9 @@ export function TicketRecord({
     );
   return (
     <section
-      className={`mvp-page ticket-record${!isManagerShell ? " ticket-record--personal" : ""}${isWorker ? " ticket-record--worker" : ""}`}
+      className={`mvp-page ticket-record${!isManagerShell ? " ticket-record--personal" : ""}${isWorker ? " ticket-record--worker" : ""}${view === "discussion" ? " viewport-workspace" : ""}`}
+      ref={recordFrame}
+      data-record-view={view}
     >
       <header className="workspace-record-header ticket-record-header">
         <div className="ticket-record-heading">
@@ -278,6 +309,7 @@ export function TicketRecord({
           value={view}
           onChange={(id) => {
             setView(id as View);
+            if (id === "discussion") followMessages.current = true;
             window.scrollTo({ top: 0, behavior: "instant" });
           }}
         />
@@ -292,12 +324,14 @@ export function TicketRecord({
         />
         <div className="ticket-work-layout">
           <article className="workspace-surface ticket-work-main">
-            {ticket.description && (
-              <p className="ticket-description">{ticket.description}</p>
-            )}
             <TicketWorkflowView
               model={model}
               section="work"
+              workDescription={
+                ticket.description && (
+                  <p className="ticket-description">{ticket.description}</p>
+                )
+              }
               workFooter={
                 isWorker ? (
                   <section className="ticket-work-checklist">
@@ -399,24 +433,71 @@ export function TicketRecord({
         <TicketWorkflowView model={model} section="conditions" />
       </section>
 
-      <section
-        {...panel("discussion")}
-        className="workspace-surface ticket-discussion-panel"
-      >
-        <h3>Обсуждение заявки</h3>
+      <section {...panel("discussion")} className="ticket-discussion-panel">
+        <div
+          className="comment-list mvp-chat-body conversation-body"
+          ref={messageBody}
+          role="log"
+          aria-label={locale === "ru" ? "Сообщения заявки" : "Ticket messages"}
+          aria-live="polite"
+          tabIndex={0}
+          onScroll={(event) => {
+            const body = event.currentTarget;
+            followMessages.current =
+              body.scrollHeight - body.scrollTop - body.clientHeight < 64;
+          }}
+        >
+          {ticketComments.length ? (
+            ticketComments.map((comment) => (
+              <article
+                className={`comment-card mvp-chat-message conversation-message${comment.authorId === session.user.id ? " mvp-chat-message--outgoing conversation-message--outgoing" : ""}`}
+                key={comment.id}
+                id={`ticket-comment-${comment.id}`}
+                tabIndex={-1}
+              >
+                <strong
+                  className="conversation-author"
+                  title={comment.authorName ?? undefined}
+                >
+                  <RoleAvatar
+                    role={comment.authorRole ?? undefined}
+                    size={24}
+                  />
+                  <span>
+                    {comment.authorId === session.user.id
+                      ? locale === "ru"
+                        ? "Вы"
+                        : "You"
+                      : (comment.authorName ?? "—")}
+                  </span>
+                </strong>
+                <p>{comment.content}</p>
+                <MessageTime at={comment.createdAt} locale={locale} />
+              </article>
+            ))
+          ) : (
+            <div className="empty-state">{t.hints.commentEmpty}</div>
+          )}
+        </div>
         <form
-          className="comment-form ticket-comment-compose"
-          onSubmit={handleCommentSubmit}
+          className="comment-form ticket-comment-compose conversation-compose"
+          onSubmit={(event) => {
+            followMessages.current = true;
+            void handleCommentSubmit(event);
+          }}
         >
           <Textarea
+            ref={composer}
             name="content"
             aria-label={locale === "ru" ? "Комментарий" : "Comment"}
+            placeholder={locale === "ru" ? "Сообщение" : "Message"}
             onChange={handleFieldChange(setCommentForm)}
-            rows={3}
+            rows={1}
             value={commentForm.content}
           />
           <IconButton
             label={t.actions.addComment}
+            variant="primary"
             busy={busyAction === "ticket-comment"}
             disabled={!commentForm.content.trim()}
             type="submit"
@@ -424,28 +505,6 @@ export function TicketRecord({
             <ActionIcon name="send" />
           </IconButton>
         </form>
-        <div className="comment-list">
-          {ticketComments.length ? (
-            ticketComments.map((comment) => (
-              <article
-                className="comment-card"
-                key={comment.id}
-                id={`ticket-comment-${comment.id}`}
-                tabIndex={-1}
-              >
-                <div className="comment-meta">
-                  <strong>{comment.authorName ?? "—"}</strong>
-                  <time dateTime={comment.createdAt}>
-                    {formatDateTime(comment.createdAt, locale)}
-                  </time>
-                </div>
-                <p>{comment.content}</p>
-              </article>
-            ))
-          ) : (
-            <div className="empty-state">{t.hints.commentEmpty}</div>
-          )}
-        </div>
       </section>
 
       <section

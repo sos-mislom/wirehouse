@@ -2,17 +2,18 @@ import { useId, useState } from "react";
 import { Button, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { ActionIcon } from "../business/ActionIcon";
-import type { TicketFilter } from "../../shared/types";
 import "./service-status-filter.css";
 
-export function ServiceStatusFilter({
+export function ServiceStatusFilter<T extends string>({
   value,
   onChange,
   options,
+  label = "Статус заявки",
 }: {
-  value: TicketFilter;
-  onChange: (value: TicketFilter) => void;
-  options: { value: TicketFilter; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -23,9 +24,9 @@ export function ServiceStatusFilter({
     <div className="service-status-filter">
       <Select
         className="service-status-filter__desktop"
-        aria-label="Статус заявки"
+        aria-label={label}
         value={value}
-        onChange={(event) => onChange(event.target.value as TicketFilter)}
+        onChange={(event) => onChange(event.target.value as T)}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -35,7 +36,7 @@ export function ServiceStatusFilter({
       </Select>
       <Button
         className="service-status-filter__chip"
-        aria-label={`Статус заявки: ${current}`}
+        aria-label={`${label}: ${current}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
@@ -48,7 +49,7 @@ export function ServiceStatusFilter({
       </Button>
       {open && (
         <SidePanel
-          title="Статус заявки"
+          title={label}
           placement="bottom"
           onClose={() => setOpen(false)}
           footer={
@@ -67,7 +68,7 @@ export function ServiceStatusFilter({
           <div
             className="service-status-filter__options"
             role="radiogroup"
-            aria-label="Статус заявки"
+            aria-label={label}
           >
             {options.map((option) => (
               <label key={option.value}>

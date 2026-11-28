@@ -36,13 +36,14 @@
   flex-shrink: 0;
 }
 @media (max-width: 760px) {
-  .service-workspace--worker .service-desktop-navigation {
+  .service-workspace .service-desktop-navigation {
     display: none;
   }
-  .service-workspace--worker .service-list-panel .register-heading {
+  .service-workspace .service-list-panel .register-heading {
     display: contents;
   }
-  .service-workspace--worker .service-list-panel .register-heading h3 {
+  .service-workspace .service-list-panel .register-heading h3,
+  .service-workspace .service-create-panel > h3 {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -56,58 +57,9 @@
   .service-list-panel .register-heading {
     margin-bottom: 12px;
   }
-  .service-workspace
-    .service-list-panel
-    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px;
-    gap: 8px;
-    align-items: center;
-  }
-  .service-workspace
-    .service-list-panel
-    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child)
-    > .filter-bar-controls {
-    display: contents;
-  }
-  .service-workspace
-    .service-list-panel
-    .filter-bar-main:has(> .filter-bar-actions)
-    > .filter-bar-controls
-    > .filter-search:first-child {
-    grid-column: 1 / -1;
-    max-width: none;
-    padding-inline-end: 0;
-  }
-  .service-workspace
-    .service-list-panel
-    .filter-bar-controls
-    > .service-status-filter:last-child {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .service-workspace
-    .service-list-panel
-    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child)
-    > .filter-bar-actions {
-    position: static;
-    inset: auto;
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .service-list-panel .service-status-filter__chip.ui-button {
-    width: 100%;
-    min-height: 44px;
-    padding-inline: 12px;
-  }
-  .service-list-panel .service-status-filter__chip > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   .service-list-panel .register-table tbody tr {
-    padding: 16px;
-    margin-bottom: 12px;
+    padding: 12px;
+    margin-bottom: 8px;
   }
   .service-list-panel .register-table tbody td:not(:first-child) {
     display: none;
@@ -116,15 +68,15 @@
     padding: 0;
   }
   .service-list-panel .service-ticket-title {
-    gap: 6px;
+    gap: 4px;
   }
   .service-list-panel .service-ticket-title strong {
-    font-size: 16px;
-    line-height: 22px;
+    font-size: 14px;
+    line-height: 20px;
   }
   .service-ticket-mobile-summary {
     display: grid;
-    gap: 12px;
+    gap: 8px;
     margin-top: 2px;
   }
   .service-ticket-mobile-summary > span {

@@ -1,0 +1,9 @@
+.viewport-workspace {
+  height: var(--viewport-space, calc(100dvh - 164px));
+  min-height: 0;
+}
+.personal-shell[data-personal-nav] > .workspace-main:has(.viewport-workspace),
+.mvp-shell > .mvp-main:has(.viewport-workspace) {
+  padding-bottom: 0;
+  min-height: 0;
+}

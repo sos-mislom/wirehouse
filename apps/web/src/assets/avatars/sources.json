@@ -1,0 +1,93 @@
+{
+  "style": "Open Peeps",
+  "creator": "Pablo Stanley",
+  "license": "CC0-1.0",
+  "styleUrl": "https://www.dicebear.com/styles/open-peeps/",
+  "originalUrl": "https://www.openpeeps.com/",
+  "assets": [
+    {
+      "file": "admin-neutral.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-admin-neutral&head=medium1&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "8e7103b02837d148766eb3296068b4873e95cfcb7a7c083f275354aa85e335d0",
+      "bytes": 9061,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "admin-female.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-admin-female&head=bun2&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "b8d557b7969236b30dc67e38455cd7ccbd39276904ece633c338f1d7ddc6d2df",
+      "bytes": 12271,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "admin-male.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-admin-male&head=short4&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "6e8d4b9d6a55809c267b196c02fbdb006d78e5bb8a49a1e977cabaf436f1f681",
+      "bytes": 14913,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "manager-neutral.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-manager-neutral&head=short3&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "3add233cdcb721ae859cff37d36f240ce454b1f6d3fd9d9a951d329b527fe550",
+      "bytes": 10460,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "manager-female.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-manager-female&head=bun2&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "4471470b45272d8eaf5bb7f8415f4da66320de5a747c22dd36dbe2f493c855a6",
+      "bytes": 12271,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "manager-male.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-manager-male&head=short4&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "95fedcdf8e24f4c2ac7ce101da4e54ae29171617fa2ea358bc64f45bbfefaaeb",
+      "bytes": 14913,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "worker-neutral.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-worker-neutral&head=short2&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "3cc9a137e789208f6605924c5a128f56e1be6e8222774829d84d65c792ad9a51",
+      "bytes": 9613,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "worker-female.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-worker-female&head=bun2&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "613bd6a23b424cdbc2eb37c629fe1a9677be91a18729db5dc6658d2b9b43e360",
+      "bytes": 12271,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "worker-male.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-worker-male&head=short4&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "1fa5ace0a165eb978d240655af5f3ea981c409bfeb98dd25f8c4719ddbf0f6a5",
+      "bytes": 14913,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "tenant-neutral.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-tenant-neutral&head=medium3&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "f284cbd4702b1969ece541ddc2d31ae8045a31b8f33ee87bd8e0776f1006bfca",
+      "bytes": 10175,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "tenant-female.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-tenant-female&head=bun2&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "1db0d743efd3908ee19e24feba9b4faacf586a5a467f15ef93c3646b0a168405",
+      "bytes": 12271,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    },
+    {
+      "file": "tenant-male.svg",
+      "url": "https://api.dicebear.com/9.x/open-peeps/svg?seed=sklad-kontur-tenant-male&head=short4&face=calm&accessoriesProbability=0&facialHairProbability=0&maskProbability=0&clothingColor=8fa7df&backgroundColor=f1f5f3",
+      "sha256": "99b23341dd1986f4ab6dc4006ba4660456856c8bdf310903fbd16a5e09d6b130",
+      "bytes": 14913,
+      "changes": "clothing color adapted to the local graphite/route palette"
+    }
+  ]
+}

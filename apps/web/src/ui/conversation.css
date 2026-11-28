@@ -1,0 +1,110 @@
+.conversation-body.conversation-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  background: var(--primary-50);
+}
+.conversation-body > .conversation-message {
+  display: grid;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: min(86%, 64ch);
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+  --chat-text: var(--ui-text);
+  --chat-meta: var(--ui-muted);
+}
+.conversation-body > .conversation-message--outgoing {
+  align-self: flex-end;
+  border-color: var(--line-soft);
+  background: var(--line-soft);
+}
+.conversation-body > .conversation-message > p {
+  margin: 0;
+  color: var(--chat-text);
+  font-size: 14px;
+  line-height: 21px;
+  white-space: pre-wrap;
+}
+.conversation-body .conversation-message :is(strong, small, time) {
+  color: var(--chat-meta);
+  font-size: 12px;
+  line-height: 18px;
+}
+.conversation-message > strong {
+  gap: 6px;
+}
+.conversation-body .conversation-author {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.conversation-author > span {
+  flex: 1;
+  min-width: 0;
+}
+.conversation-author > .conversation-channel {
+  flex: 0 1 auto;
+  color: var(--ui-muted);
+  font-weight: 400;
+}
+.conversation-message > small {
+  justify-self: end;
+}
+.conversation-body .conversation-time {
+  display: block;
+  justify-self: end;
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.conversation-message .conversation-meta {
+  gap: 4px 12px;
+}
+.conversation-compose.conversation-compose {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+.conversation-compose.conversation-compose textarea {
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  max-height: 112px;
+  padding: 10px 12px;
+  resize: none;
+  font-size: 14px;
+  line-height: 22px;
+}
+.conversation-compose .ui-icon-button {
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 760px) {
+  .conversation-compose.conversation-compose textarea {
+    font-size: 16px;
+  }
+}

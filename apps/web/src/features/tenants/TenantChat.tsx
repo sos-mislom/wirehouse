@@ -1,16 +1,18 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import {
   formatChannel,
-  formatDateTime,
   getChatRoleLabel,
   getTicketStatusLabel,
 } from "../../shared/format";
 import { Button, IconButton, Textarea } from "../../ui";
+import { MessageTime } from "../../ui/MessageTime";
+import { RoleAvatar } from "../../ui/RoleAvatar";
 import { useViewportSpace } from "../../ui/useViewportSpace";
 import { ActionIcon } from "../business/ActionIcon";
 import "./personal-mobile.css";
 import "./tenant-chat.css";
+import "../../ui/conversation.css";
 // Unsaved text stays in this tab and belongs to one session and conversation.
 const conversationDrafts = new Map<string, string>();
 type DraftScope = { token: string; key: string; content: string };
@@ -199,7 +201,7 @@ export function TenantChat() {
         </div>
 
         <div
-          className="mvp-chat-body"
+          className="mvp-chat-body conversation-body"
           ref={messageBody}
           tabIndex={0}
           aria-label="Сообщения диалога"
@@ -224,65 +226,46 @@ export function TenantChat() {
               return <div className="empty-state">{managerUi.emptyChat}</div>;
             }
 
-            return visibleMessages.map((message, index) => (
-              <Fragment key={message.id}>
-                {(index === 0 ||
-                  new Date(
-                    visibleMessages[index - 1].createdAt,
-                  ).toDateString() !==
-                    new Date(message.createdAt).toDateString()) && (
-                  <p className="tenant-chat-day">
-                    {new Date(message.createdAt).toLocaleDateString(
-                      locale === "ru" ? "ru-RU" : "en-GB",
-                      { day: "numeric", month: "long" },
-                    )}
-                  </p>
-                )}
-                <div
+            return visibleMessages.map((message) => (
+              <div
+                key={message.id}
+                className={
+                  message.direction === "incoming"
+                    ? "mvp-chat-message conversation-message"
+                    : "mvp-chat-message mvp-chat-message--outgoing conversation-message conversation-message--outgoing"
+                }
+              >
+                <strong
                   className={
-                    message.direction === "incoming"
-                      ? "mvp-chat-message"
-                      : "mvp-chat-message mvp-chat-message--outgoing"
+                    message.direction === "outgoing" &&
+                    message.sourceChannel === "web"
+                      ? "conversation-author tenant-chat-message-author-hidden"
+                      : "conversation-author"
                   }
                 >
-                  <strong
-                    className={
-                      message.direction === "outgoing" &&
-                      message.sourceChannel === "web"
-                        ? "tenant-chat-message-author-hidden"
-                        : undefined
-                    }
-                  >
-                    <span>
-                      {getChatRoleLabel(message.authorRole, locale, isTenant)}
+                  <RoleAvatar
+                    role={message.authorRole ?? undefined}
+                    size={24}
+                  />
+                  <span>
+                    {message.authorName ||
+                      getChatRoleLabel(message.authorRole, locale, isTenant)}
+                  </span>
+                  {message.sourceChannel !== "web" && (
+                    <span className="tenant-chat-message-channel conversation-channel">
+                      {formatChannel(message.sourceChannel, locale)}
                     </span>
-                    {message.sourceChannel !== "web" && (
-                      <span className="tenant-chat-message-channel">
-                        {formatChannel(message.sourceChannel, locale)}
-                      </span>
-                    )}
-                  </strong>
-                  <p>{message.content}</p>
-                  <small>
-                    <time
-                      dateTime={message.createdAt}
-                      title={formatDateTime(message.createdAt, locale)}
-                      aria-label={formatDateTime(message.createdAt, locale)}
-                    >
-                      {new Date(message.createdAt).toLocaleTimeString(
-                        locale === "ru" ? "ru-RU" : "en-GB",
-                        { hour: "2-digit", minute: "2-digit" },
-                      )}
-                    </time>
-                  </small>
-                </div>
-              </Fragment>
+                  )}
+                </strong>
+                <p>{message.content}</p>
+                <MessageTime at={message.createdAt} locale={locale} />
+              </div>
             ));
           })()}
         </div>
 
         <form
-          className="mvp-chat-form"
+          className="mvp-chat-form conversation-compose"
           onSubmit={async (event) => {
             if (
               !draftReady ||

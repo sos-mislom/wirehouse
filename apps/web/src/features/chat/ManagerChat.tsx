@@ -1,14 +1,19 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useViewportSpace } from "../../ui/useViewportSpace";
+import { MessageTime } from "../../ui/MessageTime";
+import { RoleAvatar } from "../../ui/RoleAvatar";
 import { useWorkspace } from "../../app/WorkspaceContext";
-import {
-  formatChannel,
-  formatDateTime,
-  getChatRoleLabel,
-} from "../../shared/format";
+import { formatChannel, getChatRoleLabel } from "../../shared/format";
 import { Button, IconButton, Select, Textarea } from "../../ui";
 import { ActionIcon } from "../business/ActionIcon";
 import "./workspace.css";
+import "../../ui/conversation.css";
 export function ManagerChat() {
+  const workspace = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const follow = useRef(true);
+  useViewportSpace(workspace);
   const {
     managerUi,
     chatThreads,
@@ -32,8 +37,21 @@ export function ManagerChat() {
   const [conversationOpen, setConversationOpen] = useState(
     Boolean(selectedChatTenantId),
   );
+  useEffect(() => {
+    if (body.current && follow.current)
+      body.current.scrollTop = body.current.scrollHeight;
+  }, [chatMessages.length, selectedChatTenantId, conversationOpen]);
+  useLayoutEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(112, Math.max(44, input.scrollHeight))}px`;
+  }, [chatDraft.content, conversationOpen]);
   return (
-    <section className="mvp-page chat-workspace">
+    <section
+      className="mvp-page chat-workspace viewport-workspace"
+      ref={workspace}
+    >
       <div className="mvp-page-header">
         <div>
           <h2>{managerUi.titles.chat}</h2>
@@ -57,6 +75,7 @@ export function ManagerChat() {
                   key={thread.tenantId}
                   onClick={() => {
                     setSelectedChatTenantId(thread.tenantId);
+                    follow.current = true;
                     setConversationOpen(true);
                   }}
                   type="button"
@@ -95,7 +114,18 @@ export function ManagerChat() {
             </div>
           </div>
 
-          <div className="mvp-chat-body">
+          <div
+            className="mvp-chat-body conversation-body"
+            ref={body}
+            role="log"
+            aria-label="Сообщения"
+            tabIndex={0}
+            onScroll={(event) => {
+              const item = event.currentTarget;
+              follow.current =
+                item.scrollHeight - item.scrollTop - item.clientHeight < 64;
+            }}
+          >
             {chatBusy && chatMessages.length === 0 ? (
               <div className="empty-state">{t.loading}</div>
             ) : chatMessages.length > 0 ? (
@@ -103,26 +133,29 @@ export function ManagerChat() {
                 <div
                   className={
                     message.direction === "incoming"
-                      ? "mvp-chat-message"
-                      : "mvp-chat-message mvp-chat-message--outgoing"
+                      ? "mvp-chat-message conversation-message"
+                      : "mvp-chat-message mvp-chat-message--outgoing conversation-message conversation-message--outgoing"
                   }
                   key={message.id}
                 >
-                  <strong>
+                  <strong className="conversation-author">
+                    <RoleAvatar
+                      role={message.authorRole ?? undefined}
+                      size={24}
+                    />
                     <span>
-                      {getChatRoleLabel(message.authorRole, locale, isTenant)}
+                      {message.authorName ||
+                        getChatRoleLabel(message.authorRole, locale, isTenant)}
+                      {message.ticketNumber ? ` · ${message.ticketNumber}` : ""}
                     </span>
-                    <span
-                      className={`channel-pill channel-pill--${message.sourceChannel}`}
-                    >
-                      {formatChannel(message.sourceChannel, locale)}
-                    </span>
+                    {message.sourceChannel !== "web" && (
+                      <span className="conversation-channel">
+                        {formatChannel(message.sourceChannel, locale)}
+                      </span>
+                    )}
                   </strong>
                   <p>{message.content}</p>
-                  <small>
-                    {message.ticketNumber} ·{" "}
-                    {formatDateTime(message.createdAt, locale)}
-                  </small>
+                  <MessageTime at={message.createdAt} locale={locale} />
                 </div>
               ))
             ) : (
@@ -130,7 +163,10 @@ export function ManagerChat() {
             )}
           </div>
 
-          <form className="mvp-chat-form" onSubmit={handleChatSubmit}>
+          <form
+            className="mvp-chat-form conversation-compose"
+            onSubmit={handleChatSubmit}
+          >
             {selectedChatTickets.length > 1 ? (
               <Select
                 className="chat-target-select"
@@ -149,18 +185,21 @@ export function ManagerChat() {
               </Select>
             ) : null}
             <Textarea
+              ref={composer}
               aria-label="Сообщение арендатору"
               name="content"
               onChange={handleFieldChange(setChatDraft)}
               placeholder={managerUi.chatPlaceholder}
-              rows={3}
+              rows={1}
               value={chatDraft.content}
             />
             <IconButton
               label={managerUi.send}
               variant="primary"
               disabled={
-                busyAction === "chat-submit" || !selectedChatTargetTicket
+                busyAction === "chat-submit" ||
+                !selectedChatTargetTicket ||
+                !chatDraft.content.trim()
               }
               type="submit"
             >

@@ -11,7 +11,13 @@ import { Button, IconButton } from "../../ui";
 import { WorkspaceHeaderActionHost } from "../../ui/WorkspaceHeaderActions";
 import { DocumentPanel } from "../leases/DocumentPanel";
 import { ManagerScreen } from "./ManagerScreen";
-export function ManagerShell() {
+import { AccountMenu } from "./AccountMenu";
+import { RoleAvatar } from "../../ui/RoleAvatar";
+export function ManagerShell({
+  accountCloseRequest = 0,
+}: {
+  accountCloseRequest?: number;
+}) {
   const [mobileActionTarget, setMobileActionTarget] =
     useState<HTMLDivElement | null>(null);
   const {
@@ -47,13 +53,6 @@ export function ManagerShell() {
     "import",
     "profile",
   ].includes(managerScreen);
-  const initials = session.user.fullName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toLocaleUpperCase("ru-RU");
   const navItem = (
     screen:
       | (typeof managerMainNav)[number]
@@ -108,6 +107,7 @@ export function ManagerShell() {
           >
             <NavigationIcon name={mobileNavOpen ? "close" : "menu"} />
           </IconButton>
+          <AccountMenu closeRequest={accountCloseRequest} />
         </header>
         {mobileNavOpen && (
           <Button
@@ -149,9 +149,7 @@ export function ManagerShell() {
           </nav>
 
           <div className="mvp-user">
-            <span className="mvp-user__avatar" aria-hidden="true">
-              {initials}
-            </span>
+            <RoleAvatar role={session.user.role} size={32} />
             <div className="mvp-user__identity">
               <strong>{session.user.fullName}</strong>
               <small>

@@ -1,0 +1,77 @@
+.ticket-record[data-record-view="discussion"] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ticket-record[data-record-view="discussion"] > .ticket-record-header {
+  flex: 0 0 auto;
+}
+.ticket-record .ticket-discussion-panel:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .ticket-record .ticket-record-title h2 {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .ticket-record .ticket-record-location {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .ticket-record .ticket-work-panel {
+    display: grid;
+    gap: 12px;
+  }
+  .ticket-record .ticket-work-layout {
+    display: contents;
+  }
+  .ticket-record .ticket-work-main {
+    order: 0;
+  }
+  .ticket-record .ticket-work-panel > .ticket-path {
+    order: 1;
+  }
+  .ticket-record .ticket-work-context {
+    order: 2;
+  }
+  .ticket-record .ticket-workflow > .ticket-description {
+    order: 2;
+    margin-block: 4px 12px;
+    font-size: 14px;
+    line-height: 21px;
+  }
+  .ticket-record .ticket-workflow > .register-heading:empty {
+    display: none;
+  }
+  .ticket-record .ticket-workflow > .ticket-execute-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-block: 0 12px;
+  }
+  .ticket-record .ticket-execute-actions > .primary-button,
+  .ticket-record .ticket-execute-actions > .ui-button--primary {
+    flex: 1;
+    min-width: 0;
+  }
+  .ticket-record .ticket-execute-actions > .ui-icon-button {
+    flex: 0 0 44px;
+  }
+  .ticket-record .ticket-workflow .ticket-work-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ticket-record .ticket-work-summary dd {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .ticket-record .ticket-work-checklist {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+}
