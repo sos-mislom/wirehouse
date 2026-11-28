@@ -238,3 +238,37 @@ test("Unknown or missing notification targets fail closed even with a previously
     false,
   );
 });
+
+test("Notification mapping preserves the stored event kind for comment navigation without inferring it from copy", () => {
+  const { normalizeNotification } = createNormalizersService({});
+  const row = {
+    id: "event-id",
+    delivery_id: "recipient-delivery-id",
+    type: "ticket_comment_added",
+    title: "Проверить освещение",
+    message: "Результат проверки готов",
+    entity_type: "ticket",
+    entity_id: "ticket-id",
+    created_at: "2026-11-28T18:00:00.000Z",
+    unread: true,
+  };
+  const before = structuredClone(row);
+  const item = normalizeNotification(row);
+  assert.equal(item.type, "ticket_comment_added");
+  assert.equal(item.id, "recipient-delivery-id");
+  assert.equal(item.entityType, "ticket");
+  assert.equal(item.entityId, "ticket-id");
+  assert.deepEqual(row, before);
+  const { type, ...legacy } = row;
+  assert.equal(
+    Object.hasOwn(
+      normalizeNotification({ ...legacy, title: "Новый комментарий" }),
+      "type",
+    ),
+    false,
+  );
+  assert.equal(
+    Object.hasOwn(normalizeNotification({ ...row, type: {} }), "type"),
+    false,
+  );
+});

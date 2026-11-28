@@ -305,6 +305,7 @@ export function createNormalizersService({}) {
 
   const normalizeNotification = (record) => ({
     id: record.delivery_id ?? record.id,
+    ...(typeof record.type === "string" ? { type: record.type } : {}),
     tone: record.tone ?? "info",
     title: record.title,
     message: record.message,

@@ -210,6 +210,7 @@ export type FinanceSummary = {
 
 export type NotificationItem = {
   id: string;
+  type?: string;
   tone: "critical" | "warning" | "info" | "success";
   title: string;
   message: string;
