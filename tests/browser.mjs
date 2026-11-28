@@ -18,9 +18,45 @@ if (!process.env.TEST_POSTGRES_URL)
   throw new Error("TEST_POSTGRES_URL is required for browser tests");
 fs.mkdirSync(".deploy", { recursive: true });
 const webRoot = path.resolve(process.env.BROWSER_WEB_DIST || "apps/web/dist");
-assert.ok(fs.existsSync(path.join(webRoot, "index.html")), "Build the web app before starting browser checks");
+assert.ok(
+  fs.existsSync(path.join(webRoot, "index.html")),
+  "Build the web app before starting browser checks",
+);
 const f = fixture();
 const secret = "browser-test-secret";
+async function openWorkspaceTab(page, label) {
+  await page.getByRole("tablist").first().waitFor();
+  const direct = page.getByRole("tab", { name: label, exact: true });
+  if ((await direct.count()) === 1) {
+    await direct.click();
+    return;
+  }
+  const titled = page
+    .getByRole("tab")
+    .and(page.getByTitle(label, { exact: true }));
+  if ((await titled.count()) === 1) {
+    if ((await titled.getAttribute("aria-selected")) !== "true")
+      await titled.click();
+    return;
+  }
+  const compactBars = page.locator(".ui-workspace-tabs-mobile");
+  for (const bar of await compactBars.all()) {
+    if (!(await bar.locator("span[hidden]").allTextContents()).includes(label))
+      continue;
+    const more = bar.getByRole("button", { name: "Ещё", exact: true });
+    if (await more.count()) await more.click();
+    else await bar.locator(".ui-workspace-tab--more").click();
+    const title = await bar.getByRole("tablist").getAttribute("aria-label");
+    await page
+      .getByRole("dialog", { name: title, exact: true })
+      .getByRole("button", { name: label, exact: true })
+      .click();
+    return;
+  }
+  throw new Error(
+    `Workspace tab is unavailable through visible navigation: ${label}`,
+  );
+}
 const journalSource = saveSource(f.db, f.admin, null, {
   name: "Бухгалтерия производственно-складского комплекса для проверки журнала",
   environment: "test",
@@ -116,10 +152,7 @@ child.stdout.on("data", (d) => {
 });
 child.stderr.on("data", (d) => (apiLogs += d));
 const server = http.createServer((req, res) => {
-  let file = path.join(
-    webRoot,
-    new URL(req.url, "http://localhost").pathname,
-  );
+  let file = path.join(webRoot, new URL(req.url, "http://localhost").pathname);
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory())
     file = path.join(webRoot, "index.html");
   res.setHeader(
@@ -130,7 +163,7 @@ const server = http.createServer((req, res) => {
         ? "text/css"
         : file.endsWith(".woff2")
           ? "font/woff2"
-        : "text/html",
+          : "text/html",
   );
   res.end(fs.readFileSync(file));
 });
@@ -216,7 +249,9 @@ try {
     .getByRole("tab", { name: "По телефону", exact: true })
     .click();
   assert.equal(
-    await loginPage.getByRole("tab", { name: "По телефону", exact: true }).getAttribute("aria-selected"),
+    await loginPage
+      .getByRole("tab", { name: "По телефону", exact: true })
+      .getAttribute("aria-selected"),
     "true",
   );
   assert.equal(
@@ -353,11 +388,11 @@ try {
     .first()
     .waitFor();
   await navigateManager("Помещения");
-  await page.locator(".workspace-context-row select").selectOption(f.property.id);
   await page
-    .getByRole("tab", { name: "Планы", exact: true })
-    .click();
-  await page.locator('.plan-selection-toolbar select:not(:disabled)').waitFor();
+    .locator(".workspace-context-row select")
+    .selectOption(f.property.id);
+  await page.getByRole("tab", { name: "Планы", exact: true }).click();
+  await page.locator(".plan-selection-toolbar select:not(:disabled)").waitFor();
   await page.getByRole("button", { name: "Новый план", exact: true }).click();
   const dxf = [
     "0",
@@ -381,11 +416,13 @@ try {
     "0",
     "EOF",
   ].join("\n");
-  await page.locator('input[type="file"][aria-label="Импорт DXF / изображения"]').setInputFiles({
-    name: "floor.dxf",
-    mimeType: "application/dxf",
-    buffer: Buffer.from(dxf),
-  });
+  await page
+    .locator('input[type="file"][aria-label="Импорт DXF / изображения"]')
+    .setInputFiles({
+      name: "floor.dxf",
+      mimeType: "application/dxf",
+      buffer: Buffer.from(dxf),
+    });
   await page.getByText(/Импортировано 1 элементов/).waitFor();
   await page
     .getByRole("button", { name: "Нарисовать контур", exact: true })
@@ -396,9 +433,7 @@ try {
     { x: 300, y: 300 },
   ])
     await page.locator(".plan-canvas").click({ position });
-  await page
-    .getByRole("button", { name: "Замкнуть", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Замкнуть", exact: true }).click();
   await page
     .getByLabel("Помещение на плане", { exact: true })
     .selectOption(f.unit.id);
@@ -411,9 +446,7 @@ try {
     fullPage: true,
   });
   await page.reload();
-  await page
-    .getByRole("tab", { name: "Планы", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Планы", exact: true }).click();
   await page
     .getByLabel("Выбор плана", { exact: true })
     .selectOption({ label: "Генплан · Новый план" });
@@ -430,7 +463,9 @@ try {
   await page
     .getByRole("heading", { name: "Эксплуатация", exact: true })
     .waitFor();
-  await page.getByRole("button", { name: "Добавить: Оборудование", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Добавить: Оборудование", exact: true })
+    .click();
   await page
     .getByLabel("Название *", { exact: true })
     .fill("Тестовая вентиляция");
@@ -445,7 +480,9 @@ try {
     .getByRole("tablist", { name: "Разделы эксплуатации", exact: true })
     .getByRole("tab", { name: "ППР", exact: true })
     .click();
-  await page.getByRole("button", { name: "Добавить: ППР", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Добавить: ППР", exact: true })
+    .click();
   await page.getByLabel("Название *", { exact: true }).fill("Тестовое ППР");
   await page.getByLabel(/^Объект \*/).selectOption(f.property.id);
   await page.getByLabel(/^Помещение \*/).selectOption(f.unit.id);
@@ -495,7 +532,16 @@ try {
     .waitFor();
   await page.getByRole("tab", { name: "Графики", exact: true }).click();
   await page.getByText("Проверка фильтра", { exact: true }).waitFor();
-  await page.getByRole("tab", { name: "Импорт", exact: true }).click();
+  await page
+    .getByRole("tablist", { name: "ППР: представление", exact: true })
+    .locator("..")
+    .getByRole("button", { name: "Ещё", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "ППР: представление", exact: true })
+    .getByRole("button", { name: "Импорт", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Ещё: Импорт", exact: true }).waitFor();
   await page.getByLabel("Файл графика ППР", { exact: true }).setInputFiles({
     name: schedule.fileName,
     mimeType: "text/csv",
@@ -544,7 +590,8 @@ try {
     .getByRole("button", { name: "Сохранить черновик", exact: true })
     .click();
   await page
-    .getByRole("row").filter({ hasText: "Проверка тарификации" })
+    .getByRole("row")
+    .filter({ hasText: "Проверка тарификации" })
     .click();
   await page
     .getByRole("button", { name: "На согласование", exact: true })
@@ -722,10 +769,14 @@ try {
   );
   await page.pdf({ path: ".deploy/service-act.pdf", preferCSSPageSize: true });
   await page.emulateMedia({ media: "screen" });
-  await page.getByRole("dialog", { name: /^Акт №/ })
-    .getByRole("button", { name: "Закрыть панель", exact: true }).click();
-  await page.getByRole("dialog", { name: "Проверка тарификации", exact: true })
-    .getByRole("button", { name: "Закрыть панель", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: /^Акт №/ })
+    .getByRole("button", { name: "Закрыть панель", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Проверка тарификации", exact: true })
+    .getByRole("button", { name: "Закрыть панель", exact: true })
+    .click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await navigateManager("Заявки");
   await page.locator(".kanban-ticket").first().waitFor();
@@ -741,17 +792,23 @@ try {
     .getByRole("row")
     .filter({ has: page.getByText("Электрик", { exact: true }) })
     .click();
-  const workerCard = page.getByRole("dialog", { name: "Электрик", exact: true }).locator(".operation-card");
+  const workerCard = page
+    .getByRole("dialog", { name: "Электрик", exact: true })
+    .locator(".operation-card");
   await workerCard.getByRole("button", { name: "Изменить" }).click();
   await page.getByLabel("Имя *", { exact: true }).fill("Электрик обновлён");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await page.getByRole("heading", { name: "Электрик обновлён" }).waitFor();
-  await page.getByRole("button", { name: "Закрыть панель", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Закрыть панель", exact: true })
+    .click();
   await page
     .getByRole("row")
     .filter({ has: page.getByText("Иван", { exact: true }) })
     .click();
-  const tenantCard = page.getByRole("dialog", { name: "Иван", exact: true }).locator(".operation-card");
+  const tenantCard = page
+    .getByRole("dialog", { name: "Иван", exact: true })
+    .locator(".operation-card");
   await tenantCard.getByRole("button", { name: "VK", exact: true }).click();
   await tenantCard.locator(".bot-link-result code").waitFor();
   assert.match(
@@ -766,7 +823,9 @@ try {
     ),
     "No horizontal page overflow on mobile",
   );
-  await page.getByRole("button", { name: "Закрыть панель", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Закрыть панель", exact: true })
+    .click();
   await page.getByRole("button", { name: "Меню", exact: true }).click();
   assert.equal(
     await page
@@ -855,7 +914,7 @@ try {
     0,
   );
   await quickNav.getByRole("button", { name: "Платежи", exact: true }).click();
-  await page.getByRole("tab", { name: "План доходов", exact: true }).click();
+  await openWorkspaceTab(page, "План доходов");
   const forecast = page.locator(".billing-forecast-view");
   await forecast.locator(".billing-summary").waitFor();
   assert.equal(await forecast.locator(".billing-forecast-month").count(), 3);
@@ -898,9 +957,7 @@ try {
   await page.setViewportSize({ width: 1100, height: 900 });
   await navigateManager("Помещения");
   await page.getByRole("heading", { name: "Помещения", exact: true }).waitFor();
-  await page
-    .getByRole("tab", { name: "Структура", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Структура", exact: true }).click();
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -929,7 +986,9 @@ try {
     ),
     "Tenant fits 320px",
   );
-  await tenantPage.getByRole("button", { name: "Профиль", exact: true }).click();
+  await tenantPage
+    .getByRole("button", { name: "Профиль", exact: true })
+    .click();
   await tenantPage.keyboard.press("Escape");
   const workerPage = await browser.newPage({
     viewport: { width: 320, height: 844 },
@@ -940,8 +999,13 @@ try {
     createToken({ sub: f.worker.id, role: "worker" }, secret),
   );
   await workerPage.goto("http://127.0.0.1:5173");
-  await workerPage.getByRole("button", { name: "Профиль", exact: true }).waitFor();
-  await workerPage.getByRole("tab", { name: /^Показания(?:\s|$)/ }).click();
+  await workerPage
+    .getByRole("button", { name: "Профиль", exact: true })
+    .waitFor();
+  await workerPage
+    .getByRole("navigation", { name: "Разделы сотрудника", exact: true })
+    .getByRole("button", { name: "Показания", exact: true })
+    .click();
   await workerPage
     .getByRole("button", { name: "Передать показание", exact: true })
     .click();
@@ -965,10 +1029,15 @@ try {
   // Compact data composition and business functions share the actual working screens.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await navigateManager("Платежи");
-  const billingTabs = page.getByRole("tablist", { name: "Разделы платежей", exact: true });
+  const billingTabs = page.getByRole("tablist", {
+    name: "Разделы платежей",
+    exact: true,
+  });
   await billingTabs.getByRole("tab", { name: /^Счета(?:\s|$)/ }).click();
   assert.equal(
-    await billingTabs.getByRole("tab", { name: /^Сверка(?:\s|$)/ }).getAttribute("aria-selected"),
+    await billingTabs
+      .getByRole("tab", { name: /^Сверка(?:\s|$)/ })
+      .getAttribute("aria-selected"),
     "false",
   );
   const invoiceTableTop = await page
@@ -978,9 +1047,7 @@ try {
     invoiceTableTop < 500,
     "Invoices are visible above the fold on desktop",
   );
-  await page
-    .getByRole("tab", { name: "Лицевые счета", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Лицевые счета", exact: true }).click();
   await page
     .getByRole("region", { name: "Лицевые счета", exact: true })
     .getByText("001", { exact: true })
@@ -1013,10 +1080,10 @@ try {
     path: ".deploy/business-desktop-accounts.png",
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Закрыть панель", exact: true }).click();
   await page
-    .getByRole("tab", { name: "Журнал обмена", exact: true })
+    .getByRole("button", { name: "Закрыть панель", exact: true })
     .click();
+  await page.getByRole("tab", { name: "Журнал обмена", exact: true }).click();
   const journal = page.getByRole("region", { name: "Сообщения", exact: true });
   const journalSearch = journal.getByRole("searchbox", {
     name: "Поиск: Сообщения",
@@ -1101,7 +1168,9 @@ try {
     await page.unroute("**/api/accounting/exchange?**", failSearch);
   }
   await journalSearch.fill("");
-  await journal.getByRole("combobox", { name: "Источник", exact: true }).waitFor();
+  await journal
+    .getByRole("combobox", { name: "Источник", exact: true })
+    .waitFor();
   await journal
     .getByRole("combobox", { name: "Источник", exact: true })
     .selectOption(journalSource.id);
@@ -1350,20 +1419,22 @@ try {
   await page
     .getByRole("button", { name: "Сохранить решение", exact: true })
     .click();
-  await page.getByRole("dialog", { name: "Счётчик исполнителя", exact: true })
-    .getByText("Решение сохранено", { exact: true }).waitFor();
+  await page
+    .getByRole("dialog", { name: "Счётчик исполнителя", exact: true })
+    .getByText("Решение сохранено", { exact: true })
+    .waitFor();
   await capture(page, {
     path: ".deploy/business-desktop-readings.png",
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Закрыть панель", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Закрыть панель", exact: true })
+    .click();
   await page
     .getByRole("tablist", { name: "Разделы эксплуатации", exact: true })
     .getByRole("tab", { name: "ППР", exact: true })
     .click();
-  await page
-    .getByRole("tab", { name: "План и факт", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "План и факт", exact: true }).click();
   await page
     .getByRole("region", { name: "Задания ППР", exact: true })
     .getByRole("row")
@@ -1385,9 +1456,7 @@ try {
     .getByText("Изменение задания сохранено", { exact: true })
     .waitFor();
   await navigateManager("Объекты");
-  await page
-    .getByRole("tab", { name: "Документы", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Документы", exact: true }).click();
   const documentRegister = page.getByRole("region", {
     name: "Документы",
     exact: true,
@@ -1401,7 +1470,9 @@ try {
     path: ".deploy/business-desktop-documents.png",
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Закрыть панель", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Закрыть панель", exact: true })
+    .click();
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const name of ["Платежи", "Пользователи", "Эксплуатация", "Объекты"]) {
@@ -1411,21 +1482,12 @@ try {
           .getByRole("tab", { name: "Лицевые счета", exact: true })
           .click();
       if (name === "Пользователи")
-        await page
-          .getByRole("tab", { name: "Доступ", exact: true })
-          .click();
+        await page.getByRole("tab", { name: "Доступ", exact: true }).click();
       if (name === "Эксплуатация") {
-        await page
-          .getByRole("tab", { name: "Счётчики", exact: true })
-          .click();
-        await page
-          .getByRole("tab", { name: "Показания", exact: true })
-          .click();
+        await openWorkspaceTab(page, "Счётчики");
+        await page.getByRole("tab", { name: "Показания", exact: true }).click();
       }
-      if (name === "Объекты")
-        await page
-          .getByRole("tab", { name: "Документы", exact: true })
-          .click();
+      if (name === "Объекты") await openWorkspaceTab(page, "Документы");
       await page.waitForTimeout(100);
       assert.ok(
         await page.evaluate(
@@ -1456,9 +1518,7 @@ try {
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await navigateManager("Платежи");
-  await page
-    .getByRole("tab", { name: "Лицевые счета", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Лицевые счета", exact: true }).click();
   const denseRegister = page.getByRole("region", {
     name: "Лицевые счета",
     exact: true,
@@ -1530,7 +1590,9 @@ try {
   await ticketSearch.fill("does-not-exist-wh-20261028");
   assert.equal(await page.locator(".kanban-ticket").count(), 0);
   await ticketSearch.fill("");
-  await page.getByRole("tab", { name: "Службы и маршруты", exact: true }).click();
+  await page
+    .getByRole("tab", { name: "Службы и маршруты", exact: true })
+    .click();
   await page
     .getByRole("heading", { name: "Служба исполнителей", exact: true })
     .waitFor();
@@ -1545,7 +1607,7 @@ try {
     .getByRole("button")
     .first()
     .click();
-  await page.getByRole("tab", { name: "Условия", exact: true }).click();
+  await openWorkspaceTab(page, "Условия");
   const termsPanel = page.locator(".ticket-conditions-panel .ticket-workflow");
   const paidToggle = termsPanel.getByRole("checkbox", {
     name: "Платная работа",
@@ -1604,12 +1666,12 @@ try {
     201,
     await liveCommentResponse.text(),
   );
-  await page.getByRole("tab", { name: /^Обсуждение(?:\s|$)/ }).click();
+  await openWorkspaceTab(page, "Обсуждение");
   await page
     .locator(".comment-card")
     .getByText(liveComment, { exact: true })
     .waitFor();
-  await page.getByRole("tab", { name: "Условия", exact: true }).click();
+  await openWorkspaceTab(page, "Условия");
   assert.equal(
     await amountField.inputValue(),
     "100",
@@ -1708,6 +1770,18 @@ try {
     assert.equal(response.status(), 200, await response.text());
     if (phase === "before") await proofDecision("start");
   }
+  for (const item of proofTicket.checklistItems.filter(
+    (item) => item.required,
+  )) {
+    const response = await page.request.put(
+      `http://127.0.0.1:3001/api/tickets/${proofTicket.id}/checklist/${item.id}`,
+      {
+        headers: authorization,
+        data: { completed: true },
+      },
+    );
+    assert.equal(response.status(), 200, await response.text());
+  }
   await proofDecision("submit");
   await tenantPage.reload();
   await tenantPage
@@ -1725,8 +1799,10 @@ try {
     .waitFor();
   for (const width of [1440, 320]) {
     await tenantPage.setViewportSize({ width, height: 900 });
-    await tenantPage.getByRole("tab", { name: /^Фото(?:\s|$)/ }).click();
-    const photosPanel = tenantPage.locator(".ticket-files-panel .ticket-workflow");
+    await openWorkspaceTab(tenantPage, "Фото и файлы");
+    const photosPanel = tenantPage.locator(
+      ".ticket-files-panel .ticket-workflow",
+    );
     await photosPanel
       .getByRole("button", { name: "Скачать До работ.jpg", exact: true })
       .waitFor();
@@ -1752,7 +1828,8 @@ try {
     }
   }
   const proofDownload = tenantPage.waitForEvent("download");
-  await tenantPage.locator(".ticket-files-panel .ticket-workflow")
+  await tenantPage
+    .locator(".ticket-files-panel .ticket-workflow")
     .getByRole("button", { name: "Скачать Результат работ.jpg", exact: true })
     .click();
   assert.equal(
@@ -1766,12 +1843,13 @@ try {
   await proofPanel
     .getByRole("heading", { name: "Результат принят", exact: true })
     .waitFor();
-  await tenantPage.getByRole("tab", { name: /^Фото(?:\s|$)/ }).click();
-  await tenantPage.locator(".ticket-files-panel .ticket-workflow")
+  await openWorkspaceTab(tenantPage, "Фото и файлы");
+  await tenantPage
+    .locator(".ticket-files-panel .ticket-workflow")
     .getByRole("button", { name: "Скачать Результат работ.jpg", exact: true })
     .waitFor();
   // Drop one notification, then reconnect without reloading the document.
-  await page.getByRole("tab", { name: /^Обсуждение(?:\s|$)/ }).click();
+  await openWorkspaceTab(page, "Обсуждение");
   const reconnectDraft = "Черновик сохраняется при восстановлении соединения";
   const commentDraft = page.locator('.comment-form textarea[name="content"]');
   await commentDraft.fill(reconnectDraft);
