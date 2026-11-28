@@ -59,6 +59,9 @@
   line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
+.personal-shell #personal-worker-nav {
+  display: none;
+}
 @media (max-width: 1080px) {
   .personal-shell > .workspace-main {
     padding: 16px 16px 24px;
@@ -97,6 +100,16 @@
   }
   .personal-primary-nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .personal-shell #personal-worker-nav {
+    display: contents;
+  }
+}
+@media (min-width: 761px) and (max-width: 1080px) {
+  .personal-shell[data-workspace-role="worker"] > .workspace-main {
+    padding-bottom: 24px;
   }
 }
 @media (max-width: 359px) {

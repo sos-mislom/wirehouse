@@ -17,8 +17,10 @@ import {
 } from "../domain/readings.js";
 import {
   maintenanceProgress,
+  maintenanceOptions,
   changeMaintenanceTask,
 } from "../domain/maintenance-progress.js";
+import { maintenanceReportFile } from "../services/maintenance-report.js";
 export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
   return async (request, response, url) => {
     const path = url.pathname,
@@ -40,7 +42,7 @@ export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
       !path.startsWith("/api/dispatch") &&
       !path.startsWith("/api/readings") &&
       !change &&
-      path !== "/api/maintenance/progress"
+      !["/api/maintenance/progress", "/api/maintenance/progress.xlsx", "/api/maintenance/options"].includes(path)
     )
       return false;
     const actor = requireAuth(request, response);
@@ -95,7 +97,22 @@ export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
         return true;
       }
       if (path === "/api/maintenance/progress" && method === "GET") {
-        ok(response, maintenanceProgress(db, actor));
+        ok(response, maintenanceProgress(db, actor, Object.fromEntries(url.searchParams)));
+        return true;
+      }
+      if (path === "/api/maintenance/options" && method === "GET") {
+        ok(response, maintenanceOptions(db, actor));
+        return true;
+      }
+      if (path === "/api/maintenance/progress.xlsx" && method === "GET") {
+        const file = await maintenanceReportFile(db, actor, Object.fromEntries(url.searchParams));
+        response.writeHead(200, {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": 'attachment; filename="maintenance-progress.xlsx"',
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Expose-Headers": "Content-Disposition",
+        });
+        response.end(file);
         return true;
       }
       if (method === "POST") {

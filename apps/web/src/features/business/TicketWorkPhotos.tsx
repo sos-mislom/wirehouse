@@ -2,10 +2,12 @@ import type {
   EntityDocument,
   TicketWorkflow,
 } from "../../../../../packages/contracts/src/business-workflows";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { IconButton, Input } from "../../ui";
 import { ActionIcon } from "./shared";
 import { cameraAccept } from "../../platform/photo";
+import { isNativeApp } from "../../platform/native";
+import { PhotoSourceSheet } from "../../platform/PhotoSourceSheet";
 export function TicketWorkPhotos({
   workflow: w,
   documents,
@@ -22,6 +24,8 @@ export function TicketWorkPhotos({
   onDownload: (document: EntityDocument) => void;
 }) {
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+  const cameraInputs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [sourcePhase, setSourcePhase] = useState<string | null>(null);
   const photos = documents.filter(
       (d) =>
         d.category === "photo" &&
@@ -104,7 +108,11 @@ export function TicketWorkPhotos({
                         : "Добавить фото результата"
                     }
                     disabled={busy}
-                    onClick={() => fileInputs.current[phase]?.click()}
+                    onClick={() =>
+                      isNativeApp
+                        ? setSourcePhase(phase)
+                        : fileInputs.current[phase]?.click()
+                    }
                   >
                     <ActionIcon name="plus" />
                   </IconButton>
@@ -124,7 +132,6 @@ export function TicketWorkPhotos({
                     fileInputs.current[phase] = element;
                   }}
                   accept={cameraAccept("image/jpeg,image/png,image/webp")}
-                  capture="environment"
                   disabled={busy}
                   onChange={(e) => {
                     const file = e.currentTarget.files?.[0];
@@ -133,10 +140,36 @@ export function TicketWorkPhotos({
                   }}
                 />
               )}
+              {upload && isNativeApp && (
+                <Input
+                  type="file"
+                  hidden
+                  ref={(element) => {
+                    cameraInputs.current[phase] = element;
+                  }}
+                  accept={cameraAccept("image/jpeg,image/png,image/webp")}
+                  capture="environment"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    if (file) onUpload(file, phase);
+                    event.currentTarget.value = "";
+                  }}
+                />
+              )}
             </section>
           );
         })}
       </div>
+      {sourcePhase && (
+        <PhotoSourceSheet
+          onClose={() => setSourcePhase(null)}
+          onChoose={(source) => {
+            const target = source === "camera" ? cameraInputs : fileInputs;
+            target.current[sourcePhase]?.click();
+          }}
+        />
+      )}
       {older.length > 0 && (
         <section className="ticket-older-photos">
           <h4>

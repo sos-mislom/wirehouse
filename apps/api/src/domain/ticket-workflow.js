@@ -6,6 +6,7 @@ import {
 } from "./dispatch.js";
 import { nextVersionTime } from "./version-time.js";
 import { contextCan, requireContext } from "./context-access.js";
+import { changeWorkPayment } from "./work-payment.js";
 import {
   businessError,
   requiredRecord,
@@ -87,7 +88,7 @@ function proof(db, w, phase) {
         ?.mimeType?.startsWith("image/"),
   );
 }
-function decision(db, w, actor, action, reason = "") {
+function decision(db, w, actor, action, reason = "", manualPayment = null) {
   db.data.ticket_decisions.push({
     id: crypto.randomUUID(),
     ticketId: w.ticketId,
@@ -96,7 +97,10 @@ function decision(db, w, actor, action, reason = "") {
     reason,
     termsVersion: w.termsVersion,
     resultVersion: w.resultVersion,
-    snapshot: structuredClone(w),
+    snapshot: {
+      ...structuredClone(w),
+      ...(manualPayment ? { manualPayment } : {}),
+    },
     createdAt: now(),
   });
   w.updatedAt = nextVersionTime(w.updatedAt);
@@ -330,6 +334,10 @@ export function decideTicket(db, actor, ticketId, body) {
     w = workflowFor(db, ticketId);
   version(w, body.updatedAt);
   const action = body.action;
+  if (["confirm_payment", "revoke_payment"].includes(action)) {
+    changeWorkPayment(db, actor, ticket, w, body, decision);
+    return w;
+  }
   if (["approve", "decline"].includes(action)) {
     if (w.state !== "awaiting_approval" || !w.paid || !w.accountId)
       throw businessError(

@@ -109,7 +109,16 @@ export function authorizeIdempotentReplay(
           403,
           "CONTEXT_PERMISSION_DENIED",
         );
-      if (["approve", "decline"].includes(body.action)) {
+      if (["confirm_payment", "revoke_payment"].includes(body.action)) {
+        requireContext(db, actor, "billing.write", "tickets", id);
+        requireContext(db, actor, "finance.read", "tickets", id);
+        if (["tenant", "worker"].includes(actor.role))
+          throw new RequestError(
+            "Подтверждение оплаты доступно ответственному за расчёты",
+            403,
+            "CONTEXT_PERMISSION_DENIED",
+          );
+      } else if (["approve", "decline"].includes(body.action)) {
         requireContext(
           db,
           actor,

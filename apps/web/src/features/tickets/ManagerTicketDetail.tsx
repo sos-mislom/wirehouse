@@ -135,6 +135,7 @@ export function TicketRecord({
   const items = orderedViews
     .map((item) => ({
       ...item,
+      mobileLabel: item.id === "files" ? "Фото" : item.id === "discussion" ? "Чат" : item.label,
       ...(!isManagerShell && item.id === "discussion" ? { label: "Чат" } : {}),
       ...(!isManagerShell && item.id === "files" ? { label: "Фото" } : {}),
       ...(item.id === "discussion" && ticketComments.length
@@ -199,6 +200,7 @@ export function TicketRecord({
           idPrefix={idPrefix}
           label="Разделы заявки"
           items={items}
+          mobilePrimary={["work", "files", "discussion"]}
           value={view}
           onChange={(id) => {
             setView(id as View);

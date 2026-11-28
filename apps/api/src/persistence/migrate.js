@@ -23,6 +23,7 @@ const migrations = [
   "016-default-building-plans.sql",
   "017-idempotency-keys.sql",
   "018-push-devices.sql",
+  "019-maintenance-planning.sql",
 ];
 
 async function sources() {

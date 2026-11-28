@@ -1,8 +1,11 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { SidePanel } from "./SidePanel";
 import "./workspace.css";
+import "./mobile-workspace-tabs.css";
 export type WorkspaceTab = {
   id: string;
   label: string;
+  mobileLabel?: string;
   count?: number;
   disabled?: boolean;
 };
@@ -13,6 +16,7 @@ export function WorkspaceTabs({
   onChange,
   idPrefix,
   className = "",
+  mobilePrimary,
 }: {
   label: string;
   items: readonly WorkspaceTab[];
@@ -20,6 +24,7 @@ export function WorkspaceTabs({
   onChange: (id: string) => void;
   idPrefix?: string;
   className?: string;
+  mobilePrimary?: readonly string[];
 }) {
   const generatedId = useId();
   const prefix = idPrefix ?? generatedId;
@@ -29,26 +34,86 @@ export function WorkspaceTabs({
     ? value
     : enabled[0]?.id;
   const bar = useRef<HTMLDivElement>(null);
-  // On a phone the tabs scroll sideways; keep the current one in view (for
-  // example when a screen opens on its fifth tab).
+  const [mobile, setMobile] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 760px)").matches,
+  );
+  const [moreOpen, setMoreOpen] = useState(false);
+  const focusSelection = useRef(false);
+  const compact = mobile && items.length > 3;
+  const primaryIds = [
+    ...new Set(mobilePrimary ?? items.slice(0, 3).map((item) => item.id)),
+  ]
+    .filter((id) => items.some((item) => item.id === id))
+    .slice(0, 3);
+  const primary = primaryIds.map((id) => items.find((item) => item.id === id)!);
+  const secondary = items.filter((item) => !primaryIds.includes(item.id));
+  const selectedSecondary = secondary.find((item) => item.id === current);
+  const visible = compact
+    ? [...primary, ...(selectedSecondary ? [selectedSecondary] : [])]
+    : items;
+  const keyboardItems = visible.filter((item) => !item.disabled);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 760px)");
+    const update = () => setMobile(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!compact && moreOpen) {
+      focusSelection.current = true;
+      setMoreOpen(false);
+    }
+  }, [compact, moreOpen]);
+  useEffect(() => {
+    if (moreOpen || !focusSelection.current) return;
+    focusSelection.current = false;
+    const frame = requestAnimationFrame(() =>
+      buttons.current.get(current ?? "")?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [moreOpen, current, compact]);
+  // Preserve existing overflow behavior outside the compact mobile chooser.
   useEffect(() => {
     const list = bar.current;
     const tab = current ? buttons.current.get(current) : undefined;
-    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    if (compact || !list || !tab || list.scrollWidth <= list.clientWidth)
+      return;
     const box = list.getBoundingClientRect();
     const own = tab.getBoundingClientRect();
     if (own.left < box.left) list.scrollLeft -= box.left - own.left + 16;
     else if (own.right > box.right)
       list.scrollLeft += own.right - box.right + 16;
-  }, [current]);
-  return (
+  }, [current, compact]);
+  const moreIcon = (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </svg>
+  );
+  const accessibleLabel = (item: WorkspaceTab) =>
+    item.mobileLabel && item.mobileLabel !== item.label
+      ? `${item.mobileLabel}: ${item.label}`
+      : item.label;
+  const list = (
     <div
       ref={bar}
       className={`ui-workspace-tabs ${className}`}
       role="tablist"
       aria-label={label}
     >
-      {items.map((item) => (
+      {visible.map((item) => (
         <button
           key={item.id}
           ref={(node) => {
@@ -62,35 +127,124 @@ export function WorkspaceTabs({
           aria-selected={item.id === current}
           disabled={item.disabled}
           tabIndex={item.id === current ? 0 : -1}
-          className="ui-workspace-tab"
-          onClick={() => onChange(item.id)}
+          className={`ui-workspace-tab${compact && selectedSecondary?.id === item.id ? " ui-workspace-tab--more" : ""}`}
+          aria-label={
+            compact && selectedSecondary?.id === item.id
+              ? `Ещё: ${accessibleLabel(item)}`
+              : compact && item.mobileLabel
+                ? accessibleLabel(item)
+                : undefined
+          }
+          title={compact ? item.label : undefined}
+          aria-haspopup={
+            compact && selectedSecondary?.id === item.id ? "dialog" : undefined
+          }
+          aria-expanded={
+            compact && selectedSecondary?.id === item.id ? moreOpen : undefined
+          }
+          onClick={() =>
+            compact && selectedSecondary?.id === item.id
+              ? setMoreOpen(true)
+              : onChange(item.id)
+          }
           onKeyDown={(event) => {
-            const index = enabled.findIndex(
+            const index = keyboardItems.findIndex(
               (candidate) => candidate.id === item.id,
             );
             const nextIndex =
               event.key === "Home"
                 ? 0
                 : event.key === "End"
-                  ? enabled.length - 1
+                  ? keyboardItems.length - 1
                   : event.key === "ArrowRight"
-                    ? (index + 1) % enabled.length
+                    ? (index + 1) % keyboardItems.length
                     : event.key === "ArrowLeft"
-                      ? (index + enabled.length - 1) % enabled.length
+                      ? (index + keyboardItems.length - 1) %
+                        keyboardItems.length
                       : -1;
             if (nextIndex < 0) return;
             event.preventDefault();
-            const next = enabled[nextIndex];
+            const next = keyboardItems[nextIndex];
             onChange(next.id);
             buttons.current.get(next.id)?.focus({ preventScroll: true });
           }}
         >
-          <span>{item.label}</span>
+          {compact && selectedSecondary?.id === item.id && moreIcon}
+          <span className="ui-workspace-tab__label">
+            {compact ? (item.mobileLabel ?? item.label) : item.label}
+          </span>
           {item.count !== undefined && (
             <span className="ui-workspace-tab__count">{item.count}</span>
           )}
         </button>
       ))}
+    </div>
+  );
+  if (!compact) return list;
+  return (
+    <div className="ui-workspace-tabs-mobile">
+      {list}
+      {!selectedSecondary && (
+        <button
+          type="button"
+          className="ui-workspace-tabs-more"
+          aria-label="Ещё"
+          title="Ещё"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
+        >
+          {moreIcon}
+        </button>
+      )}
+      {secondary
+        .filter((item) => item.id !== selectedSecondary?.id)
+        .map((item) => (
+          <span hidden key={item.id} id={`${prefix}-tab-${item.id}`}>
+            {item.label}
+          </span>
+        ))}
+      {moreOpen && (
+        <SidePanel
+          title={label}
+          placement="bottom"
+          onClose={() => setMoreOpen(false)}
+        >
+          <div className="ui-workspace-tabs-choices">
+            {secondary.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                disabled={item.disabled}
+                aria-current={item.id === current ? "page" : undefined}
+                onClick={() => {
+                  focusSelection.current = true;
+                  onChange(item.id);
+                  setMoreOpen(false);
+                }}
+              >
+                <span>{item.label}</span>
+                {item.count !== undefined && (
+                  <span className="ui-workspace-tab__count">{item.count}</span>
+                )}
+                {item.id === current && (
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 4 4L19 6" />
+                  </svg>
+                )}
+              </button>
+            ))}
+          </div>
+        </SidePanel>
+      )}
     </div>
   );
 }

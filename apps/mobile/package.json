@@ -1,6 +1,6 @@
 {
   "name": "@warehouse/mobile-products",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@capacitor/android": "7.6.9",
+    "@capacitor/app": "7.1.2",
     "@capacitor/core": "7.6.9",
     "@capacitor/filesystem": "7.1.9",
     "@capacitor/ios": "7.6.9",

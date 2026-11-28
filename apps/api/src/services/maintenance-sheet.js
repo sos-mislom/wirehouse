@@ -181,24 +181,27 @@ export async function maintenanceImportTemplate() {
   const sheet = workbook.addWorksheet("ППР");
   sheet.addRow(Object.values(maintenanceImportColumns));
   sheet.getRow(1).font = { bold: true };
-  sheet.addRow([
-    "PPR-001",
-    "ID или название объекта",
-    "ID или номер помещения",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "Осмотр вентиляции",
-    "months",
-    1,
-    new Date().toISOString().slice(0, 10),
-    "",
-    0,
-    "Осмотреть корпус | Проверить фильтр",
-    "",
-  ]);
+  const example = {
+    key: "PPR-001",
+    property: "ID или название объекта",
+    unit: "ID или номер помещения",
+    equipment: "",
+    name: "Осмотр вентиляции",
+    recurrence: "months",
+    intervalCount: 1,
+    nextDate: new Date().toISOString().slice(0, 10),
+    leadDays: 0,
+    checklist: "Осмотреть корпус | Проверить фильтр",
+    planYear: new Date().getUTCFullYear(),
+    quantity: 1,
+    responsibleTeam: "",
+    normHours: 0,
+    materials: "",
+    qualification: "",
+  };
+  sheet.addRow(
+    Object.keys(maintenanceImportColumns).map((key) => example[key] ?? ""),
+  );
   sheet.columns.forEach((column) => {
     column.width = 24;
   });

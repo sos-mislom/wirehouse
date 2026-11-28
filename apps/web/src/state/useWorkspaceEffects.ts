@@ -120,6 +120,8 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
     (menu?.querySelector("button") as HTMLButtonElement | null)?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
         setMobileNavOpen(false);
         mobileMenuButton.current?.focus();
       }
@@ -193,6 +195,7 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
         (route.returnScreen as ManagerScreen) || "dashboard";
     },
     Boolean(session && overview),
+    session?.user.id ?? "",
   );
 
   useEffect(() => {

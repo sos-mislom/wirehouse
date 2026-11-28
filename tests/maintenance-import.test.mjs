@@ -194,6 +194,7 @@ test("Excel template supports actual Excel dates and refuses formulas and ambigu
   sheet.getRow(2).getCell(col("nextDate")).value = new Date(
     "2030-01-31T00:00:00Z",
   );
+  sheet.getRow(2).getCell(col("planYear")).value = 2030;
   const input = async () => ({
     fileName: "schedule.xlsx",
     contentBase64: Buffer.from(await workbook.xlsx.writeBuffer()).toString(

@@ -1,0 +1,45 @@
+.service-status-filter {
+  min-width: 0;
+}
+.service-status-filter__chip.ui-button {
+  display: none;
+}
+.service-status-filter__options {
+  display: grid;
+}
+.service-status-filter__options > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--ui-border);
+  cursor: pointer;
+}
+.service-status-filter__options > label:last-child {
+  border-bottom: 0;
+}
+.service-status-filter__options input[type="radio"] {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ui-accent);
+}
+.service-status-filter__apply.ui-button {
+  width: 100%;
+  min-height: 48px;
+}
+@media (max-width: 760px) {
+  .service-status-filter__desktop.ui-select {
+    display: none;
+  }
+  .service-status-filter__chip.ui-button {
+    display: inline-flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding-inline: 16px;
+    border-radius: var(--radius-lg);
+  }
+}

@@ -72,9 +72,10 @@ export function TicketPath({
   const lastStatus = [...events]
     .reverse()
     .find((event) => event.toStatus && stepOf(event.toStatus) >= 0)?.toStatus;
-  const current = paused || rejected
-    ? Math.max(stepOf(lastStatus ?? "new"), 0)
-    : Math.max(stepOf(ticket.status), 0);
+  const current =
+    paused || rejected
+      ? Math.max(stepOf(lastStatus ?? "new"), 0)
+      : Math.max(stepOf(ticket.status), 0);
   const finished = ticket.status === "closed";
   const overdue = slaState(ticket).state === "overdue";
   const sla = getSlaState(ticket as Parameters<typeof getSlaState>[0], locale);
@@ -110,7 +111,16 @@ export function TicketPath({
             >
               <span className="ticket-path__dot" aria-hidden="true" />
               <span className="ticket-path__label">
-                {getTicketStatusLabel(station.id, locale)}
+                <span className="ticket-path__label-full">
+                  {getTicketStatusLabel(station.id, locale)}
+                </span>
+                <span className="ticket-path__label-compact" aria-hidden="true">
+                  {
+                    (locale === "ru"
+                      ? ["Новая", "Принята", "В работе", "Готово", "Закрыта"]
+                      : ["New", "Accepted", "Working", "Done", "Closed"])[index]
+                  }
+                </span>
               </span>
               <time
                 className="ticket-path__time"

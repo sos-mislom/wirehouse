@@ -1,7 +1,23 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { Button, IconButton } from "./index";
+import {
+  focusTopPanel,
+  isTopPanelLayer,
+  registerPanelLayer,
+} from "./panel-stack";
 import "./workspace.css";
+import "./side-panel-placement.css";
+const PanelDepth = createContext(0);
 export function SidePanel({
   title,
   description,
@@ -11,6 +27,7 @@ export function SidePanel({
   open = true,
   busy = false,
   dirty = false,
+  placement = "side",
 }: {
   title: string;
   description?: string;
@@ -20,8 +37,10 @@ export function SidePanel({
   open?: boolean;
   busy?: boolean;
   dirty?: boolean;
+  placement?: "side" | "bottom";
 }) {
   const id = useId();
+  const depth = useContext(PanelDepth);
   const panel = useRef<HTMLElement>(null),
     overlay = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose),
@@ -42,26 +61,12 @@ export function SidePanel({
     if (!open) return;
     setConfirmClose(false);
     const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow,
-      previousPadding = document.body.style.paddingRight;
-    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-    document.body.style.overflow = "hidden";
-    if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
-    const siblings = Array.from(document.body.children)
-      .filter(
-        (element): element is HTMLElement =>
-          element instanceof HTMLElement &&
-          element !== overlay.current &&
-          !element.contains(overlay.current),
-      )
-      .map((element) => ({ element, inert: element.inert }));
-    for (const { element } of siblings) element.inert = true;
-    panel.current
-      ?.querySelector<HTMLElement>("[data-panel-title]")
-      ?.focus({ preventScroll: true });
+    const layer = overlay.current;
+    if (!layer) return;
+    const unregister = registerPanelLayer(layer, depth);
+    if (isTopPanelLayer(layer)) focusTopPanel();
     const onKeyDown = (event: KeyboardEvent) => {
-      const layers = document.querySelectorAll("[data-ui-side-panel]");
-      if (layers[layers.length - 1] !== overlay.current) return;
+      if (!isTopPanelLayer(layer)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -99,74 +104,80 @@ export function SidePanel({
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
-      for (const { element, inert } of siblings) element.inert = inert;
-      document.body.style.overflow = previousOverflow;
-      document.body.style.paddingRight = previousPadding;
-      if (previousFocus?.isConnected)
+      const wasTop = unregister();
+      if (!wasTop) return;
+      if (previousFocus?.isConnected && !previousFocus.closest("[inert]"))
         previousFocus.focus({ preventScroll: true });
+      else focusTopPanel();
     };
-  }, [open]);
+  }, [open, depth]);
   if (!open) return null;
   return createPortal(
-    <div
-      className="ui-side-panel-layer"
-      ref={overlay}
-      data-ui-side-panel=""
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) requestClose();
-      }}
-    >
-      <section
-        className="ui-side-panel"
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        aria-describedby={description ? `${id}-description` : undefined}
+    <PanelDepth.Provider value={depth + 1}>
+      <div
+        className="ui-side-panel-layer"
+        ref={overlay}
+        data-ui-side-panel=""
+        data-panel-placement={placement}
+        style={{ "--ui-panel-depth": depth } as CSSProperties}
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) requestClose();
+        }}
       >
-        <header className="ui-side-panel__header">
-          <div>
-            <h2 id={`${id}-title`} tabIndex={-1} data-panel-title="">
-              {title}
-            </h2>
-            {description && <p id={`${id}-description`}>{description}</p>}
-          </div>
-          <IconButton
-            label="Закрыть панель"
-            disabled={busy}
-            onClick={requestClose}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="m6 6 12 12M18 6 6 18" />
-            </svg>
-          </IconButton>
-        </header>
-        {confirmClose && (
-          <div className="ui-side-panel__confirm" role="alert">
-            <p>Закрыть без сохранения изменений?</p>
-            <div className="ui-actions">
-              <Button variant="danger" onClick={() => closeRef.current()}>
-                Закрыть без сохранения
-              </Button>
-              <Button onClick={() => setConfirmClose(false)}>
-                Продолжить редактирование
-              </Button>
+        <section
+          className="ui-side-panel"
+          ref={panel}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${id}-title`}
+          aria-describedby={description ? `${id}-description` : undefined}
+        >
+          <header className="ui-side-panel__header">
+            <div>
+              <h2 id={`${id}-title`} tabIndex={-1} data-panel-title="">
+                {title}
+              </h2>
+              {description && <p id={`${id}-description`}>{description}</p>}
             </div>
-          </div>
-        )}
-        <div className="ui-side-panel__body">{children}</div>
-        {footer && <footer className="ui-side-panel__footer">{footer}</footer>}
-      </section>
-    </div>,
+            <IconButton
+              label="Закрыть панель"
+              disabled={busy}
+              onClick={requestClose}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </IconButton>
+          </header>
+          {confirmClose && (
+            <div className="ui-side-panel__confirm" role="alert">
+              <p>Закрыть без сохранения изменений?</p>
+              <div className="ui-actions">
+                <Button variant="danger" onClick={() => closeRef.current()}>
+                  Закрыть без сохранения
+                </Button>
+                <Button onClick={() => setConfirmClose(false)}>
+                  Продолжить редактирование
+                </Button>
+              </div>
+            </div>
+          )}
+          <div className="ui-side-panel__body">{children}</div>
+          {footer && (
+            <footer className="ui-side-panel__footer">{footer}</footer>
+          )}
+        </section>
+      </div>
+    </PanelDepth.Provider>,
     document.body,
   );
 }

@@ -80,6 +80,7 @@ export function Leases() {
       {isTenant && (
         <>
           <WorkspaceTabs
+            mobilePrimary={["accounts", "readings"]}
             label="Моя аренда"
             idPrefix={tabId}
             items={[

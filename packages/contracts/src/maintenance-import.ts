@@ -16,6 +16,12 @@ export const maintenanceImportColumns = {
   leadDays: "За сколько дней",
   checklist: "Чек-лист",
   instructions: "Инструкция",
+  planYear: "Год",
+  quantity: "Количество / объем",
+  responsibleTeam: "Ответственная служба",
+  normHours: "Норматив, ч",
+  materials: "Материалы / спецификация",
+  qualification: "Квалификация",
 } as const;
 export const maintenanceImportFile = z.strictObject({
   fileName: z
@@ -54,6 +60,9 @@ export type MaintenanceImportRow = {
   equipment: string;
   responsible: string;
   nextDate: string;
+  planYear?: number;
+  quantity?: number;
+  responsibleTeam?: string;
   status: "ready" | "exists" | "error";
   messages: string[];
 };

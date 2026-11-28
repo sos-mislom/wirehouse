@@ -84,7 +84,8 @@ export function WorkspaceRouter() {
     .map((part) => part[0])
     .join("")
     .toLocaleUpperCase();
-  const hasPersonalNav = visibleSections.length > 1;
+  const hasWorkerNav = session.user.role === "worker";
+  const hasPersonalNav = hasWorkerNav || visibleSections.length > 1;
   return (
     <main
       className="workspace-shell personal-shell"
@@ -211,7 +212,10 @@ export function WorkspaceRouter() {
 
         {<Section />}
       </section>
-      {hasPersonalNav && (
+      {hasWorkerNav && (
+        <div id="personal-worker-nav" inert={mobileNavOpen || undefined} />
+      )}
+      {!hasWorkerNav && hasPersonalNav && (
         <nav
           className="mobile-primary-nav personal-primary-nav"
           aria-label="Быстрые переходы"

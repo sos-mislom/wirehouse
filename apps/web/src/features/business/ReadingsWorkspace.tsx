@@ -12,6 +12,7 @@ import {
 } from "react";
 import "./readings-photo.css";
 import { cameraAccept } from "../../platform/photo";
+import { PhotoSourceSheet } from "../../platform/PhotoSourceSheet";
 import { deliverFile, isNativeApp } from "../../platform/native";
 import type {
   ReadingPeriod,
@@ -86,8 +87,11 @@ const monthBounds = (month: string) => {
     endsOn: new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10),
   };
 };
-function ReadingPhotoField({ required }: { required: boolean }) {
+export function ReadingPhotoField({ required }: { required: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const allowFileDialog = useRef(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const descriptionId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -165,7 +169,11 @@ function ReadingPhotoField({ required }: { required: boolean }) {
                 <ActionIcon name="upload" />
               </span>
               <strong>Загрузить фотографию</strong>
-              <span>Выберите файл или перетащите его сюда</span>
+              <span>
+                {isNativeApp
+                  ? "Снимите фото или выберите файл"
+                  : "Выберите файл или перетащите его сюда"}
+              </span>
             </span>
           )}
           <Input
@@ -178,7 +186,12 @@ function ReadingPhotoField({ required }: { required: boolean }) {
             type="file"
             required={required}
             accept={cameraAccept("image/jpeg,image/png,image/webp")}
-            capture="environment"
+            onClick={(event) => {
+              if (isNativeApp && !allowFileDialog.current) {
+                event.preventDefault();
+                setSourceOpen(true);
+              }
+            }}
             onChange={(event) => choose(event.currentTarget.files?.[0] ?? null)}
           />
         </label>
@@ -216,6 +229,38 @@ function ReadingPhotoField({ required }: { required: boolean }) {
           </div>
         )}
       </div>
+      {isNativeApp && (
+        <Input
+          ref={camera}
+          type="file"
+          hidden
+          accept={cameraAccept("image/jpeg,image/png,image/webp")}
+          capture="environment"
+          onChange={(event) => {
+            const next = event.currentTarget.files?.[0];
+            if (next && input.current) {
+              const transfer = new DataTransfer();
+              transfer.items.add(next);
+              input.current.files = transfer.files;
+              choose(next);
+            }
+            event.currentTarget.value = "";
+          }}
+        />
+      )}
+      {sourceOpen && (
+        <PhotoSourceSheet
+          onClose={() => setSourceOpen(false)}
+          onChoose={(source) => {
+            if (source === "camera") camera.current?.click();
+            else {
+              allowFileDialog.current = true;
+              input.current?.click();
+              allowFileDialog.current = false;
+            }
+          }}
+        />
+      )}
       <small
         id={descriptionId}
         className={error ? "reading-photo-error" : "field-hint"}

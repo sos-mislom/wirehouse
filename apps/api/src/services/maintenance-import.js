@@ -5,6 +5,18 @@ import { assertPermission } from "./permissions.js";
 import { operationSchemas } from "../../../../packages/contracts/src/requests.ts";
 import { parseDto } from "../http/body.js";
 import { readMaintenanceSheet } from "./maintenance-sheet.js";
+import { maintenanceImportColumns } from "../../../../packages/contracts/src/maintenance-import.ts";
+const fieldColumn = {
+  propertyId: "property",
+  unitId: "unit",
+  equipmentId: "equipment",
+  responsibleId: "responsible",
+  responsibleTeamId: "responsibleTeam",
+};
+const fieldLabel = (path) => {
+  const key = String(path).split(".")[0];
+  return maintenanceImportColumns[fieldColumn[key] || key] || "Данные графика";
+};
 const normal = (value) =>
   String(value ?? "")
     .trim()
@@ -44,6 +56,12 @@ function integer(value, label) {
   if (!/^\d+$/.test(value))
     throw new Error(`${label}: укажите целое неотрицательное число`);
   return Number(value);
+}
+function decimal(value, label, fallback) {
+  if (!value) return fallback;
+  if (!/^\d+(?:[.,]\d+)?$/.test(value))
+    throw new Error(`${label}: укажите неотрицательное число`);
+  return Number(value.replace(",", "."));
 }
 function access(actor) {
   assertPermission(actor, "maintenance.write");
@@ -145,16 +163,47 @@ export async function prepareMaintenanceImport(db, actor, input) {
               "Ответственный",
             )
           : null;
+        const team = v.responsibleTeam
+          ? resolve(
+              db.data.service_teams.filter(
+                (t) => t.propertyId === property.id && t.active,
+              ),
+              v.responsibleTeam,
+              [(t) => t.name],
+              "Ответственная служба",
+            )
+          : null;
+        const nextDate = date(v.nextDate);
+        const planYear = v.planYear
+          ? integer(v.planYear, "Год")
+          : Number(nextDate.slice(0, 4));
+        if (v.planYear && String(planYear) !== nextDate.slice(0, 4))
+          throw new Error("Следующая дата должна относиться к указанному году");
+        const endDate = v.endDate
+          ? date(v.endDate)
+          : v.planYear
+            ? `${planYear}-12-31`
+            : null;
+        if (v.planYear && endDate && endDate.slice(0, 4) !== String(planYear))
+          throw new Error(
+            "Окончание графика должно относиться к указанному году",
+          );
         const payload = parseDto(operationSchemas.plans, {
           name: v.name,
           propertyId: property.id,
           unitId: unit.id,
           equipmentId: equipment?.id ?? null,
           responsibleId: responsible?.id ?? null,
+          responsibleTeamId: team?.id ?? null,
+          planYear,
+          quantity: decimal(v.quantity, "Количество / объем", 1),
+          normHours: decimal(v.normHours, "Норматив времени", 0),
+          materials: v.materials ?? "",
+          qualification: v.qualification ?? "",
           recurrence: recurrenceNames[normal(v.recurrence)],
           intervalCount: integer(v.intervalCount, "Интервал"),
-          nextDate: date(v.nextDate),
-          endDate: v.endDate ? date(v.endDate) : null,
+          nextDate,
+          endDate,
           leadDays: v.leadDays ? integer(v.leadDays, "За сколько дней") : 0,
           checklist: v.checklist
             .split(/\r?\n|\|/)
@@ -168,18 +217,22 @@ export async function prepareMaintenanceImport(db, actor, input) {
         result.equipment = equipment?.name ?? "Не задано";
         result.responsible = responsible?.full_name ?? "Не назначен";
         result.nextDate = payload.nextDate;
+        result.planYear = payload.planYear;
+        result.quantity = payload.quantity;
+        result.responsibleTeam = team?.name ?? "Не назначена";
         if (payload.nextDate < new Date().toISOString().slice(0, 10))
           result.messages.push(
             "Дата в прошлом: после загрузки генератор создаст пропущенные задания.",
           );
-        if (!responsible)
+        if (!responsible && !team)
           result.messages.push("Назначьте ответственного в карточке графика.");
         prepared.push({ key: v.key, payload });
       } catch (error) {
         result.status = "error";
         result.messages.push(
-          error.fields?.map((f) => `${f.path}: ${f.message}`).join("; ") ||
-            error.message,
+          error.fields
+            ?.map((f) => `${fieldLabel(f.path)}: ${f.message}`)
+            .join("; ") || error.message,
         );
       }
     }

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { tables } from "./schema.js";
 // Authentication material and upload contents must never be copied to history.
 const excluded = new Set([
   "audit_log",
@@ -10,6 +11,13 @@ const excluded = new Set([
 ]);
 const privateKey =
   /password|secret|token|hash|content_base64|contentBase64|image|photo_url|photoUrl|stored_name/i;
+function identity(entityType, row) {
+  const key = tables[entityType]?.key ?? ["id"];
+  const values = key.map((name) => row[name]);
+  if (values.some((value) => value === undefined || value === null))
+    throw new Error(`Missing audit identity for ${entityType}`);
+  return key.length === 1 ? values[0] : JSON.stringify(values);
+}
 const sourceConfiguration = (row) =>
   row &&
   Object.fromEntries(
@@ -39,9 +47,11 @@ export function appendAudit(
   for (const [entityType, rows] of Object.entries(after)) {
     if (excluded.has(entityType)) continue;
     const previous = new Map(
-      before[entityType].map((row) => [row.id ?? row.leaseId, row]),
+      before[entityType].map((row) => [identity(entityType, row), row]),
     );
-    const current = new Map(rows.map((row) => [row.id ?? row.leaseId, row]));
+    const current = new Map(
+      rows.map((row) => [identity(entityType, row), row]),
+    );
     for (const entityId of new Set([...previous.keys(), ...current.keys()])) {
       const old = previous.get(entityId),
         next = current.get(entityId);

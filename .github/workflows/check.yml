@@ -28,4 +28,6 @@ jobs:
       - run: npm run check
       - run: npm run test:postgres
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:mobile:back
+      - run: npm run test:ui:components
       - run: npm run test:browser

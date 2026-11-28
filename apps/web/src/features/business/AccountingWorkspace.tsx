@@ -11,6 +11,7 @@ import { Badge, Button, IconButton, Input, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { DocumentRegistry } from "./DocumentRegistry";
+import { AccountStatementLines } from "./AccountStatementLines";
 import { formatBillingMoney } from "../billing/format";
 import { ActionIcon, Feedback, Register, date, useResource } from "./shared";
 import "../billing/workspace.css";
@@ -59,7 +60,8 @@ export function AccountingWorkspace({
   const account = data.accounts.find((a) => a.id === selected);
   const contractNumber = (item: Data["accounts"][number]) =>
     item.contractNumber ??
-    overview.leases.find((lease) => lease.id === item.leaseId)?.contractNumber ??
+    overview.leases.find((lease) => lease.id === item.leaseId)
+      ?.contractNumber ??
     "—";
   const statementMonth = (period: string) =>
     new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(
@@ -458,9 +460,7 @@ export function AccountingWorkspace({
                 </div>
                 <div>
                   <dt>Договор</dt>
-                  <dd>
-                    {contractNumber(account)}
-                  </dd>
+                  <dd>{contractNumber(account)}</dd>
                 </div>
                 {canManage && (
                   <div>
@@ -517,7 +517,11 @@ export function AccountingWorkspace({
                 empty="Источник ещё не передал начисления по этому ЛС."
               />
               {data.statements
-                .filter((statement) => statement.accountId === account.id && statement.lines.length > 0)
+                .filter(
+                  (statement) =>
+                    statement.accountId === account.id &&
+                    statement.lines.length > 0,
+                )
                 .map((statement) => (
                   <section
                     className="account-statement-detail"
@@ -525,14 +529,10 @@ export function AccountingWorkspace({
                     aria-label={`Услуги за ${statementMonth(statement.period)}`}
                   >
                     <h3>Услуги · {statementMonth(statement.period)}</h3>
-                    <dl className="account-statement-lines">
-                      {statement.lines.map((line, index) => (
-                        <div key={`${index}-${line.service}`}>
-                          <dt>{line.service}</dt>
-                          <dd>{formatBillingMoney(line.amount, locale)}</dd>
-                        </div>
-                      ))}
-                    </dl>
+                    <AccountStatementLines
+                      lines={statement.lines}
+                      locale={locale}
+                    />
                   </section>
                 ))}
             </>

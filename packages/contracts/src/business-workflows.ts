@@ -97,13 +97,15 @@ export const decisionInput = z
       "return",
       "close",
       "refuse",
+      "confirm_payment",
+      "revoke_payment",
     ]),
     reason: note.default(""),
   })
   .refine(
     (v) =>
-      !["decline", "pause", "return", "refuse"].includes(v.action) ||
-      v.reason.length > 0,
+      !["decline", "pause", "return", "refuse", "confirm_payment", "revoke_payment"].includes(v.action) ||
+      v.reason.trim().length > 0,
     "Укажите причину",
   );
 export type TicketTermsInput = z.infer<typeof termsInput>;
@@ -198,10 +200,34 @@ export type TicketDecision = {
   ticketId: string;
   action: string;
   actorId: string;
+  actorName?: string | null;
   reason: string;
   termsVersion: number;
   resultVersion: number;
   createdAt: string;
+};
+export type WorkPayment = {
+  status: "unconfirmed" | "confirmed" | "previous_terms" | "revoked";
+  confirmation: null | {
+    id: string;
+    amount: number;
+    currency: "RUB";
+    accountId: string;
+    termsVersion: number;
+    reference: string;
+    confirmedBy: string;
+    confirmedByName: string | null;
+    confirmedAt: string;
+    revokedAt: string | null;
+    revokedByName: string | null;
+    revocationReason: string | null;
+  };
+};
+export type WorkContact = {
+  role: "requester" | "executor" | "reviewer";
+  name: string;
+  phone: string | null;
+  email: string | null;
 };
 export type ReadingPeriod = z.infer<typeof readingPeriodInput> & {
   id: string;

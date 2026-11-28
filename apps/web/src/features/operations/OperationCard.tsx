@@ -17,6 +17,7 @@ import {
 import type { OperationsModel } from "./useOperationsModel";
 import { tabPermission } from "./shared";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
+import { MaintenanceTeamName } from "../business/MaintenanceTeamSelect";
 export function OperationCard({
   row,
   model,
@@ -64,7 +65,19 @@ export function OperationCard({
               type="button"
               disabled={busy}
               onClick={() => {
-                setDraft({ ...row, password: "" });
+                setDraft({
+                  ...row,
+                  ...(tab === "plans"
+                    ? {
+                        planYear:
+                          row.planYear ??
+                          Number(String(row.nextDate).slice(0, 4)),
+                        quantity: row.quantity ?? 1,
+                        normHours: row.normHours ?? 0,
+                      }
+                    : {}),
+                  password: "",
+                });
                 setError("");
               }}
             >
@@ -157,6 +170,46 @@ export function OperationCard({
           )}
           {tab === "plans" && (
             <>
+              <dl className="maintenance-plan-facts">
+                <div>
+                  <dt>Ответственная служба</dt>
+                  <dd>
+                    <MaintenanceTeamName
+                      token={token}
+                      value={row.responsibleTeamId}
+                    />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Год плана</dt>
+                  <dd>{row.planYear ?? String(row.nextDate).slice(0, 4)}</dd>
+                </div>
+                <div>
+                  <dt>Количество / объем</dt>
+                  <dd>
+                    {new Intl.NumberFormat("ru-RU").format(row.quantity ?? 1)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Норматив</dt>
+                  <dd>
+                    {new Intl.NumberFormat("ru-RU").format(row.normHours ?? 0)}{" "}
+                    ч
+                  </dd>
+                </div>
+                {row.qualification && (
+                  <div>
+                    <dt>Квалификация</dt>
+                    <dd>{row.qualification}</dd>
+                  </div>
+                )}
+                {row.materials && (
+                  <div>
+                    <dt>Материалы / спецификация</dt>
+                    <dd>{row.materials}</dd>
+                  </div>
+                )}
+              </dl>
               <p>
                 <span
                   className={`status-pill status-pill--${row.active ? "info" : "warning"}`}
@@ -189,6 +242,14 @@ export function OperationCard({
                   <li key={i}>{line}</li>
                 ))}
               </ol>
+              {row.instructions && (
+                <section aria-label="Инструкция">
+                  <h3>Инструкция</h3>
+                  <p className="maintenance-plan-instruction">
+                    {row.instructions}
+                  </p>
+                </section>
+              )}
               <Disclosure
                 title={
                   <>

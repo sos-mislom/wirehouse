@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import {
   idempotencyFor,
   idempotencyKeyFor,
+  authorizeIdempotentReplay,
 } from "../apps/api/src/http/idempotency.js";
+import { Readable } from "node:stream";
+import { preloadBody } from "../apps/api/src/http/body.js";
+import { fixture } from "./fixtures.mjs";
 
 const key = "scope-test-key-0000001";
 const request = (authorization = "Bearer test-session", value = key) => ({
@@ -87,4 +91,41 @@ test("Receipt ownership uses the authenticated user identity across renewed sess
     () => idempotencyFor(request(), "POST", url("/api/documents")),
     { status: 401, code: "UNAUTHORIZED" },
   );
+});
+
+test("Cached payment confirmations recheck billing permission after a staff access change", async () => {
+  const f = fixture();
+  try {
+    const t = f.db.createTicket({
+      unitId: f.unit.id,
+      tenantId: f.tenant.id,
+      leaseId: f.lease.id,
+      createdBy: f.admin.id,
+      assignedTo: f.worker.id,
+      category: "other",
+      priority: "medium",
+      title: "Оплата",
+      description: "Проверка",
+    });
+    const body = Buffer.from(JSON.stringify({ action: "confirm_payment" }));
+    const req = Readable.from([body]);
+    req.headers = { "content-length": String(body.length) };
+    req.method = "POST";
+    await preloadBody(req);
+    const path = url(`/api/tickets/${t.id}/workflow/decision`);
+    const response = JSON.stringify({ item: { amount: 100, accountId: null } });
+    assert.doesNotThrow(() =>
+      authorizeIdempotentReplay(f.db, f.manager, req, path, response),
+    );
+    const readonly = {
+      ...f.manager,
+      permissions: ["workspace.read", "finance.read", "tickets.write"],
+    };
+    assert.throws(
+      () => authorizeIdempotentReplay(f.db, readonly, req, path, response),
+      (error) => error.status === 403,
+    );
+  } finally {
+    f.cleanup();
+  }
 });

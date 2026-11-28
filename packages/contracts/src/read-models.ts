@@ -87,6 +87,8 @@ export type LeaseDocument = {
 };
 
 export type Ticket = {
+  startedAt?: string | null;
+  completedAt?: string | null;
   financialAccess: boolean;
   equipmentId?: string | null;
   serviceId?: string | null;

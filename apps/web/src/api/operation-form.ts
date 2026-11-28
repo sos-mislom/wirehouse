@@ -26,6 +26,12 @@ const fields: Record<OperationKind | "users", readonly string[]> = {
     "active",
   ],
   plans: [
+    "planYear",
+    "quantity",
+    "responsibleTeamId",
+    "normHours",
+    "materials",
+    "qualification",
     "templateId",
     "templateVersion",
     "recurrence",
@@ -82,6 +88,9 @@ const fields: Record<OperationKind | "users", readonly string[]> = {
   ],
 };
 const numericFields = new Set([
+  "planYear",
+  "quantity",
+  "normHours",
   "intervalCount",
   "leadDays",
   "cost",
@@ -92,6 +101,7 @@ const numericFields = new Set([
   "amount",
 ]);
 const nullableFields = new Set([
+  "responsibleTeamId",
   "templateId",
   "endDate",
   "unitId",

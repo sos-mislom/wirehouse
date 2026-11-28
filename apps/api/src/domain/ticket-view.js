@@ -1,6 +1,8 @@
 import { contextCan } from "./context-access.js";
 import { workflowFor } from "./ticket-workflow.js";
 import { canReviewRoutedTicket } from "./dispatch.js";
+import { workPaymentFor, canConfirmWorkPayment } from "./work-payment.js";
+import { ticketExecutionFor, ticketContactsFor } from "./ticket-details.js";
 export function presentTicket(db, actor, ticket) {
   const financialAccess = contextCan(
     db,
@@ -11,6 +13,7 @@ export function presentTicket(db, actor, ticket) {
   );
   return {
     ...ticket,
+    ...ticketExecutionFor(db, ticket.id),
     financialAccess,
     workLogs: financialAccess
       ? ticket.workLogs
@@ -40,6 +43,9 @@ export function workflowView(db, actor, id) {
       amount: financial ? w.amount : null,
       accountId: financial ? w.accountId : null,
     },
+    payment: financial ? workPaymentFor(db, w) : null,
+    execution: ticketExecutionFor(db, id),
+    contacts: ticketContactsFor(db, actor, ticket, w),
     capabilities: {
       approve,
       accept: canReviewRoutedTicket(db, actor, ticket, w),
@@ -49,9 +55,17 @@ export function workflowView(db, actor, id) {
         (actor.role !== "worker" || ticket.assigned_to === actor.id),
       terms:
         financial && contextCan(db, actor, "services.write", "tickets", id),
+      payment: canConfirmWorkPayment(db, actor, w),
     },
     decisions: db.data.ticket_decisions
       .filter((d) => d.ticketId === id)
-      .map(({ snapshot, ...d }) => d),
+      .map(({ snapshot, ...d }) => ({
+        ...d,
+        reason:
+          !financial && ["confirm_payment", "revoke_payment"].includes(d.action)
+            ? ""
+            : d.reason,
+        actorName: db.getById("users", d.actorId)?.full_name ?? null,
+      })),
   };
 }

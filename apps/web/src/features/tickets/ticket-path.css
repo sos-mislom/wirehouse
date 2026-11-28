@@ -82,6 +82,9 @@
   border-color: var(--danger);
   background: var(--surface);
 }
+.ticket-path__label-compact {
+  display: none;
+}
 .ticket-path__label {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -205,6 +208,17 @@
   .ticket-path__label {
     font-size: 12px;
     line-height: 16px;
+    white-space: nowrap;
+  }
+  .ticket-path__label-full {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ticket-path__label-compact {
+    display: inline;
   }
   .ticket-path__time {
     position: absolute;
@@ -238,6 +252,17 @@
   .ticket-path__label {
     font-size: 12px;
     line-height: 16px;
+    white-space: nowrap;
+  }
+  .ticket-path__label-full {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ticket-path__label-compact {
+    display: inline;
   }
   .ticket-path__time {
     position: absolute;

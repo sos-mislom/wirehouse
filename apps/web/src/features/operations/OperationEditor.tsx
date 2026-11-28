@@ -8,6 +8,7 @@ import {
 } from "../../../../../packages/contracts/src/permissions";
 import { TemplateSelect } from "../platform/TemplateSelect";
 import { MeterAccountField } from "./MeterAccountField";
+import { MaintenanceTeamSelect } from "../business/MaintenanceTeamSelect";
 import { SidePanel } from "../../ui/SidePanel";
 import { useId, useState } from "react";
 export function OperationEditor({ model }: { model: OperationsModel }) {
@@ -156,6 +157,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                     unitId: "",
                     equipmentId: "",
                     responsibleId: "",
+                    ...(tab === "plans" ? { responsibleTeamId: "" } : {}),
                   })
                 }
               >
@@ -219,6 +221,20 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
             )}
             {tab === "plans" && (
               <>
+                {input("planYear", "Год плана", "number", true)}
+                {input("quantity", "Количество / объем работы", "number", true)}
+                <MaintenanceTeamSelect
+                  token={model.token}
+                  propertyId={draft.propertyId}
+                  value={draft.responsibleTeamId || ""}
+                  onChange={(value) =>
+                    setDraft({
+                      ...draft,
+                      responsibleTeamId: value,
+                      responsibleId: "",
+                    })
+                  }
+                />
                 <TemplateSelect
                   token={model.token}
                   propertyId={draft.propertyId}
@@ -266,12 +282,10 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                 {input("endDate", "Последняя дата графика", "date")}
                 {area("checklist", "Чек-лист: один пункт на строку", true)}
                 {area("instructions", "Инструкция")}
+                {input("normHours", "Норматив времени, ч", "number")}
+                {input("qualification", "Требуемая квалификация")}
+                {area("materials", "Материалы / спецификация")}
                 {check("active", "Генерировать заявки автоматически")}
-                <p className="field-hint">
-                  В указанную дату создаётся заявка с чек-листом и
-                  ответственным. Повторная проверка расписания не создаёт
-                  дубликатов.
-                </p>
               </>
             )}
             {tab === "services" && (

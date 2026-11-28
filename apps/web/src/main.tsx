@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { isMobileApp } from "./mobile-product";
 import { restoreSessionToken } from "./platform/native";
+import { installNativeBackHandler } from "./platform/native-back";
 import "./styles.css";
 
 if (isMobileApp) {
@@ -20,6 +21,7 @@ if (isMobileApp) {
 
 // Resolves immediately in the browser; in the app it restores a token that
 // iOS may have cleared from WebView storage.
+void installNativeBackHandler();
 void restoreSessionToken().finally(() =>
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>

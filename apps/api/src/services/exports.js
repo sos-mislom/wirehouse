@@ -1,6 +1,7 @@
 import { isOpenTicket } from "../../../../packages/contracts/src/domain.js";
 import { canReadInvoice } from "../domain/financial-access.js";
 import { canReadDocument } from "../domain/documents.js";
+import { ticketExecutionFor } from "../domain/ticket-details.js";
 export function createExportsService({
   activeLeaseStages,
   sumBy,
@@ -157,8 +158,13 @@ export function createExportsService({
               { key: "sourceChannel", label: "Канал" },
               { key: "assignedToName", label: "Исполнитель" },
               { key: "updatedAt", label: "Обновлено" },
+              { key: "startedAt", label: "Начало работы" },
+              { key: "completedAt", label: "Завершение работы" },
             ],
-            scopedTickets,
+            scopedTickets.map((ticket) => ({
+              ...ticket,
+              ...ticketExecutionFor(db, ticket.id),
+            })),
           ),
         },
         {

@@ -202,7 +202,7 @@ Function StatementData(SourceId, AccountExternalId, Settings)
     Money = AccountingCodes(Settings.moneyAccount);
     StartDate = ISODate(Settings.period + "-01");
     EndDate = EndOfMonth(StartDate);
-    Query = New Query("SELECT Период, Регистратор, НомерСтроки, Содержание, СчетДт, СчетКт, СубконтоДт2, СубконтоКт2, Сумма FROM AccountingRegister.Хозрасчетный.RecordsWithExtDimensions(, &EndDate, Активность AND Организация = &Org AND (СчетДт = &Settlement OR СчетКт = &Settlement)) WHERE (СчетДт = &Settlement AND СубконтоДт2 = &Contract) OR (СчетКт = &Settlement AND СубконтоКт2 = &Contract) ORDER BY Период, Регистратор, НомерСтроки");
+    Query = New Query("SELECT Период, Регистратор, НомерСтроки, Активность, Содержание, СчетДт, СчетКт, СубконтоДт2, СубконтоКт2, Сумма FROM AccountingRegister.Хозрасчетный.RecordsWithExtDimensions(, &EndDate, Активность AND Организация = &Org AND (СчетДт = &Settlement OR СчетКт = &Settlement)) WHERE (СчетДт = &Settlement AND СубконтоДт2 = &Contract) OR (СчетКт = &Settlement AND СубконтоКт2 = &Contract) ORDER BY Период, Регистратор, НомерСтроки");
     Query.SetParameter("Org", Org); Query.SetParameter("EndDate", EndDate);
     Query.SetParameter("Settlement", Settlement); Query.SetParameter("Contract", Contract.Ref);
     Rows = Query.Execute().Select();
@@ -225,7 +225,13 @@ Function StatementData(SourceId, AccountExternalId, Settings)
         If ChargeChange <> 0 Then
             Service = TrimAll(Rows["Содержание"]);
             If Service = "" Then Service = String(Rows["Регистратор"]); EndIf;
-            Lines.Add(New Structure("service,amount", Left(Service, 300), ChargeChange));
+            Line = New Structure("service,amount", Left(Service, 300), ChargeChange);
+            Line.Insert("externalId", String(Rows["Регистратор"].UUID()) + ":" + String(Rows["НомерСтроки"]));
+            // This is the actual register entry activity, not a document posting
+            // or payment status. VAT must come from explicit source analytics;
+            // it is not reconstructed from settlement movements.
+            Line.Insert("status", ?(Rows["Активность"], "active", "inactive"));
+            Lines.Add(Line);
         EndIf;
     EndDo;
     If Opening + Charged - Paid <> Closing Then Raise "ACCOUNTING_BALANCE_MISMATCH"; EndIf;

@@ -1,0 +1,15 @@
+.photo-source-actions {
+  display: grid;
+  gap: 4px;
+}
+.photo-source-actions > .ui-button {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  justify-content: stretch;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 12px 8px;
+  border: 0;
+  text-align: left;
+}

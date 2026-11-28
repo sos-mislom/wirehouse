@@ -41,6 +41,27 @@ export const linkInput = z.strictObject({
   localId: identity,
   version: z.number().int().nonnegative(),
 });
+// Accounting details are source facts. Optional fields keep older adapters
+// compatible; the CRM must never derive tax, posting or payment from totals.
+export const statementLineInput = z.strictObject({
+  service: label,
+  amount: z.number().finite().min(-1e12).max(1e12),
+  externalId: label.optional(),
+  status: z.string().trim().min(1).max(120).nullable().optional(),
+  vatRate: z
+    .union([
+      z.number().finite().nonnegative().max(100),
+      z.string().trim().min(1).max(100),
+    ])
+    .nullable()
+    .optional(),
+  vatAmount: z.number().finite().min(-1e12).max(1e12).nullable().optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+});
+export type StatementLine = z.infer<typeof statementLineInput>;
 export const statementInput = z
   .strictObject({
     externalId: label,
@@ -50,17 +71,22 @@ export const statementInput = z
     charged: z.number().finite().min(-1e12).max(1e12),
     paid: z.number().finite().min(-1e12).max(1e12),
     closing: z.number().finite().min(-1e12).max(1e12),
-    lines: z
-      .array(
-        z.strictObject({
-          service: label,
-          amount: z.number().finite().min(-1e12).max(1e12),
-        }),
-      )
-      .max(500),
+    lines: z.array(statementLineInput).max(500),
     asOf: stamp,
     version: z.number().int().positive(),
   })
+  .refine(
+    (v) => {
+      const ids = v.lines.flatMap((line) =>
+        line.externalId ? [line.externalId] : [],
+      );
+      return new Set(ids).size === ids.length;
+    },
+    {
+      message: "Внешние ID строк начисления не должны повторяться",
+      path: ["lines"],
+    },
+  )
   .refine(
     (v) => Math.abs(v.opening + v.charged - v.paid - v.closing) < 0.011,
     "Остаток не сходится с начислениями и оплатами",

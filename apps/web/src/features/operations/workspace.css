@@ -10,6 +10,24 @@
   width: auto;
 }
 
+.maintenance-plan-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-3);
+  margin-block: var(--ui-space-4);
+}
+.maintenance-plan-facts dt {
+  color: var(--ui-muted);
+}
+.maintenance-plan-facts dd {
+  margin: var(--ui-space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+.maintenance-plan-instruction {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .operations-page .workspace-toolbar-row > span {
   margin-right: auto;
   color: var(--ui-muted);

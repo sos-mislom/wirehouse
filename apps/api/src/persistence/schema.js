@@ -377,8 +377,9 @@ export const tables = {
   ),
   maintenance_plans: table(
     {
-      text: "id propertyId name createdBy unitId responsibleId equipmentId instructions templateId recurrence importKey",
-      integer: "intervalCount anchorDay templateVersion leadDays",
+      text: "id propertyId name createdBy unitId responsibleId equipmentId instructions templateId recurrence importKey responsibleTeamId materials qualification",
+      integer: "intervalCount anchorDay templateVersion leadDays planYear",
+      numeric: "quantity normHours",
       date: "nextDate endDate",
       boolean: "active",
       jsonb: "checklist",
@@ -393,6 +394,7 @@ export const tables = {
         responsibleId: "users",
         equipmentId: "equipment",
         templateId: "maintenance_templates",
+        responsibleTeamId: "service_teams",
       },
       checks: ["interval_count BETWEEN 1 AND 3660"],
     },

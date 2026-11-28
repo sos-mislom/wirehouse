@@ -220,8 +220,10 @@ test("Push notifications reach registered Android and iOS devices after commit a
   assert.equal((await devices()).length, 3);
 
   // A manager's comment notifies the assigned worker and the tenant.
+  const privateComment =
+    "Иван Петров, Москва, Ленина 10: долг 50000 рублей. Электрик приедет в 15:00";
   const comment = await call(f.manager, `/api/tickets/${ticket.id}/comments`, {
-    content: "Электрик приедет в 15:00",
+    content: privateComment,
   });
   assert.equal(comment.status, 201);
   for (
@@ -233,18 +235,52 @@ test("Push notifications reach registered Android and iOS devices after commit a
 
   const toWorker = fcmMessages.find((m) => m.token === workerToken);
   assert.ok(toWorker, output);
-  assert.equal(toWorker.notification.body, "Электрик приедет в 15:00");
-  assert.match(toWorker.notification.title, /новый комментарий/);
-  assert.equal(toWorker.data.entityType, "ticket");
-  assert.equal(toWorker.data.entityId, ticket.id);
+  assert.deepEqual(toWorker.notification, {
+    title: "Новое сообщение",
+    body: "Откройте приложение, чтобы посмотреть подробности.",
+  });
+  assert.deepEqual(toWorker.data, {
+    type: "ticket_comment_added",
+    entityType: "ticket",
+    entityId: ticket.id,
+  });
 
   assert.equal(apnsRequests.length, 1, output);
   const [toTenant] = apnsRequests;
   assert.equal(toTenant.headers[":path"], `/3/device/${tenantToken}`);
   assert.equal(toTenant.headers["apns-topic"], "ru.skladkontur.app");
   assert.equal(toTenant.claims?.iss, "TEAM123456");
-  assert.equal(toTenant.body.aps.alert.body, "Электрик приедет в 15:00");
-  assert.equal(toTenant.body.entityId, ticket.id);
+  assert.deepEqual(toTenant.body, {
+    aps: { alert: toWorker.notification, sound: "default" },
+    ...toWorker.data,
+  });
+  for (const value of ["Иван", "Москва", "50000", "15:00", privateComment]) {
+    assert.equal(JSON.stringify(toWorker).includes(value), false);
+    assert.equal(JSON.stringify(toTenant.body).includes(value), false);
+  }
+
+  // Storage retains the full notification. The dashboard currently merges
+  // per-ticket alerts, while opening the authorized ticket exposes its text.
+  const stored = await pg.pool.query(
+    "SELECT message FROM warehouse.notification_events WHERE entity_id = $1 AND type = 'ticket_comment_added'",
+    [ticket.id],
+  );
+  assert.equal(stored.rows[0]?.message, privateComment);
+  const commentsResponse = await fetch(
+    `${base}/api/tickets/${ticket.id}/comments`,
+    {
+      headers: {
+        Authorization: `Bearer ${createToken({ sub: f.worker.id, role: f.worker.role }, secret)}`,
+      },
+    },
+  );
+  assert.equal(commentsResponse.status, 200);
+  const comments = await commentsResponse.json();
+  assert.ok(
+    comments.items.some(
+      (item) => item.content === privateComment && item.ticketId === ticket.id,
+    ),
+  );
 
   // The token FCM reported as unregistered is removed.
   for (

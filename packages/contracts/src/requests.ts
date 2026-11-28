@@ -205,6 +205,12 @@ export const operationSchemas = {
   }),
   plans: z.strictObject({
     ...base,
+    planYear: z.number().int().min(1900).max(9999).optional(),
+    quantity: z.number().finite().positive().max(1000000000).optional(),
+    responsibleTeamId: optionalId,
+    normHours: z.number().finite().min(0).max(1000000).optional(),
+    materials: text.optional(),
+    qualification: text.optional(),
     templateId: optionalId,
     templateVersion: z.number().int().positive().nullable().optional(),
     recurrence: z.enum(["days", "weeks", "months", "years"]),

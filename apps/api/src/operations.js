@@ -165,15 +165,28 @@ export function runMaintenance(db, date = today()) {
               t.maintenance_date === occurrence,
           )
         ) {
+          const team = plan.responsibleTeamId
+            ? db.getById("service_teams", plan.responsibleTeamId)
+            : null;
           const assigned = db.getUserById(plan.responsibleId);
+          const assignedTo = assigned?.is_active &&
+            (!team || (team.active && team.memberIds.includes(assigned.id)))
+              ? assigned.id
+              : null;
+          const scope = [
+            `Объем работы: ${new Intl.NumberFormat("ru-RU").format(plan.quantity ?? 1)}`,
+            plan.normHours ? `Норматив: ${new Intl.NumberFormat("ru-RU").format(plan.normHours)} ч` : "",
+            plan.qualification ? `Квалификация: ${plan.qualification}` : "",
+            plan.materials ? `Материалы: ${plan.materials}` : "",
+          ].filter(Boolean).join("\n");
           const ticket = db.createTicket({
             unitId: plan.unitId,
             createdBy: plan.createdBy,
-            assignedTo: assigned?.is_active ? assigned.id : null,
+            assignedTo: team ? null : assignedTo,
             category: "maintenance",
             priority: "medium",
             title: `ППР: ${plan.name} · ${occurrence}`,
-            description: plan.instructions || plan.name,
+            description: `${plan.instructions || plan.name}\n\n${scope}`,
             equipmentId: plan.equipmentId,
             maintenancePlanId: plan.id,
             slaDueAt: `${occurrence}T23:59:59.999Z`,
@@ -187,6 +200,14 @@ export function runMaintenance(db, date = today()) {
             })),
           });
           db.getById("tickets", ticket.id).maintenance_date = occurrence;
+          // Pin the planned service when issuing the task. Later plan edits
+          // must not move an already issued task into another service.
+          if (team) {
+            const workflow = db.data.ticket_workflows.find((w) => w.ticketId === ticket.id);
+            workflow.teamId = team.id;
+            if (assignedTo)
+              db.updateTicket(ticket.id, { assignedTo, updatedBy: plan.createdBy });
+          }
           generated.push(ticket.id);
         }
         plan.nextDate = nextOccurrence(plan, occurrence);
@@ -522,6 +543,32 @@ export function saveOperation(db, user, kind, recordId, body) {
   }
   if (kind === "plans") {
     record.importKey = existing?.importKey ?? null;
+    const team = input.responsibleTeamId
+      ? db.getById("service_teams", input.responsibleTeamId)
+      : null;
+    if (input.responsibleTeamId && (!team || team.propertyId !== propertyId ||
+      (!team.active && existing?.responsibleTeamId !== team.id)))
+      throw new Error("Ответственная служба недоступна на объекте");
+    if (team && record.responsibleId && !team.memberIds.includes(record.responsibleId))
+      throw new Error("Ответственный сотрудник не входит в выбранную службу");
+    const planYear = input.planYear ?? Number(input.nextDate.slice(0, 4));
+    if (!Number.isInteger(planYear) || planYear < 1900 || planYear > 9999)
+      throw new Error("Год плана: от 1900 до 9999");
+    const selectedYear = body.planYear !== undefined &&
+      (!existing || body.planYear !== existing.planYear);
+    const changedAnnualDate = existing && body.planYear !== undefined &&
+      body.nextDate !== undefined && body.nextDate !== existing.nextDate;
+    if ((selectedYear || changedAnnualDate) &&
+      Number(input.nextDate.slice(0, 4)) !== planYear)
+      throw new Error("Следующее выполнение должно относиться к году плана");
+    Object.assign(record, {
+      planYear,
+      quantity: requireNumber(input.quantity ?? 1, "Количество / объем", Number.MIN_VALUE, 1000000000),
+      responsibleTeamId: team?.id ?? null,
+      normHours: requireNumber(input.normHours ?? 0, "Норматив времени", 0, 1000000),
+      materials: text(input.materials, "Материалы / спецификация"),
+      qualification: text(input.qualification, "Квалификация"),
+    });
     const template = input.templateId
       ? db.getById("maintenance_templates", input.templateId)
       : null;
@@ -553,7 +600,10 @@ export function saveOperation(db, user, kind, recordId, body) {
       throw new Error("Некорректное расписание");
     const endDate = input.endDate
       ? requireDate(input.endDate, "Окончание графика")
-      : null;
+      : selectedYear ? `${planYear}-12-31` : null;
+    if ((selectedYear || changedAnnualDate) && endDate &&
+      Number(endDate.slice(0, 4)) !== planYear)
+      throw new Error("Окончание графика должно относиться к году плана");
     if (endDate && endDate < input.nextDate && input.active !== false)
       throw new Error("Окончание графика раньше следующей работы");
     Object.assign(record, {

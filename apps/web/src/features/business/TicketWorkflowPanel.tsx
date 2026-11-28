@@ -4,6 +4,8 @@ import type {
   TicketDecision,
   EntityDocument,
   TicketTermsInput,
+  WorkPayment,
+  WorkContact,
 } from "../../../../../packages/contracts/src/business-workflows";
 import type { AccountingWorkspace } from "../../../../../packages/contracts/src/accounting";
 import { useWorkspace } from "../../app/WorkspaceContext";
@@ -12,7 +14,6 @@ import { Button, IconButton, Input, Textarea } from "../../ui";
 import { ActionIcon } from "./ActionIcon";
 import {
   Feedback,
-  date,
   downloadDocument,
   money,
   uploadDocument,
@@ -20,6 +21,7 @@ import {
 } from "./shared";
 import { TicketWorkTerms } from "./TicketWorkTerms";
 import { TicketWorkPhotos } from "./TicketWorkPhotos";
+import { TicketWorkPayment, workDateTime } from "./TicketWorkPayment";
 const states: Record<string, string> = {
   registered: "Зарегистрирована",
   awaiting_approval: "Ожидает согласования стоимости",
@@ -45,6 +47,8 @@ const actions: Record<string, string> = {
   return: "Возвращено в работу",
   close: "Заявка закрыта",
   refuse: "Исполнитель отказался от задания",
+  confirm_payment: "Оплата подтверждена",
+  revoke_payment: "Подтверждение оплаты отменено",
 };
 export type TicketWorkflowSection =
   "all" | "work" | "conditions" | "photos" | "history";
@@ -55,21 +59,29 @@ export function useTicketWorkflowModel(ticketId: string) {
     ticket = tickets.find((t) => t.id === ticketId);
   const resource = useResource<{
     item: (Omit<TicketWorkflow, "amount"> & { amount: number | null }) | null;
+    payment: WorkPayment | null;
+    execution: { startedAt: string | null; completedAt: string | null };
+    contacts: WorkContact[];
     capabilities: {
       approve: boolean;
       accept: boolean;
       execute: boolean;
       terms: boolean;
+      payment: boolean;
     };
     decisions: TicketDecision[];
   }>(token, `/api/tickets/${ticketId}/workflow`, {
     item: null,
+    payment: null,
+    execution: { startedAt: null, completedAt: null },
+    contacts: [],
     decisions: [],
     capabilities: {
       approve: false,
       accept: false,
       execute: false,
       terms: false,
+      payment: false,
     },
   });
   const accounts = useResource<AccountingWorkspace>(token, "/api/accounting", {
@@ -87,7 +99,7 @@ export function useTicketWorkflowModel(ticketId: string) {
   const [reasonAction, setReasonAction] = useState(""),
     w = resource.data.item;
   const execute = (action: string, reason = "") =>
-    void resource.run(async () => {
+    resource.run(async () => {
       try {
         await apiRequest(`/api/tickets/${ticketId}/workflow/decision`, {
           token,
@@ -214,6 +226,20 @@ export function TicketWorkflowView({
                       : money(w.amount)}
                   </strong>
                 )}
+                {w.paid && resource.data.payment && (
+                  <div>
+                    <dt>Оплата</dt>
+                    <dd>
+                      {resource.data.payment.status === "confirmed"
+                        ? "Подтверждена"
+                        : resource.data.payment.status === "previous_terms"
+                          ? "Подтверждены прежние условия"
+                          : resource.data.payment.status === "revoked"
+                            ? "Подтверждение отменено"
+                            : "Не подтверждена"}
+                    </dd>
+                  </div>
+                )}
               </div>
               {w.pauseReason && <p>Причина паузы: {w.pauseReason}</p>}
               {w.teamId && (
@@ -222,7 +248,7 @@ export function TicketWorkflowView({
               {w.reviewerId && (
                 <p>Принимающий: {w.reviewerName ?? "Назначен диспетчером"}</p>
               )}
-              <dl className="business-stats">
+              <dl className="business-stats ticket-work-summary">
                 <div>
                   <dt>Работа</dt>
                   <dd>{w.paid ? "Платная" : "Без оплаты"}</dd>
@@ -238,13 +264,34 @@ export function TicketWorkflowView({
                   </div>
                 )}
                 <div>
-                  <dt>Фото до / после</dt>
+                  <dt>Фото до работы</dt>
                   <dd>
-                    {w.requireBeforePhoto ? "Обязательно" : "По необходимости"}{" "}
-                    / {w.requireAfterPhoto ? "Обязательно" : "По необходимости"}
+                    {w.requireBeforePhoto ? "Обязательно" : "Не обязательно"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Фото результата</dt>
+                  <dd>
+                    {w.requireAfterPhoto ? "Обязательно" : "Не обязательно"}
                   </dd>
                 </div>
               </dl>
+              {resource.data.execution?.startedAt && (
+                <dl className="business-stats ticket-execution-times">
+                  <div>
+                    <dt>Начало работы</dt>
+                    <dd>{workDateTime(resource.data.execution.startedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>Завершение</dt>
+                    <dd>
+                      {resource.data.execution.completedAt
+                        ? workDateTime(resource.data.execution.completedAt)
+                        : "Работа продолжается"}
+                    </dd>
+                  </div>
+                </dl>
+              )}
               <div className="mvp-actions">
                 {w.state === "awaiting_approval" &&
                   resource.data.capabilities.approve && (
@@ -428,6 +475,15 @@ export function TicketWorkflowView({
                   </dd>
                 </div>
               </dl>
+              {w.paid && resource.data.payment && (
+                <TicketWorkPayment
+                  payment={resource.data.payment}
+                  canConfirm={resource.data.capabilities.payment}
+                  approved={w.approvedVersion === w.termsVersion}
+                  busy={resource.busy}
+                  onConfirm={execute}
+                />
+              )}
               <Feedback
                 error={resource.data.capabilities.terms ? accounts.error : ""}
               />
@@ -452,6 +508,50 @@ export function TicketWorkflowView({
             </>
           )}
           {shows("work") && workFooter}
+          {shows("work") && Boolean(resource.data.contacts?.length) && (
+            <section className="ticket-work-contacts">
+              <h3>Контакты</h3>
+              <dl className="business-stats">
+                {resource.data.contacts.map((contact) => (
+                  <div key={contact.role}>
+                    <dt>
+                      {
+                        {
+                          requester: "Заявитель",
+                          executor: "Исполнитель",
+                          reviewer: "Принимающий",
+                        }[contact.role]
+                      }
+                    </dt>
+                    <dd>{contact.name}</dd>
+                    {contact.phone && (
+                      <dd>
+                        <a
+                          className="ticket-contact-link"
+                          href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`}
+                        >
+                          {contact.phone}
+                        </a>
+                      </dd>
+                    )}
+                    {contact.email && (
+                      <dd>
+                        <a
+                          className="ticket-contact-link"
+                          href={`mailto:${encodeURIComponent(contact.email)}`}
+                        >
+                          {contact.email}
+                        </a>
+                      </dd>
+                    )}
+                    {!contact.phone && !contact.email && (
+                      <dd>Контактные данные не указаны</dd>
+                    )}
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
           {shows("work") && (
             <>
               {worker && ticket?.maintenancePlanId && (
@@ -510,8 +610,9 @@ export function TicketWorkflowView({
                     {actions[d.action] ?? d.action}
                     {d.reason ? ` · ${d.reason}` : ""}
                     <small>
-                      {date(d.createdAt)} · условия v{d.termsVersion}, результат
-                      v{d.resultVersion}
+                      {d.actorName ? `${d.actorName} · ` : ""}
+                      {workDateTime(d.createdAt)} · условия v{d.termsVersion},
+                      результат v{d.resultVersion}
                     </small>
                   </li>
                 ))}

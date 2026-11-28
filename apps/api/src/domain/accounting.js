@@ -256,7 +256,7 @@ function applyStatements(db, source, items) {
         });
       if (body.version === old.version && canonical(old) !== canonical(row))
         throw businessError(
-          "Та же версия содержит другие суммы",
+          "Та же версия содержит другие данные начисления",
           409,
           "VERSION_CONFLICT",
         );

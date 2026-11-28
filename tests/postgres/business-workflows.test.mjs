@@ -8,6 +8,7 @@ import { postgresFixture } from "./helpers.mjs";
 import { createToken } from "../../apps/api/src/auth.js";
 import { migrate } from "../../apps/api/src/persistence/migrate.js";
 import { businessTables } from "../../apps/api/src/persistence/business-schema.js";
+import { saveOperation } from "../../apps/api/src/operations.js";
 const secret = "business-integration-tests-secret-at-least-32";
 test("HTTP business workflows persist scoped accounts, duplicate-safe packages, photos and engineer decisions across processes", async (t) => {
   const f = fixture();
@@ -495,8 +496,17 @@ test("Business migration includes existing files and converts account bindings w
     sizeBytes: 10,
     uploadedBy: f.admin.id,
   });
+  const legacyPlan = saveOperation(f.db, f.admin, "plans", null, {
+    propertyId: f.property.id, unitId: f.unit.id, name: "Существующий график",
+    recurrence: "months", intervalCount: 1, nextDate: "2030-01-31",
+    checklist: ["Осмотреть"], active: false,
+  });
   const pg = await postgresFixture(f.db.data);
   t.after(pg.cleanup);
+  const priorPlan = (await pg.pool.query(
+    "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
+    [legacyPlan.id],
+  )).rows[0].value;
   await pg.pool.query("UPDATE warehouse.users SET permissions=$1 WHERE id=$2", [
     JSON.stringify(["workspace.read", "tickets.write", "meters.write"]),
     f.worker.id,
@@ -507,7 +517,11 @@ test("Business migration includes existing files and converts account bindings w
   ]);
   await pg.pool.query("BEGIN");
   // Reconstruct the pre-005 schema as well as its migration ledger. Newer
-  // plan columns/triggers belong to 016 and must not survive this fixture reset.
+  // plan columns/triggers belong to016/019 and must not survive this fixture reset.
+  await pg.pool.query(
+    "DROP INDEX warehouse.maintenance_plan_year_team; " +
+      "ALTER TABLE warehouse.maintenance_plans DROP COLUMN plan_year, DROP COLUMN quantity, DROP COLUMN responsible_team_id, DROP COLUMN norm_hours, DROP COLUMN materials, DROP COLUMN qualification",
+  );
   await pg.pool.query("DELETE FROM warehouse.floor_plans WHERE is_default IS TRUE");
   await pg.pool.query(
     "DROP FUNCTION warehouse.assert_floor_plan_building_context() CASCADE; " +
@@ -528,6 +542,15 @@ test("Business migration includes existing files and converts account bindings w
   await pg.pool.query("COMMIT");
   await migrate(pg.pool);
   const rows = await pg.readState();
+  assert.deepEqual((await pg.pool.query(
+    "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
+    [legacyPlan.id],
+  )).rows[0].value, priorPlan);
+  const migratedPlan = rows.maintenance_plans.find((p) => p.id === legacyPlan.id);
+  assert.deepEqual(
+    [migratedPlan.planYear, migratedPlan.quantity, migratedPlan.normHours, migratedPlan.responsibleTeamId, migratedPlan.materials, migratedPlan.qualification],
+    [2030, 1, 0, null, "", ""],
+  );
   assert.equal(
     rows.users.find((u) => u.id === f.worker.id).permissions,
     null,

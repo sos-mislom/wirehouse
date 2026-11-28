@@ -789,3 +789,42 @@ button.active-filter:focus-visible {
 .register-table tr:not([aria-selected]) {
   cursor: default;
 }
+
+.ticket-work-payment,
+.ticket-work-contacts {
+  margin-block-start: 20px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--ui-border);
+}
+.ticket-work-payment dd,
+.ticket-work-contacts dd {
+  overflow-wrap: anywhere;
+}
+.ticket-contact-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ticket-contact-link {
+    min-block-size: 44px;
+  }
+}
+@media (max-width: 760px) {
+  .ticket-record .ticket-workflow .ticket-work-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .ticket-record .ticket-workflow .ticket-work-contacts .business-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .ticket-work-contacts .business-stats > div + div {
+    border-block-start: 1px solid var(--ui-border);
+    padding-block-start: 16px;
+  }
+}

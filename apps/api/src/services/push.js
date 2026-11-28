@@ -17,6 +17,36 @@ const base64url = (value) =>
 const readSecret = (inline, file) =>
   inline || (file ? fs.readFileSync(file, "utf8") : "");
 
+const lockScreenTitles = new Map([
+  ["ticket_created", "Новая заявка"],
+  ["ticket_updated", "Обновлена заявка"],
+  ["ticket_comment_added", "Новое сообщение"],
+]);
+
+// The authenticated inbox retains the full notification. Providers and lock
+// screens receive only fixed copy and an opaque reference understood by the
+// app's existing ticket loader, which checks access again on opening.
+export function privatePushMessage(data = {}) {
+  const knownType = lockScreenTitles.has(data?.type);
+  const type = knownType ? data.type : "notification";
+  const reference = { type };
+  if (
+    knownType &&
+    data.entityType === "ticket" &&
+    typeof data.entityId === "string" &&
+    /^[a-zA-Z0-9-]{1,100}$/.test(data.entityId)
+  ) {
+    reference.entityType = "ticket";
+    reference.entityId = data.entityId;
+  }
+  return {
+    title: lockScreenTitles.get(type) ?? "Новое уведомление",
+    body: "Откройте приложение, чтобы посмотреть подробности.",
+    // Never copy free-form input, titles, messages, URLs or nested metadata.
+    data: reference,
+  };
+}
+
 export function readPushConfig(env = process.env) {
   const serviceAccount = readSecret(
     env.FCM_SERVICE_ACCOUNT_JSON,
@@ -211,19 +241,10 @@ export function createPushService({
 
   // Delivers one notification to every registered device of the recipients.
   // Failures are logged and never affect the business operation.
-  async function send({ userIds, title, body, data = {} }) {
+  async function send({ userIds, data = {} }) {
     if (!enabled || !userIds.length) return { sent: 0, removed: 0 };
     const devices = await listDevices(userIds);
-    const message = {
-      title: String(title).slice(0, 200),
-      body: String(body ?? "").slice(0, 1000),
-      // FCM data values must be strings.
-      data: Object.fromEntries(
-        Object.entries(data)
-          .filter(([, value]) => value !== null && value !== undefined)
-          .map(([key, value]) => [key, String(value)]),
-      ),
-    };
+    const message = privatePushMessage(data);
     const invalid = [];
     let sent = 0;
     await Promise.all(

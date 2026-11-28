@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { registerNativeBackHandler } from "../../platform/native-back";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { BotLinkPanel } from "../../MessengerButtons";
@@ -10,8 +12,11 @@ import {
   getTicketStatusLabel,
 } from "../../shared/format";
 import { type TicketFilter } from "../../shared/types";
-import { Button, IconButton, Select } from "../../ui";
+import { Button, IconButton } from "../../ui";
+import { ServiceStatusFilter } from "./ServiceStatusFilter";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
+import { SidePanel } from "../../ui/SidePanel";
+import { NavigationIcon } from "../shell/NavigationIcon";
 import { Register } from "../business/Register";
 import { ActionIcon } from "../business/ActionIcon";
 import { TicketRecord } from "./ManagerTicketDetail";
@@ -41,9 +46,15 @@ export function Service() {
     serviceRecordId,
     setServiceRecordId,
     openTicketDetail,
+    setMobileNavOpen,
   } = useWorkspace();
   const key = `wirehouse.service.view.v2:${session.user.id}`;
   const listScroll = useRef(0);
+  const [navHost, setNavHost] = useState<HTMLElement | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    if (isWorker) setNavHost(document.getElementById("personal-worker-nav"));
+  }, [isWorker]);
   const [view, setView] = useState<ServiceView>(() => {
     try {
       return (sessionStorage.getItem(key) as ServiceView) || "list";
@@ -70,6 +81,9 @@ export function Service() {
     ...(isWorker ? [{ id: "messengers", label: "Связь" }] : []),
   ];
   const activeView = items.some((item) => item.id === view) ? view : "list";
+  const unreadCount = overview.notifications.filter(
+    (item) => item.unread,
+  ).length;
   useEffect(() => {
     try {
       sessionStorage.setItem(key, activeView);
@@ -89,7 +103,23 @@ export function Service() {
       window.scrollTo({ top: listScroll.current, behavior: "instant" }),
     );
   };
+  useEffect(() => {
+    if (!serviceRecordId && activeView === "list") return;
+    return registerNativeBackHandler(() => {
+      backToList();
+      return true;
+    }, 10);
+  }, [serviceRecordId, activeView]);
   const prefix = `service-${session.user.id}`;
+  const selectView = (id: ServiceView) => {
+    setMoreOpen(false);
+    if (id === "list") backToList();
+    else {
+      setServiceRecordId("");
+      setView(id);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  };
   const panel = (id: ServiceView) => ({
     id: `${prefix}-panel-${id}`,
     role: "tabpanel" as const,
@@ -102,16 +132,18 @@ export function Service() {
       className={`mvp-page service-workspace${isWorker ? " service-workspace--worker" : ""}`}
     >
       <div hidden={Boolean(serviceRecordId)}>
-        <WorkspaceTabs
-          idPrefix={prefix}
-          label="Мои заявки: разделы"
-          items={items}
-          value={activeView}
-          onChange={(id) => {
-            setView(id as ServiceView);
-            window.scrollTo({ top: 0, behavior: "instant" });
-          }}
-        />
+        <div className={isWorker ? "service-desktop-navigation" : undefined}>
+          <WorkspaceTabs
+            idPrefix={prefix}
+            label="Мои заявки: разделы"
+            items={items}
+            value={activeView}
+            onChange={(id) => {
+              setView(id as ServiceView);
+              window.scrollTo({ top: 0, behavior: "instant" });
+            }}
+          />
+        </div>
         <section
           {...panel("list")}
           className="workspace-surface service-list-panel"
@@ -139,22 +171,20 @@ export function Service() {
             }
             filtersActive={ticketFilter !== "all"}
             filters={
-              <Select
-                aria-label="Статус заявки"
+              <ServiceStatusFilter
                 value={ticketFilter}
-                onChange={(event) =>
-                  setTicketFilter(event.target.value as TicketFilter)
-                }
-              >
-                <option value="all">
-                  {locale === "ru" ? "Все статусы" : "All"}
-                </option>
-                {ticketStatusOptions.map((status) => (
-                  <option key={status} value={status}>
-                    {t.ticketStatuses[status]}
-                  </option>
-                ))}
-              </Select>
+                onChange={setTicketFilter}
+                options={[
+                  {
+                    value: "all",
+                    label: locale === "ru" ? "Все статусы" : "All",
+                  },
+                  ...ticketStatusOptions.map((status) => ({
+                    value: status,
+                    label: t.ticketStatuses[status],
+                  })),
+                ]}
+              />
             }
             action={
               canCreate ? (
@@ -308,6 +338,97 @@ export function Service() {
             </IconButton>
           </section>
         ))}
+      {isWorker &&
+        navHost &&
+        createPortal(
+          <nav
+            className="mobile-primary-nav personal-primary-nav worker-primary-nav"
+            aria-label="Разделы сотрудника"
+          >
+            <Button
+              variant="plain"
+              aria-current={
+                serviceRecordId || activeView === "list" ? "page" : undefined
+              }
+              onClick={() => selectView("list")}
+            >
+              <NavigationIcon name="tickets" />
+              <span>Задания</span>
+            </Button>
+            <Button
+              variant="plain"
+              aria-current={
+                !serviceRecordId &&
+                activeView === (canReadings ? "readings" : "notifications")
+                  ? "page"
+                  : undefined
+              }
+              onClick={() =>
+                selectView(canReadings ? "readings" : "notifications")
+              }
+            >
+              <NavigationIcon name={canReadings ? "agenda" : "notifications"} />
+              <span>{canReadings ? "Показания" : "Уведомления"}</span>
+            </Button>
+            <Button
+              variant="plain"
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              aria-current={
+                !serviceRecordId &&
+                (activeView === "messengers" ||
+                  (canReadings && activeView === "notifications"))
+                  ? "page"
+                  : undefined
+              }
+              onClick={() => setMoreOpen(true)}
+            >
+              <span className="personal-primary-nav__icon">
+                <ActionIcon name="more" />
+                {unreadCount > 0 && (
+                  <small>{unreadCount > 99 ? "99+" : unreadCount}</small>
+                )}
+              </span>
+              <span>Ещё</span>
+            </Button>
+          </nav>,
+          navHost,
+        )}
+      {isWorker && moreOpen && (
+        <SidePanel
+          title="Ещё"
+          placement="bottom"
+          onClose={() => setMoreOpen(false)}
+        >
+          <nav
+            className="worker-more-menu"
+            aria-label="Другие разделы сотрудника"
+          >
+            <Button variant="plain" onClick={() => selectView("notifications")}>
+              <NavigationIcon name="notifications" />
+              <span>Уведомления</span>
+              {unreadCount > 0 && <small>{unreadCount}</small>}
+              <NavigationIcon name="forward" />
+            </Button>
+            <Button variant="plain" onClick={() => selectView("messengers")}>
+              <NavigationIcon name="chat" />
+              <span>Связь</span>
+              <NavigationIcon name="forward" />
+            </Button>
+            <Button
+              variant="plain"
+              onClick={() => {
+                setMoreOpen(false);
+                setMobileNavOpen(true);
+              }}
+            >
+              <NavigationIcon name="profile" />
+              <span>Профиль</span>
+              <NavigationIcon name="forward" />
+            </Button>
+          </nav>
+        </SidePanel>
+      )}
     </section>
   );
 }

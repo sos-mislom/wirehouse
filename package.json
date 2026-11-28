@@ -26,6 +26,8 @@
     "test:one-c": "node --test tests/one-c-e2e.mjs",
     "test:one-c:full": "node --test tests/one-c-full-e2e.mjs",
     "test:mobile": "node --test tests/mobile-app.mjs tests/mobile-outbox.mjs",
+    "test:mobile:back": "node --test tests/browser-mobile-back.mjs",
+    "test:ui:components": "node --test tests/browser-workspace-tabs.mjs tests/browser-accounting-statement-details.mjs tests/browser-photo-source.mjs",
     "check": "npm run typecheck && npm test && npm run build:web",
     "package:release": "node scripts/package-release.mjs",
     "db:migrate": "node --env-file-if-exists=.env apps/api/src/persistence/cli.js migrate",
