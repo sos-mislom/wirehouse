@@ -53,6 +53,17 @@ test("Reading tap routes the exact submission and foreground arrival only refres
   await tick();
   assert.deepEqual(opened, [reading]);
 });
+
+test("Later notifications for the same entity open again when their native message IDs differ", async () => {
+  const opened = [];
+  const lifecycle = createPushLifecycle(async () => true);
+  bind(lifecycle, "worker-a", opened);
+  lifecycle.tap("ticket-assigned-native-id", ticket);
+  await tick();
+  lifecycle.tap("ticket-completed-native-id", ticket);
+  await tick();
+  assert.deepEqual(opened, [ticket, ticket]);
+});
 test("A different recipient or deleted notification never opens an entity", async () => {
   const opened = [];
   const lifecycle = createPushLifecycle(async () => false);
