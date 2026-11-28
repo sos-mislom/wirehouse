@@ -86,7 +86,6 @@
   min-width: 0;
   background: var(--ui-surface);
   box-shadow: -8px 0 32px rgb(0 0 0 / 0.12);
-  animation: ui-panel-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .ui-side-panel__header {
   display: flex;
@@ -167,16 +166,6 @@
 [role="tabpanel"][hidden] {
   display: none !important;
 }
-@keyframes ui-panel-enter {
-  from {
-    transform: translateX(24px);
-    opacity: 0.7;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
 @media (max-width: 760px) {
   .ui-workspace-tabs {
     column-gap: 12px;
@@ -197,11 +186,6 @@
 @media (max-width: 480px) {
   .ui-side-panel :is(.form-grid, .business-form, .mvp-form) {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-side-panel {
-    animation: none;
   }
 }
 

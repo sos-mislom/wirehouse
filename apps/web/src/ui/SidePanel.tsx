@@ -17,6 +17,7 @@ import {
 } from "./panel-stack";
 import "./workspace.css";
 import "./side-panel-placement.css";
+import { usePanelMotion } from "./panel-motion";
 const PanelDepth = createContext(0);
 export function SidePanel({
   title,
@@ -52,13 +53,20 @@ export function SidePanel({
   busyRef.current = busy;
   dirtyRef.current = dirty;
   confirmRef.current = confirmClose;
+  const motion = usePanelMotion(open, placement, overlay, panel, () =>
+    closeRef.current(),
+  );
   const requestClose = () => {
-    if (busyRef.current) return;
+    if (busyRef.current || motion.closing) return;
     if (dirtyRef.current) setConfirmClose(true);
-    else closeRef.current();
+    else motion.dismiss();
   };
+  const requestRef = useRef(requestClose);
+  requestRef.current = requestClose;
+  const closingRef = useRef(motion.closing);
+  closingRef.current = motion.closing;
   useEffect(() => {
-    if (!open) return;
+    if (!motion.present) return;
     setConfirmClose(false);
     const previousFocus = document.activeElement as HTMLElement | null;
     const layer = overlay.current;
@@ -67,11 +75,16 @@ export function SidePanel({
     if (isTopPanelLayer(layer)) focusTopPanel();
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopPanelLayer(layer)) return;
+      if (closingRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
         if (confirmRef.current) setConfirmClose(false);
-        else requestClose();
+        else requestRef.current();
       }
       if (event.key !== "Tab") return;
       const items = Array.from(
@@ -110,8 +123,8 @@ export function SidePanel({
         previousFocus.focus({ preventScroll: true });
       else focusTopPanel();
     };
-  }, [open, depth]);
-  if (!open) return null;
+  }, [motion.present, depth]);
+  if (!motion.present) return null;
   return createPortal(
     <PanelDepth.Provider value={depth + 1}>
       <div
@@ -119,6 +132,7 @@ export function SidePanel({
         ref={overlay}
         data-ui-side-panel=""
         data-panel-placement={placement}
+        data-panel-state={motion.closing ? "closing" : "open"}
         style={{ "--ui-panel-depth": depth } as CSSProperties}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) requestClose();
@@ -131,6 +145,18 @@ export function SidePanel({
           aria-modal="true"
           aria-labelledby={`${id}-title`}
           aria-describedby={description ? `${id}-description` : undefined}
+          onClickCapture={(event) => {
+            if (motion.closing) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+          onSubmitCapture={(event) => {
+            if (motion.closing) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
         >
           <header className="ui-side-panel__header">
             <div>
@@ -162,7 +188,11 @@ export function SidePanel({
             <div className="ui-side-panel__confirm" role="alert">
               <p>Закрыть без сохранения изменений?</p>
               <div className="ui-actions">
-                <Button variant="danger" onClick={() => closeRef.current()}>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={motion.dismiss}
+                >
                   Закрыть без сохранения
                 </Button>
                 <Button onClick={() => setConfirmClose(false)}>
