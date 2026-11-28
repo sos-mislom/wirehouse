@@ -1,6 +1,7 @@
 import { presentTicket } from "../../domain/ticket-view.js";
 import { contextCan } from "../../domain/context-access.js";
 import { canReadInvoice } from "../../domain/financial-access.js";
+import { canReadNotification } from "../../domain/notification-access.js";
 import {
   isCriticalTicket,
   isOpenTicket,
@@ -378,15 +379,10 @@ export function createWorkspaceQueries(deps) {
           )
         : 0;
     const finance = buildFinanceSummary(user, scoped);
-    const activeTicketIds = new Set(
-      scopedTickets.filter((t) => isOpenTicket(t.status)).map((t) => t.id),
-    );
     const persistedNotifications = db
       .listNotificationsForUser(user.id)
       .map(normalizeNotification)
-      .filter(
-        (n) => n.entityType !== "ticket" || activeTicketIds.has(n.entityId),
-      );
+      .filter((notification) => canReadNotification(db, user, notification));
     const generatedNotifications = buildNotifications(
       scoped,
       scopedTickets,
@@ -399,13 +395,13 @@ export function createWorkspaceQueries(deps) {
         unread: n.unread && (!receipt || receipt.version !== n.createdAt),
       };
     });
-    const generatedEntities = new Set(
-      generatedNotifications.map((n) => `${n.entityType}:${n.entityId}`),
+    const persistedEntities = new Set(
+      persistedNotifications.map((n) => `${n.entityType}:${n.entityId}`),
     );
     const notifications = [
-      ...generatedNotifications,
-      ...persistedNotifications.filter(
-        (n) => !generatedEntities.has(`${n.entityType}:${n.entityId}`),
+      ...persistedNotifications,
+      ...generatedNotifications.filter(
+        (n) => !persistedEntities.has(`${n.entityType}:${n.entityId}`),
       ),
     ].sort(compareNotifications);
     const team = buildTeamSummary(user, scoped.properties, scopedTickets);

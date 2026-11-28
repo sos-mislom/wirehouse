@@ -1,5 +1,6 @@
 import { contextCan, canSeeProperty } from "../domain/context-access.js";
 import { config } from "../config.js";
+import { canReadReadingNotification } from "../domain/notification-access.js";
 export function createNotificationsService({ db, sendEmail, push = null }) {
   const getNotificationRecipientUsers = ({
     propertyId = null,
@@ -170,10 +171,58 @@ export function createNotificationsService({ db, sendEmail, push = null }) {
         ticketId: ticket.id,
       }),
     });
+  const notifyReadingEvent = ({ submission, type, actor }) => {
+    const meter = db.getById("meters", submission.meterId);
+    const titles = {
+      reading_submitted: "Показание отправлено на проверку",
+      reading_accepted: "Показание принято",
+      reading_rejected: "Показание отклонено",
+    };
+    const recipients = db.listUsers().filter((user) => {
+      if (
+        user.is_active !== 1 ||
+        !canReadReadingNotification(db, user, submission)
+      )
+        return false;
+      if (user.id === submission.submittedBy || user.role === "tenant")
+        return true;
+      if (user.role === "worker") return meter.responsibleId === user.id;
+      return contextCan(
+        db,
+        user,
+        "readings.review",
+        "meters",
+        submission.meterId,
+      );
+    });
+    return dispatchNotification({
+      type,
+      title: titles[type],
+      message: `${meter.name}${type === "reading_rejected" && submission.reason ? ` · ${submission.reason}` : ""}`,
+      tone:
+        type === "reading_accepted"
+          ? "success"
+          : type === "reading_rejected"
+            ? "warning"
+            : "info",
+      entityType: "reading_submission",
+      entityId: submission.id,
+      propertyId: submission.propertyId,
+      tenantId: submission.accountId
+        ? (db.getById(
+            "leases",
+            db.getById("personal_accounts", submission.accountId)?.leaseId,
+          )?.tenant_id ?? null)
+        : null,
+      createdBy: actor.id,
+      recipients,
+    });
+  };
   return {
     getNotificationRecipientUsers,
     getNotificationEmailForUser,
     dispatchNotification,
     notifyTicketEvent,
+    notifyReadingEvent,
   };
 }

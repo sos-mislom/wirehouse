@@ -21,6 +21,9 @@ const lockScreenTitles = new Map([
   ["ticket_created", "Новая заявка"],
   ["ticket_updated", "Обновлена заявка"],
   ["ticket_comment_added", "Новое сообщение"],
+  ["reading_submitted", "Новое показание"],
+  ["reading_accepted", "Показание принято"],
+  ["reading_rejected", "Показание отклонено"],
 ]);
 
 // The authenticated inbox retains the full notification. Providers and lock
@@ -32,11 +35,12 @@ export function privatePushMessage(data = {}) {
   const reference = { type };
   if (
     knownType &&
-    data.entityType === "ticket" &&
+    data.entityType ===
+      (type.startsWith("reading_") ? "reading_submission" : "ticket") &&
     typeof data.entityId === "string" &&
     /^[a-zA-Z0-9-]{1,100}$/.test(data.entityId)
   ) {
-    reference.entityType = "ticket";
+    reference.entityType = data.entityType;
     reference.entityId = data.entityId;
   }
   return {

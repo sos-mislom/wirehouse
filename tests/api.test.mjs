@@ -295,10 +295,20 @@ test("API regression: scoped finance, persisted notification reads, validation a
   });
   assert.equal(unfinished.status, 409);
   assert.match(unfinished.body.error, /обязательные пункты чек-листа/);
-  const currentTask = (await call(`/api/tickets/${task.id}`, f.worker)).body.item;
-  for (const item of currentTask.checklistItems.filter((item) => item.required)) {
+  const currentTask = (await call(`/api/tickets/${task.id}`, f.worker)).body
+    .item;
+  for (const item of currentTask.checklistItems.filter(
+    (item) => item.required,
+  )) {
     assert.equal(
-      (await call(`/api/tickets/${task.id}/checklist/${item.id}`, f.worker, "PUT", { completed: true })).status,
+      (
+        await call(
+          `/api/tickets/${task.id}/checklist/${item.id}`,
+          f.worker,
+          "PUT",
+          { completed: true },
+        )
+      ).status,
       200,
     );
   }
@@ -308,7 +318,12 @@ test("API regression: scoped finance, persisted notification reads, validation a
   assert.equal(completed.status, 200, JSON.stringify(completed.body));
   assert.ok(completed.body.item.resolvedAt);
   overview = (await call("/api/dashboard/overview")).body;
-  assert.ok(!overview.notifications.some((n) => n.entityId === task.id));
+  assert.ok(
+    overview.notifications.some(
+      (n) => n.entityId === task.id && n.message.includes("Статус:"),
+    ),
+    "Actual completion notification remains in the inbox after the active task alert disappears",
+  );
   assert.equal(
     (await call(`/api/tickets/${task.id}`, f.manager, "PUT", { status: "new" }))
       .status,

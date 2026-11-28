@@ -21,7 +21,14 @@ import {
   changeMaintenanceTask,
 } from "../domain/maintenance-progress.js";
 import { maintenanceReportFile } from "../services/maintenance-report.js";
-export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
+export function createBusinessWorkflowRoutes({
+  db,
+  requireAuth,
+  ok,
+  json,
+  notifyTicketEvent,
+  notifyReadingEvent,
+}) {
   return async (request, response, url) => {
     const path = url.pathname,
       method = request.method;
@@ -42,7 +49,11 @@ export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
       !path.startsWith("/api/dispatch") &&
       !path.startsWith("/api/readings") &&
       !change &&
-      !["/api/maintenance/progress", "/api/maintenance/progress.xlsx", "/api/maintenance/options"].includes(path)
+      ![
+        "/api/maintenance/progress",
+        "/api/maintenance/progress.xlsx",
+        "/api/maintenance/options",
+      ].includes(path)
     )
       return false;
     const actor = requireAuth(request, response);
@@ -79,6 +90,29 @@ export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
               ? saveTerms(db, actor, workflow[1], body)
               : decideTicket(db, actor, workflow[1], body),
           );
+          await notifyTicketEvent({
+            ticket: db.getById("tickets", workflow[1]),
+            type: "ticket_updated",
+            title: `${ticket.number} · ${ticket.title}`,
+            message:
+              workflow[2] === "terms"
+                ? "Условия работы обновлены"
+                : ({
+                    start: "Работа начата",
+                    resume: "Работа продолжена",
+                    pause: "Работа приостановлена",
+                    submit: "Результат передан на приёмку",
+                    accept: "Результат принят",
+                    return: "Работа возвращена исполнителю",
+                    close: "Заявка закрыта",
+                    refuse: "Исполнитель отказался от работы",
+                    approve: "Работа согласована",
+                    decline: "Работа не согласована",
+                    confirm_payment: "Оплата подтверждена",
+                    revoke_payment: "Подтверждение оплаты отменено",
+                  }[body.action] ?? "Заявка обновлена"),
+            actor,
+          });
           ok(response, workflowView(db, actor, workflow[1]));
           return true;
         }
@@ -97,7 +131,10 @@ export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
         return true;
       }
       if (path === "/api/maintenance/progress" && method === "GET") {
-        ok(response, maintenanceProgress(db, actor, Object.fromEntries(url.searchParams)));
+        ok(
+          response,
+          maintenanceProgress(db, actor, Object.fromEntries(url.searchParams)),
+        );
         return true;
       }
       if (path === "/api/maintenance/options" && method === "GET") {
@@ -105,10 +142,16 @@ export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
         return true;
       }
       if (path === "/api/maintenance/progress.xlsx" && method === "GET") {
-        const file = await maintenanceReportFile(db, actor, Object.fromEntries(url.searchParams));
+        const file = await maintenanceReportFile(
+          db,
+          actor,
+          Object.fromEntries(url.searchParams),
+        );
         response.writeHead(200, {
-          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "Content-Disposition": 'attachment; filename="maintenance-progress.xlsx"',
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition":
+            'attachment; filename="maintenance-progress.xlsx"',
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Expose-Headers": "Content-Disposition",
         });
@@ -128,7 +171,18 @@ export function createBusinessWorkflowRoutes({ db, requireAuth, ok, json }) {
                   ? () => changeMaintenanceTask(db, actor, change[1], body)
                   : null;
         if (fn) {
-          ok(response, { item: db.transaction(fn) });
+          const item = db.transaction(fn);
+          if (path === "/api/readings/submissions" || review)
+            await notifyReadingEvent({
+              submission: item,
+              type: review
+                ? body.accepted
+                  ? "reading_accepted"
+                  : "reading_rejected"
+                : "reading_submitted",
+              actor,
+            });
+          ok(response, { item });
           return true;
         }
       }

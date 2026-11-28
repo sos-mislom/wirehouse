@@ -92,6 +92,33 @@ test("Unknown kinds and unsupported entities cannot smuggle arbitrary text or li
   assert.deepEqual(privatePushMessage(null).data, { type: "notification" });
 });
 
+test("Reading push uses fixed private copy and only its authorized opaque reading target", () => {
+  for (const [type, title] of [
+    ["reading_submitted", "Новое показание"],
+    ["reading_accepted", "Показание принято"],
+    ["reading_rejected", "Показание отклонено"],
+  ]) {
+    const input = { ...sensitive.data, type, entityType: "reading_submission" };
+    const actual = privatePushMessage(input);
+    assert.equal(actual.title, title);
+    assert.deepEqual(actual.data, {
+      type,
+      entityType: "reading_submission",
+      entityId: sensitive.data.entityId,
+    });
+    assert.equal(JSON.stringify(actual).includes("50000"), false);
+    assert.deepEqual(
+      privatePushMessage({ ...input, entityType: "ticket" }).data,
+      { type },
+    );
+  }
+  assert.deepEqual(
+    privatePushMessage({ ...sensitive.data, entityType: "reading_submission" })
+      .data,
+    { type: "ticket_comment_added" },
+  );
+});
+
 test("Actual FCM request uses the private envelope while its caller's complete notification stays intact", async () => {
   const keys = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
   const requests = [];

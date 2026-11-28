@@ -244,6 +244,7 @@ const {
   getNotificationEmailForUser,
   dispatchNotification,
   notifyTicketEvent,
+  notifyReadingEvent,
 } = createNotificationsService({
   db,
   sendEmail,
@@ -410,7 +411,14 @@ const routes = [
   }),
   createAgendaRoutes({ requirePortfolioWriteAccess, db, ok }),
   createContextAccessRoutes({ db, requireAuth, ok, json }),
-  createBusinessWorkflowRoutes({ db, requireAuth, ok, json }),
+  createBusinessWorkflowRoutes({
+    db,
+    requireAuth,
+    ok,
+    json,
+    notifyTicketEvent,
+    notifyReadingEvent,
+  }),
   createDocumentsRegistryRoutes({
     db,
     requireAuth,
