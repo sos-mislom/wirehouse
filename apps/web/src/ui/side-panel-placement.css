@@ -1,6 +1,13 @@
 .ui-side-panel [data-panel-title]:focus {
   outline: none;
 }
+.ui-side-panel__chrome {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
 .ui-side-panel-layer[data-panel-placement="bottom"] {
   align-items: flex-end;
   justify-content: center;

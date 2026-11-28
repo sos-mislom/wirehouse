@@ -26,6 +26,7 @@ export function SidePanel({
   description,
   children,
   footer,
+  chrome,
   onClose,
   open = true,
   busy = false,
@@ -36,6 +37,7 @@ export function SidePanel({
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  chrome?: ReactNode;
   onClose: () => void;
   open?: boolean;
   busy?: boolean;
@@ -92,7 +94,7 @@ export function SidePanel({
       }
       if (event.key !== "Tab") return;
       const items = Array.from(
-        panel.current?.querySelectorAll<HTMLElement>(
+        overlay.current?.querySelectorAll<HTMLElement>(
           'button:not(:disabled),a[href],input:not(:disabled):not([type="hidden"]),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]',
         ) ?? [],
       ).filter(
@@ -137,30 +139,39 @@ export function SidePanel({
         data-ui-side-panel=""
         data-panel-placement={placement}
         data-panel-state={motion.closing ? "closing" : "open"}
+        role={chrome ? "dialog" : undefined}
+        aria-modal={chrome ? true : undefined}
+        aria-labelledby={chrome ? `${id}-title` : undefined}
+        aria-describedby={
+          chrome && description ? `${id}-description` : undefined
+        }
         style={{ "--ui-panel-depth": depth } as CSSProperties}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) requestClose();
         }}
+        onClickCapture={(event) => {
+          if (motion.closing) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        onSubmitCapture={(event) => {
+          if (motion.closing) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
       >
+        {chrome && <div className="ui-side-panel__chrome">{chrome}</div>}
         <section
           className="ui-side-panel"
           ref={panel}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`${id}-title`}
-          aria-describedby={description ? `${id}-description` : undefined}
-          onClickCapture={(event) => {
-            if (motion.closing) {
-              event.preventDefault();
-              event.stopPropagation();
-            }
-          }}
-          onSubmitCapture={(event) => {
-            if (motion.closing) {
-              event.preventDefault();
-              event.stopPropagation();
-            }
-          }}
+          role={chrome ? undefined : "dialog"}
+          aria-modal={chrome ? undefined : true}
+          aria-labelledby={chrome ? undefined : `${id}-title`}
+          aria-describedby={
+            !chrome && description ? `${id}-description` : undefined
+          }
         >
           <header className="ui-side-panel__header">
             <div>
