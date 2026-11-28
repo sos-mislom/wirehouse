@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { withAndroidImeResize } from "./android-insets.mjs";
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
@@ -154,17 +155,29 @@ nativeVersion =
         );
 fs.writeFileSync(nativeVersionFile, nativeVersion);
 if (platform === "android") {
+  // Keep application-owned native behavior under source control instead of
+  // editing an ignored generated Capacitor project after every preparation.
+  fs.cpSync(
+    path.join(root, "apps/mobile/assets/android/java"),
+    path.join(target, "android/app/src/main/java"),
+    { recursive: true },
+  );
   // Capacitor creates Android/Capacitor template artwork. Replace only its
   // known generated launcher/splash files, then copy the versioned resources.
   const resources = path.join(target, "android/app/src/main/res");
   for (const directory of fs.readdirSync(resources, { withFileTypes: true })) {
     if (!directory.isDirectory()) continue;
     if (directory.name.startsWith("drawable"))
-      fs.rmSync(path.join(resources, directory.name, "splash.png"), { force: true });
-    if (/^mipmap-(?:mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)$/.test(directory.name))
-      fs.rmSync(path.join(resources, directory.name, "ic_launcher_foreground.png"), {
+      fs.rmSync(path.join(resources, directory.name, "splash.png"), {
         force: true,
       });
+    if (/^mipmap-(?:mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)$/.test(directory.name))
+      fs.rmSync(
+        path.join(resources, directory.name, "ic_launcher_foreground.png"),
+        {
+          force: true,
+        },
+      );
   }
   for (const file of [
     "drawable/ic_launcher_background.xml",
@@ -208,21 +221,19 @@ if (platform === "android") {
     target,
     "android/app/src/main/AndroidManifest.xml",
   );
-  const manifest = fs.readFileSync(manifestFile, "utf8");
+  let manifest = withAndroidImeResize(fs.readFileSync(manifestFile, "utf8"));
   if (!manifest.includes("android.media.action.IMAGE_CAPTURE"))
-    fs.writeFileSync(
-      manifestFile,
-      manifest.replace(
-        /<\/manifest>\s*$/,
-        `    <queries>
+    manifest = manifest.replace(
+      /<\/manifest>\s*$/,
+      `    <queries>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
     </queries>
 </manifest>
 `,
-      ),
     );
+  fs.writeFileSync(manifestFile, manifest);
 }
 if (platform === "ios") {
   fs.cpSync(
@@ -352,7 +363,11 @@ fs.writeFileSync(
       nativeArtwork: {
         source: "apps/mobile/assets/manifest.json",
         sha256: createHash("sha256")
-          .update(fs.readFileSync(path.join(root, "apps/mobile/assets/manifest.json")))
+          .update(
+            fs.readFileSync(
+              path.join(root, "apps/mobile/assets/manifest.json"),
+            ),
+          )
           .digest("hex"),
         font: "Onest",
         weight: 650,
