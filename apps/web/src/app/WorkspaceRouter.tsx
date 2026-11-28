@@ -44,14 +44,13 @@ export function WorkspaceRouter() {
       ? session.token
       : undefined,
     (target) => {
-      const item = overview?.notifications.find(
-        (notification) =>
-          notification.entityType === target.entityType &&
-          notification.entityId === target.entityId,
-      );
-      if (item)
-        void openNotification({ ...item, type: item.type ?? target.type });
+      if (target.inboxItem)
+        void openNotification({
+          ...target.inboxItem,
+          type: target.inboxItem.type ?? target.type,
+        });
       else openNotificationTarget(target);
+      void refreshWorkspace();
     },
     () => void refreshWorkspace(),
   );

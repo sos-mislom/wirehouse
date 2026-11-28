@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { apiRequest } from "../../api/client";
+import { notificationCommentTarget } from "../../shared/notification-comment";
 import { ActionIcon } from "../business/ActionIcon";
 import {
   TicketWorkflowView,
@@ -8,7 +10,7 @@ import { DocumentRegistry } from "../business/DocumentRegistry";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { TicketOperations } from "../operations/TicketOperations";
 import { formatDateTime, getTicketStatusLabel } from "../../shared/format";
-import type { Ticket } from "../../shared/types";
+import type { Ticket, TicketComment } from "../../shared/types";
 import { Button, IconButton, Select, Textarea } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { TicketAttachmentBlock } from "./TicketAttachmentBlock";
@@ -96,11 +98,71 @@ export function TicketRecord({
   const model = useTicketWorkflowModel(ticket.id);
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
   const [view, setView] = useState<View>(() => readView(storageKey));
+  const [commentJump, setCommentJump] = useState<{
+    requestId: string;
+    message?: string;
+    createdAt?: string;
+  } | null>(null);
+  const [commentToReveal, setCommentToReveal] = useState<{
+    id: string;
+    requestId: string;
+  } | null>(null);
   useEffect(() => {
     if (ticketNotification?.id !== ticket.id) return;
+    setCommentToReveal(null);
     setView(ticketNotification.view);
+    setCommentJump(
+      ticketNotification.view === "discussion"
+        ? {
+            requestId: ticketNotification.requestId,
+            message: ticketNotification.message,
+            createdAt: ticketNotification.createdAt,
+          }
+        : null,
+    );
     setTicketNotification(null);
   }, [ticketNotification?.requestId, ticket.id]);
+  useEffect(() => {
+    if (!commentJump) return;
+    if (view !== "discussion") {
+      setCommentJump(null);
+      setCommentToReveal(null);
+      return;
+    }
+    let cancelled = false;
+    // Resolve the comment from a fresh, authenticated response. The live query
+    // owns the thread; this lookup must never overwrite a newer cached result.
+    void apiRequest<{ items: TicketComment[] }>(
+      `/api/tickets/${ticket.id}/comments`,
+      { token: session.token },
+    )
+      .then(({ items }) => {
+        if (cancelled) return;
+        const id = notificationCommentTarget(items, commentJump);
+        if (id) setCommentToReveal({ id, requestId: commentJump.requestId });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [commentJump?.requestId, ticket.id, session.token, view, ticketComments]);
+  useLayoutEffect(() => {
+    if (
+      !commentToReveal ||
+      commentToReveal.requestId !== commentJump?.requestId ||
+      view !== "discussion" ||
+      ticketNotification?.id === ticket.id
+    )
+      return;
+    const comment = document.getElementById(
+      `ticket-comment-${commentToReveal.id}`,
+    );
+    if (!comment) return;
+    comment.scrollIntoView({ block: "center", behavior: "instant" });
+    comment.focus({ preventScroll: true });
+    setCommentToReveal(null);
+    setCommentJump(null);
+  }, [commentToReveal, ticketComments, view, ticketNotification?.requestId]);
   useEffect(() => {
     try {
       sessionStorage.setItem(storageKey, view);
@@ -365,7 +427,12 @@ export function TicketRecord({
         <div className="comment-list">
           {ticketComments.length ? (
             ticketComments.map((comment) => (
-              <article className="comment-card" key={comment.id}>
+              <article
+                className="comment-card"
+                key={comment.id}
+                id={`ticket-comment-${comment.id}`}
+                tabIndex={-1}
+              >
                 <div className="comment-meta">
                   <strong>{comment.authorName ?? "—"}</strong>
                   <time dateTime={comment.createdAt}>

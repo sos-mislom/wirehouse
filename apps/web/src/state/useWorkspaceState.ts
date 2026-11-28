@@ -82,6 +82,8 @@ export function useWorkspaceState() {
     id: string;
     view: "work" | "discussion";
     requestId: string;
+    message?: string;
+    createdAt?: string;
   } | null>(null);
   const [ticketFrom, setTicketFrom] = useState(() =>
     parseTicketFrom(initialRoute.ticketFrom),

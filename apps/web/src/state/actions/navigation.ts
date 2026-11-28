@@ -112,7 +112,8 @@ export function useNavigationActions(
   };
 
   const openNotificationTarget = (
-    item: Pick<NotificationItem, "entityType" | "entityId" | "type">,
+    item: Pick<NotificationItem, "entityType" | "entityId" | "type"> &
+      Partial<Pick<NotificationItem, "message" | "createdAt">>,
   ) => {
     if (item.entityType === "ticket" && item.entityId) {
       openTicketDetail(item.entityId);
@@ -120,6 +121,8 @@ export function useNavigationActions(
         id: item.entityId,
         view: item.type === "ticket_comment_added" ? "discussion" : "work",
         requestId: crypto.randomUUID(),
+        message: item.message,
+        createdAt: item.createdAt,
       });
       return;
     }
