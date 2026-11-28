@@ -1,0 +1,78 @@
+{
+  "status": "published",
+  "publishedAt": "2026-11-28T16:10:30.528674+00:00",
+  "sourceRevision": "960b2bcc1807adb3f50f6992590c4d524759bf07",
+  "deploymentTag": "20261128-requirements-960b2bc-a2",
+  "origin": "https://sklad-kontur.92.118.115.96.nip.io",
+  "apiImage": "sha256:48e5b854a813b077b9e43e28e27fa3f4b7cb1bc0d5d6864e80304b6071bfe5f5",
+  "schema": {
+    "before": 18,
+    "after": 19,
+    "migration": "019-maintenance-planning.sql",
+    "old18MigrationChecksumsExact": true,
+    "oldTableProjectionsPreserved": 62,
+    "sequencesPreserved": 58,
+    "uploadFilesPreserved": 61,
+    "disposableCopyRehearsalPassed": true,
+    "canonicalDatabaseRestores": 0,
+    "pairedBackupsCreated": 1,
+    "backup": "backups/20261128T160955480430517Z"
+  },
+  "apk": {
+    "version": "0.5.0",
+    "versionCode": 500,
+    "appId": "ru.skladkontur.app",
+    "file": "Wirehouse-0.5.0-debug.apk",
+    "url": "https://sklad-kontur.92.118.115.96.nip.io/downloads/Wirehouse-0.5.0-debug.apk",
+    "bytes": 5299101,
+    "sha256": "347ae1a1899c97c5447a3b8c5f46fba0bb4c99ff05e92d24461dea02af2849d1",
+    "signing": "Android debug signing; same certificate as previous release",
+    "roles": ["tenant", "worker"],
+    "publicDownloadVerified": true,
+    "qaApiOriginsInBundle": 0
+  },
+  "checks": {
+    "unitPassed": 129,
+    "unitSkipped": 2,
+    "typecheck": "passed",
+    "build": "passed",
+    "fullBrowserWorkflows": "passed",
+    "uiComponentChecksPassed": 7,
+    "nativeBackChecksPassed": 7,
+    "publicBundleMobileChecksPassed": 6,
+    "publicFilesVerified": 81,
+    "oldAssetsPreserved": 717,
+    "oldDownloadsPreserved": 21,
+    "neighborServicesUnchanged": true,
+    "nginxUnchanged": true
+  },
+  "physicalAndroid": {
+    "device": "Samsung SM-F766B",
+    "android": "17",
+    "qaFullWorkerWorkflow": "passed, including offline photo, submit and close across app restarts",
+    "qaTenantMeterWorkflow": "passed, including real photo, engineer approval and next-month baseline with units",
+    "publicApkInstalled": true,
+    "publicOnlineLogin": "not completed: current device network cannot establish TCP connection to the API host",
+    "productionAuthAttempts": 0
+  },
+  "checklist": {
+    "items": 268,
+    "passed": 84,
+    "notYetAccepted": 184,
+    "imagePlacements": 192,
+    "oldPassedRowsAndImagesPreserved": true,
+    "originalWorkbookBackupPreserved": true
+  },
+  "deploymentAttempts": [
+    {"attempt": 1, "status": "guard aborted before API stop", "backupCreated": false, "ddlPerformed": false},
+    {"attempt": 2, "status": "published", "canonicalMigrationInvocations": 1}
+  ],
+  "unverifiedOrIncomplete": [
+    "iOS device and store delivery",
+    "External push delivery through live Firebase/APNs",
+    "New CFE compilation, installation and fresh native 1C verification",
+    "Internal inbox event for accepted meter readings",
+    "External Android PDF viewer opening",
+    "Remaining checklist criteria, including later project stages"
+  ]
+}
