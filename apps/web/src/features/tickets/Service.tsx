@@ -15,7 +15,6 @@ import { type TicketFilter } from "../../shared/types";
 import { Button, IconButton } from "../../ui";
 import { ServiceStatusFilter } from "./ServiceStatusFilter";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
-import { SidePanel } from "../../ui/SidePanel";
 import { NavigationIcon } from "../shell/NavigationIcon";
 import { Register } from "../business/Register";
 import { ActionIcon } from "../business/ActionIcon";
@@ -45,15 +44,20 @@ export function Service() {
     openNotification,
     serviceRecordId,
     setServiceRecordId,
+    readingNotification,
     openTicketDetail,
-    setMobileNavOpen,
   } = useWorkspace();
   const key = `wirehouse.service.view.v2:${session.user.id}`;
   const listScroll = useRef(0);
   const [navHost, setNavHost] = useState<HTMLElement | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null);
+  const [titleHost, setTitleHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (isWorker) setNavHost(document.getElementById("personal-worker-nav"));
+    if (isWorker) {
+      setNavHost(document.getElementById("personal-worker-nav"));
+      setHeaderHost(document.getElementById("personal-worker-header-actions"));
+      setTitleHost(document.getElementById("personal-worker-title"));
+    }
   }, [isWorker]);
   const [view, setView] = useState<ServiceView>(() => {
     try {
@@ -81,6 +85,9 @@ export function Service() {
     ...(isWorker ? [{ id: "messengers", label: "Связь" }] : []),
   ];
   const activeView = items.some((item) => item.id === view) ? view : "list";
+  useEffect(() => {
+    if (readingNotification && canReadings) setView("readings");
+  }, [readingNotification?.requestId, canReadings]);
   const unreadCount = overview.notifications.filter(
     (item) => item.unread,
   ).length;
@@ -112,7 +119,6 @@ export function Service() {
   }, [serviceRecordId, activeView]);
   const prefix = `service-${session.user.id}`;
   const selectView = (id: ServiceView) => {
-    setMoreOpen(false);
     if (id === "list") backToList();
     else {
       setServiceRecordId("");
@@ -339,10 +345,40 @@ export function Service() {
           </section>
         ))}
       {isWorker &&
+        titleHost &&
+        createPortal(
+          <span>
+            {serviceRecordId
+              ? "Задание"
+              : items.find((item) => item.id === activeView)?.label}
+          </span>,
+          titleHost,
+        )}
+      {isWorker &&
+        headerHost &&
+        createPortal(
+          <IconButton
+            label="Уведомления"
+            className="worker-notifications-button"
+            aria-pressed={!serviceRecordId && activeView === "notifications"}
+            aria-describedby={unreadCount > 0 ? `${prefix}-unread` : undefined}
+            onClick={() => selectView("notifications")}
+          >
+            <NavigationIcon name="notifications" />
+            {unreadCount > 0 && (
+              <small id={`${prefix}-unread`}>
+                <span className="worker-unread-label">Непрочитанных: </span>
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </small>
+            )}
+          </IconButton>,
+          headerHost,
+        )}
+      {isWorker &&
         navHost &&
         createPortal(
           <nav
-            className="mobile-primary-nav personal-primary-nav worker-primary-nav"
+            className={`mobile-primary-nav personal-primary-nav worker-primary-nav${canReadings ? "" : " worker-primary-nav--two"}`}
             aria-label="Разделы сотрудника"
           >
             <Button
@@ -355,80 +391,35 @@ export function Service() {
               <NavigationIcon name="tickets" />
               <span>Задания</span>
             </Button>
+            {canReadings && (
+              <Button
+                variant="plain"
+                aria-current={
+                  !serviceRecordId && activeView === "readings"
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => selectView("readings")}
+              >
+                <NavigationIcon name="agenda" />
+                <span>Показания</span>
+              </Button>
+            )}
             <Button
               variant="plain"
               aria-current={
-                !serviceRecordId &&
-                activeView === (canReadings ? "readings" : "notifications")
+                !serviceRecordId && activeView === "messengers"
                   ? "page"
                   : undefined
               }
-              onClick={() =>
-                selectView(canReadings ? "readings" : "notifications")
-              }
+              onClick={() => selectView("messengers")}
             >
-              <NavigationIcon name={canReadings ? "agenda" : "notifications"} />
-              <span>{canReadings ? "Показания" : "Уведомления"}</span>
-            </Button>
-            <Button
-              variant="plain"
-              aria-haspopup="dialog"
-              aria-expanded={moreOpen}
-              aria-current={
-                !serviceRecordId &&
-                (activeView === "messengers" ||
-                  (canReadings && activeView === "notifications"))
-                  ? "page"
-                  : undefined
-              }
-              onClick={() => setMoreOpen(true)}
-            >
-              <span className="personal-primary-nav__icon">
-                <ActionIcon name="more" />
-                {unreadCount > 0 && (
-                  <small>{unreadCount > 99 ? "99+" : unreadCount}</small>
-                )}
-              </span>
-              <span>Ещё</span>
+              <NavigationIcon name="chat" />
+              <span>Связь</span>
             </Button>
           </nav>,
           navHost,
         )}
-      {isWorker && moreOpen && (
-        <SidePanel
-          title="Ещё"
-          placement="bottom"
-          onClose={() => setMoreOpen(false)}
-        >
-          <nav
-            className="worker-more-menu"
-            aria-label="Другие разделы сотрудника"
-          >
-            <Button variant="plain" onClick={() => selectView("notifications")}>
-              <NavigationIcon name="notifications" />
-              <span>Уведомления</span>
-              {unreadCount > 0 && <small>{unreadCount}</small>}
-              <NavigationIcon name="forward" />
-            </Button>
-            <Button variant="plain" onClick={() => selectView("messengers")}>
-              <NavigationIcon name="chat" />
-              <span>Связь</span>
-              <NavigationIcon name="forward" />
-            </Button>
-            <Button
-              variant="plain"
-              onClick={() => {
-                setMoreOpen(false);
-                setMobileNavOpen(true);
-              }}
-            >
-              <NavigationIcon name="profile" />
-              <span>Профиль</span>
-              <NavigationIcon name="forward" />
-            </Button>
-          </nav>
-        </SidePanel>
-      )}
     </section>
   );
 }

@@ -74,6 +74,10 @@ export function useWorkspaceState() {
   const [serviceRecordId, setServiceRecordId] = useState(
     initialRoute.serviceTicket || "",
   );
+  const [readingNotification, setReadingNotification] = useState<{
+    id: string;
+    requestId: string;
+  } | null>(null);
   const [ticketFrom, setTicketFrom] = useState(() =>
     parseTicketFrom(initialRoute.ticketFrom),
   );
@@ -315,6 +319,8 @@ export function useWorkspaceState() {
     setSelectedTicketId,
     serviceRecordId,
     setServiceRecordId,
+    readingNotification,
+    setReadingNotification,
     ticketFrom,
     setTicketFrom,
     selectedChatTicketId,

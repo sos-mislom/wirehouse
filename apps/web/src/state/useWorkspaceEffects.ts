@@ -113,7 +113,7 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
   }, [setMobileNavOpen]);
 
   useEffect(() => {
-    if (!mobileNavOpen) return;
+    if (!mobileNavOpen || !model.isManagerShell) return;
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const menu = document.getElementById("workspace-navigation");
@@ -147,7 +147,7 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
       document.body.style.overflow = oldOverflow;
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [mobileNavOpen]);
+  }, [mobileNavOpen, model.isManagerShell]);
 
   useEffect(() => {
     setMobileNavOpen(false);

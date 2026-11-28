@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useWorkspace } from "../../app/WorkspaceContext";
 import { ActionIcon, Register } from "../business/shared";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { SidePanel } from "../../ui/SidePanel";
@@ -30,6 +31,7 @@ import {
   supportsOperationsRecord,
 } from "../../shared/operations-route";
 export function Operations(props: Props) {
+  const { readingNotification } = useWorkspace();
   const model = useOperationsModel(props);
   const [localSelectedRow, setLocalSelectedRow] = useState("");
   const routeError = props.route ? operationsRouteError(props.route) : "";
@@ -42,6 +44,9 @@ export function Operations(props: Props) {
     else setLocalSelectedRow(recordId);
   };
   const [meterView, setMeterView] = useState("meters");
+  useEffect(() => {
+    if (readingNotification) setMeterView("readings");
+  }, [readingNotification?.requestId]);
   const [planView, setPlanView] = useSurfaceView(
     `wirehouse.view.operations-plan:${props.user.id}`,
     "schedule",

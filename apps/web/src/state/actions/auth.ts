@@ -39,6 +39,7 @@ export function useAuthActions(
     | "setManagerScreen"
     | "setSelectedUnitId"
     | "setServiceRecordId"
+    | "setReadingNotification"
     | "setTenantDetailTab"
     | "setSelectedChatTenantId"
     | "setChatMessages"
@@ -75,6 +76,7 @@ export function useAuthActions(
     setManagerScreen,
     setSelectedUnitId,
     setServiceRecordId,
+    setReadingNotification,
     setTenantDetailTab,
     setSelectedChatTenantId,
     setChatMessages,
@@ -379,6 +381,7 @@ export function useAuthActions(
     setManagerScreen("dashboard");
     setSelectedUnitId("");
     setServiceRecordId("");
+    setReadingNotification(null);
     setTenantDetailTab("info");
     setSelectedChatTenantId("");
     setChatMessages([]);

@@ -42,6 +42,16 @@
   line-height: 18px;
   overflow-wrap: anywhere;
 }
+.personal-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 4px 20px;
+}
+.personal-profile-signout.ui-button {
+  width: 100%;
+  min-height: 44px;
+}
 .personal-primary-nav__icon {
   position: relative;
   display: flex;
@@ -62,6 +72,36 @@
 .personal-shell #personal-worker-nav {
   display: none;
 }
+.personal-header-title-fallback:has(+ #personal-worker-title > span) {
+  display: none;
+}
+.worker-notifications-button.ui-icon-button {
+  position: relative;
+}
+.worker-notifications-button[aria-pressed="true"] {
+  color: var(--ui-accent);
+  background: var(--primary-50);
+}
+.worker-notifications-button small {
+  position: absolute;
+  inset: 0 0 auto auto;
+  min-width: 16px;
+  padding-inline: 4px;
+  border-radius: var(--radius-md);
+  color: var(--ui-bg);
+  background: var(--ui-text);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.worker-unread-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 @media (max-width: 1080px) {
   .personal-shell > .workspace-main {
     padding: 16px 16px 24px;
@@ -74,12 +114,24 @@
     gap: 12px;
   }
   .personal-shell > .mobile-app-bar h1 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: 16px;
     line-height: 24px;
   }
   .personal-shell > .mobile-app-bar .mobile-menu-button {
     flex: 0 0 44px;
+  }
+  .personal-shell #personal-worker-header-actions {
+    display: flex;
+    flex: 0 0 44px;
+  }
+  .personal-shell > .mobile-app-bar:has(#personal-worker-header-actions) {
+    gap: 8px;
+  }
+  .personal-shell .worker-primary-nav--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .personal-shell > .workspace-main > .ui-page-header {
     display: none;

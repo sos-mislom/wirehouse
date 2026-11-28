@@ -407,7 +407,13 @@ export function ReadingsWorkspace({
   initialMeterId?: string;
   onCreateMeter?: () => void;
 }) {
-  const { session, overview, refreshWorkspace } = useWorkspace(),
+  const {
+      session,
+      overview,
+      refreshWorkspace,
+      readingNotification,
+      setReadingNotification,
+    } = useWorkspace(),
     { token, user } = session;
   const resource = useResource<Data>(token, "/api/readings", {
     meters: [],
@@ -450,6 +456,15 @@ export function ReadingsWorkspace({
     [reviewDirty, setReviewDirty] = useState(false),
     [photoEditing, setPhotoEditing] = useState(false),
     [photoDirty, setPhotoDirty] = useState(false);
+  useEffect(() => {
+    if (!readingNotification) return;
+    setSelected(readingNotification.id);
+    setView("submissions");
+    setStatus("");
+    setPanel(null);
+    void resource.load();
+    setReadingNotification(null);
+  }, [readingNotification?.requestId]);
   useEffect(() => {
     setReviewAccepted(true);
     setReviewDirty(false);
@@ -760,6 +775,18 @@ export function ReadingsWorkspace({
           />
         )}
       </div>
+      {selected && !current && !panel && (
+        <SidePanel title="Показание" onClose={() => setSelected("")}>
+          {resource.loading ? (
+            <p role="status">Открываем показание…</p>
+          ) : (
+            <p role="alert">
+              {resource.error ||
+                "Показание недоступно. Возможно, изменились ваши права доступа."}
+            </p>
+          )}
+        </SidePanel>
+      )}
       {current && !panel && (
         <SidePanel
           title={

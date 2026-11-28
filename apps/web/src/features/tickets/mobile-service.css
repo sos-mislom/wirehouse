@@ -56,14 +56,54 @@
   .service-list-panel .register-heading {
     margin-bottom: 12px;
   }
-  .service-list-panel .filter-bar-controls {
+  .service-workspace
+    .service-list-panel
+    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    width: 100%;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 8px;
+    align-items: center;
   }
-  .service-list-panel .filter-bar-controls > .ui-select {
+  .service-workspace
+    .service-list-panel
+    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child)
+    > .filter-bar-controls {
+    display: contents;
+  }
+  .service-workspace
+    .service-list-panel
+    .filter-bar-main:has(> .filter-bar-actions)
+    > .filter-bar-controls
+    > .filter-search:first-child {
+    grid-column: 1 / -1;
+    max-width: none;
+    padding-inline-end: 0;
+  }
+  .service-workspace
+    .service-list-panel
+    .filter-bar-controls
+    > .service-status-filter:last-child {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .service-workspace
+    .service-list-panel
+    .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child)
+    > .filter-bar-actions {
+    position: static;
+    inset: auto;
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .service-list-panel .service-status-filter__chip.ui-button {
     width: 100%;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .service-list-panel .service-status-filter__chip > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .service-list-panel .register-table tbody tr {
     padding: 16px;
@@ -144,30 +184,6 @@
     margin-block: 12px;
     gap: 12px 16px;
   }
-}
-.worker-more-menu {
-  display: grid;
-  gap: 4px;
-}
-.worker-more-menu > .ui-button {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  min-height: 56px;
-  padding: 12px 8px;
-  gap: 12px;
-  justify-content: stretch;
-  border: 0;
-  text-align: left;
-}
-.worker-more-menu > .ui-button:has(small) {
-  grid-template-columns: 24px minmax(0, 1fr) auto auto;
-}
-.worker-more-menu small {
-  padding: 2px 6px;
-  border-radius: var(--ui-radius);
-  background: var(--primary-50);
-  color: var(--ui-accent-hover);
-  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 760px) {
   .ticket-record--personal .ticket-work-context .ticket-context-facts {

@@ -8,6 +8,7 @@ import { OutboxBanner } from "../features/shell/OutboxBanner";
 import { QUEUED_MESSAGE } from "../platform/outbox";
 import { Section } from "../features/shell/Section";
 import { Button, IconButton } from "../ui";
+import { SidePanel } from "../ui/SidePanel";
 import { NavigationIcon } from "../features/shell/NavigationIcon";
 import { useWorkspaceContext } from "./WorkspaceContext";
 import "./personal-shell.css";
@@ -33,14 +34,25 @@ export function WorkspaceRouter() {
     error,
     notice,
     locale,
-    openTicketDetail,
+    openNotificationTarget,
+    openNotification,
+    refreshWorkspace,
     tickets,
   } = useWorkspaceContext();
   usePushNotifications(
     session && overview && isRoleAllowedInApp(session.user.role)
       ? session.token
       : undefined,
-    openTicketDetail,
+    (target) => {
+      const item = overview?.notifications.find(
+        (notification) =>
+          notification.entityType === target.entityType &&
+          notification.entityId === target.entityId,
+      );
+      if (item) void openNotification(item);
+      else openNotificationTarget(target);
+    },
+    () => void refreshWorkspace(),
   );
   if (bootstrapping) {
     return <main className="loading-shell">{t.loading}</main>;
@@ -94,14 +106,18 @@ export function WorkspaceRouter() {
       data-personal-nav={hasPersonalNav || undefined}
     >
       <header className="mobile-app-bar">
-        <h1>{sectionTitle}</h1>
+        <h1>
+          <span className="personal-header-title-fallback">{sectionTitle}</span>
+          {hasWorkerNav && <span id="personal-worker-title" />}
+        </h1>
+        {hasWorkerNav && <div id="personal-worker-header-actions" />}
         {/* Sections are in the bottom bar (or there is only one), so the
             header button opens the profile with sign-out. */}
         <IconButton
           label={mobileNavOpen ? "Закрыть профиль" : "Профиль"}
           ref={mobileMenuButton}
           className="mobile-menu-button mobile-account-button"
-          aria-controls="workspace-navigation"
+          aria-haspopup="dialog"
           aria-expanded={mobileNavOpen}
           onClick={() => setMobileNavOpen(!mobileNavOpen)}
         >
@@ -113,18 +129,27 @@ export function WorkspaceRouter() {
         </IconButton>
       </header>
       {mobileNavOpen && (
-        <Button
-          variant="plain"
-          type="button"
-          className="mobile-nav-scrim"
-          aria-label="Закрыть меню"
-          onClick={() => setMobileNavOpen(false)}
-        />
+        <SidePanel
+          title="Профиль"
+          placement="bottom"
+          onClose={() => setMobileNavOpen(false)}
+        >
+          <div className="personal-profile">
+            <span className="personal-account__avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <div className="personal-account__identity">
+              <strong>{session.user.fullName}</strong>
+              <small>{t.roles[session.user.role]}</small>
+            </div>
+          </div>
+          <Button className="personal-profile-signout" onClick={handleLogout}>
+            <NavigationIcon name="logout" />
+            {locale === "ru" ? "Выйти из аккаунта" : "Sign out"}
+          </Button>
+        </SidePanel>
       )}
-      <aside
-        id="workspace-navigation"
-        className={`sidebar ${mobileNavOpen ? "mobile-nav-open" : ""}`}
-      >
+      <aside id="workspace-navigation" className="sidebar">
         <div className="sidebar-brand">
           <strong>{productBrand.name}</strong>
           <span>{productBrand.subtitle}</span>

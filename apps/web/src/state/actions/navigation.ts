@@ -24,6 +24,8 @@ export function useNavigationActions(
     | "setSelectedUnitId"
     | "setSelectedTicketId"
     | "setServiceRecordId"
+    | "setReadingNotification"
+    | "setOperationsRoute"
     | "isManagerShell"
     | "session"
     | "setOverview"
@@ -46,6 +48,8 @@ export function useNavigationActions(
     setSelectedUnitId,
     setSelectedTicketId,
     setServiceRecordId,
+    setReadingNotification,
+    setOperationsRoute,
     isManagerShell,
     session,
     setOverview,
@@ -92,6 +96,7 @@ export function useNavigationActions(
   };
 
   const openTicketDetail = (ticketId: string) => {
+    setReadingNotification(null);
     setSelectedTicketId(ticketId);
     if (isManagerShell) {
       setTicketFrom(ticketOriginForOpen(managerScreen, ticketFrom));
@@ -103,7 +108,50 @@ export function useNavigationActions(
     setSelectedSection("service");
   };
 
+  const openNotificationTarget = (
+    item: Pick<NotificationItem, "entityType" | "entityId">,
+  ) => {
+    if (item.entityType === "ticket" && item.entityId) {
+      openTicketDetail(item.entityId);
+      return;
+    }
+    if (item.entityType === "reading_submission" && item.entityId) {
+      setServiceRecordId("");
+      setReadingNotification({
+        id: item.entityId,
+        requestId: crypto.randomUUID(),
+      });
+      if (isManagerShell) {
+        setOperationsRoute((current) => ({
+          ...current,
+          tab: "meters",
+          recordId: "",
+          propertyId: "",
+        }));
+        setManagerScreen("operations");
+      } else {
+        setSelectedSection(
+          session?.user.role === "worker" ? "service" : "leases",
+        );
+      }
+      return;
+    }
+    if (item.entityType === "lease") {
+      if (isManagerShell) setManagerScreen("leases");
+      else setSelectedSection("leases");
+      return;
+    }
+    if (item.entityType === "unit" && item.entityId) {
+      if (isManagerShell) openUnitDetail(item.entityId);
+      else setSelectedSection("portfolio");
+      return;
+    }
+    if (isManagerShell) setManagerScreen("dashboard");
+  };
+
   const openNotification = async (item: NotificationItem) => {
+    // Open the record immediately; marking it read may wait for the network.
+    openNotificationTarget(item);
     if (session && item.unread) {
       setOverview((current) =>
         current
@@ -125,33 +173,6 @@ export function useNavigationActions(
       } catch {
         // Navigation should still work if a delivery was already read elsewhere.
       }
-    }
-
-    if (item.entityType === "ticket" && item.entityId) {
-      openTicketDetail(item.entityId);
-      return;
-    }
-
-    if (item.entityType === "lease") {
-      if (isManagerShell) {
-        setManagerScreen("leases");
-      } else {
-        setSelectedSection("leases");
-      }
-      return;
-    }
-
-    if (item.entityType === "unit" && item.entityId) {
-      if (isManagerShell) {
-        openUnitDetail(item.entityId);
-      } else {
-        setSelectedSection("portfolio");
-      }
-      return;
-    }
-
-    if (isManagerShell) {
-      setManagerScreen("dashboard");
     }
   };
 
@@ -196,6 +217,7 @@ export function useNavigationActions(
     openTenantDetail,
     openUnitDetail,
     openTicketDetail,
+    openNotificationTarget,
     openNotification,
     markAllNotificationsRead,
   };

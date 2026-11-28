@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AccountingWorkspace } from "../business/AccountingWorkspace";
 import { ReadingsWorkspace } from "../business/ReadingsWorkspace";
 import { DocumentRegistry } from "../business/DocumentRegistry";
@@ -27,6 +27,7 @@ export function Leases() {
   const tabId = useId();
   const {
     isTenant,
+    readingNotification,
     operations,
     session,
     t,
@@ -52,6 +53,9 @@ export function Leases() {
     error,
     notice,
   } = useWorkspace();
+  useEffect(() => {
+    if (readingNotification) setRentalTab("readings");
+  }, [readingNotification?.requestId]);
   const closeProof = () => {
     setProofOpen(false);
     setPaymentProofForm((current) => ({
