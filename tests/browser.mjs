@@ -1848,7 +1848,7 @@ try {
     .waitFor();
   for (const width of [1440, 320]) {
     await tenantPage.setViewportSize({ width, height: 900 });
-    await openWorkspaceTab(tenantPage, "Фото и файлы");
+    await openWorkspaceTab(tenantPage, "Фото");
     const photosPanel = tenantPage.locator(
       ".ticket-files-panel .ticket-workflow",
     );
@@ -1892,7 +1892,7 @@ try {
   await proofPanel
     .getByRole("heading", { name: "Результат принят", exact: true })
     .waitFor();
-  await openWorkspaceTab(tenantPage, "Фото и файлы");
+  await openWorkspaceTab(tenantPage, "Фото");
   await tenantPage
     .locator(".ticket-files-panel .ticket-workflow")
     .getByRole("button", { name: "Скачать Результат работ.jpg", exact: true })
