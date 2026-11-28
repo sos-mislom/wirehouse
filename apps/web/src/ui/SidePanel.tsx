@@ -19,6 +19,8 @@ import "./workspace.css";
 import "./side-panel-placement.css";
 import { usePanelMotion } from "./panel-motion";
 const PanelDepth = createContext(0);
+const PanelPlacement = createContext<"side" | "bottom">("side");
+export const SidePanelPlacementProvider = PanelPlacement.Provider;
 export function SidePanel({
   title,
   description,
@@ -28,7 +30,7 @@ export function SidePanel({
   open = true,
   busy = false,
   dirty = false,
-  placement = "side",
+  placement: suppliedPlacement,
 }: {
   title: string;
   description?: string;
@@ -42,6 +44,8 @@ export function SidePanel({
 }) {
   const id = useId();
   const depth = useContext(PanelDepth);
+  const inheritedPlacement = useContext(PanelPlacement);
+  const placement = suppliedPlacement ?? inheritedPlacement;
   const panel = useRef<HTMLElement>(null),
     overlay = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose),
