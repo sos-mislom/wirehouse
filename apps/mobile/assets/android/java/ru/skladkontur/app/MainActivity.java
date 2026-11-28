@@ -18,7 +18,7 @@ public class MainActivity extends BridgeActivity {
         // only system bars. On Android 15+ include the IME in that same margin:
         // the union takes the maximum bottom inset, rather than adding the
         // navigation bar a second time. Older Android keeps native adjustResize.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && getBridge() != null) {
             WebView webView = getBridge().getWebView();
             ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
                 Insets safe = windowInsets.getInsets(

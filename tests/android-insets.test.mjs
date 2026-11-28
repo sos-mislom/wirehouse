@@ -44,3 +44,9 @@ test("an unexpected Capacitor activity template fails before silently preparing 
     /Expected one/,
   );
 });
+
+test("a self-closing MainActivity stays self-closing when adding the resize attribute", () => {
+  const result = withAndroidImeResize('<activity android:name=".MainActivity" />');
+  assert.match(result, /android:windowSoftInputMode="adjustResize"\s*\/>$/);
+  assert.equal(withAndroidImeResize(result), result);
+});

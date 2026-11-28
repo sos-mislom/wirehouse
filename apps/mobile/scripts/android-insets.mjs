@@ -16,8 +16,8 @@ export function withAndroidImeResize(manifest) {
           'android:windowSoftInputMode="adjustResize"',
         )
       : activity.replace(
-          />$/,
-          '\n            android:windowSoftInputMode="adjustResize">',
+          /(\s*\/?>)$/,
+          '\n            android:windowSoftInputMode="adjustResize"$1',
         );
   });
   if (activities !== 1)
