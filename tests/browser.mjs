@@ -1435,26 +1435,75 @@ try {
     .getByRole("tab", { name: "ППР", exact: true })
     .click();
   await page.getByRole("tab", { name: "План и факт", exact: true }).click();
-  await page
+  const pprProgressResponse = await page.request.get(
+    "http://127.0.0.1:3001/api/maintenance/progress",
+    { headers: authorization },
+  );
+  assert.equal(pprProgressResponse.status(), 200);
+  const pprTask = (await pprProgressResponse.json()).items.find(
+    (item) =>
+      item.title.startsWith("ППР: Тестовое ППР · ") &&
+      item.capabilities.reschedule,
+  );
+  assert.ok(pprTask, "The created PPR schedule issued a reschedulable task");
+  const pprRow = page
     .getByRole("region", { name: "Задания ППР", exact: true })
     .getByRole("row")
-    .nth(1)
-    .click();
-  await page
-    .getByLabel("Новый срок, если нужен перенос", { exact: true })
-    .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
-  await page
+    .filter({ hasText: pprTask.number });
+  await pprRow.waitFor();
+  assert.equal(await pprRow.count(), 1);
+  await pprRow.click();
+  const pprPanel = page.getByRole("dialog", {
+    name: pprTask.number,
+    exact: true,
+  });
+  const nextPprDeadline = await page.evaluate((dueAt) => {
+    const date = new Date(Math.max(Date.parse(dueAt), Date.now()) + 86400000);
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 16);
+  }, pprTask.dueAt);
+  const expectedPprDeadline = await page.evaluate(
+    (value) => new Date(value).toISOString(),
+    nextPprDeadline,
+  );
+  await pprPanel
+    .getByLabel("Новый срок", { exact: true })
+    .fill(nextPprDeadline);
+  await pprPanel
     .getByLabel("Причина", { exact: true })
     .fill("Нет доступа в помещение");
-  await page
+  await pprPanel
     .getByLabel("Техническое замечание", { exact: true })
     .fill("Повторный осмотр после открытия помещения");
-  await page
+  const pprChangeResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/maintenance/tickets/${pprTask.ticketId}/change`) &&
+      response.request().method() === "POST",
+  );
+  await pprPanel
     .getByRole("button", { name: "Сохранить изменение", exact: true })
     .click();
-  await page
+  assert.equal((await pprChangeResponse).status(), 200);
+  await pprPanel
     .getByText("Изменение задания сохранено", { exact: true })
     .waitFor();
+  const changedPprReport = await page.request.get(
+    "http://127.0.0.1:3001/api/maintenance/progress",
+    { headers: authorization },
+  );
+  assert.equal(changedPprReport.status(), 200);
+  const changedPprTask = (await changedPprReport.json()).items.find(
+    (item) => item.ticketId === pprTask.ticketId,
+  );
+  assert.equal(changedPprTask.dueAt, expectedPprDeadline);
+  assert.ok(changedPprTask.changes.some(
+    (change) =>
+      change.fromDate === pprTask.dueAt &&
+      change.toDate === expectedPprDeadline &&
+      change.reason === "Нет доступа в помещение" &&
+      change.remark === "Повторный осмотр после открытия помещения",
+  ));
+  await pprPanel.getByRole("button", { name: "Закрыть панель", exact: true }).click();
   await navigateManager("Объекты");
   await page.getByRole("tab", { name: "Документы", exact: true }).click();
   const documentRegister = page.getByRole("region", {
