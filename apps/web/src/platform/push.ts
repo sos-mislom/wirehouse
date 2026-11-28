@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { apiRequest, runtimeApiBase } from "../api/client";
 import { isNativeApp } from "./native";
+import type { NotificationItem } from "../shared/types";
 import {
   createPushLifecycle,
   type NativeNotificationTarget,
@@ -41,15 +42,24 @@ const lifecycle = createPushLifecycle(async (token, target) => {
   if (!response.ok) return false;
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw new Error("Invalid notification response");
-  const body: { items?: { entityType?: string; entityId?: string }[] } =
-    await response.json();
-  return Boolean(
-    body.items?.some(
-      (item) =>
-        item.entityType === target.entityType &&
-        item.entityId === target.entityId,
-    ),
+  const body: { items?: NotificationItem[] } = await response.json();
+  const matches = body.items?.filter(
+    (item) =>
+      item.entityType === target.entityType &&
+      item.entityId === target.entityId,
   );
+  if (!matches?.length) return false;
+  // A later comment and an earlier status can reference the same ticket.
+  // Preserve the tapped kind; never replace it with an older cached event.
+  const item = target.type
+    ? matches.find((item) => item.type === target.type)
+    : matches[0];
+  return {
+    ...target,
+    ...(item && typeof item.id === "string" && item.id.length > 0
+      ? { inboxItem: item }
+      : {}),
+  };
 });
 
 let sessionToken: string | undefined;

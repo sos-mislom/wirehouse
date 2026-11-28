@@ -1,7 +1,11 @@
+import type { NotificationItem } from "../shared/types";
+
 export type NativeNotificationTarget = {
   entityType: "ticket" | "reading_submission";
   entityId: string;
   type?: string;
+  // Supplied only by the authenticated inbox resolver, never by push data.
+  inboxItem?: NotificationItem;
 };
 
 const identifier =
@@ -39,7 +43,7 @@ export function createPushLifecycle(
   canOpen: (
     token: string,
     target: NativeNotificationTarget,
-  ) => Promise<boolean>,
+  ) => Promise<boolean | NativeNotificationTarget>,
 ) {
   let session: PushSession | undefined;
   let lastOwner: string | undefined;
@@ -70,7 +74,8 @@ export function createPushLifecycle(
         return;
       pending = undefined;
       remember(candidate.key);
-      if (allowed) active.open(candidate.target);
+      if (allowed)
+        active.open(typeof allowed === "object" ? allowed : candidate.target);
     } catch {
       // Keep the reference while offline; retry on resume/online, never in a loop.
     } finally {

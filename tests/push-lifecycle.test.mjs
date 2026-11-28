@@ -138,6 +138,7 @@ test("Payload accepts only opaque supported references and discards URLs/free-fo
       ...ticket,
       url: "https://evil.example",
       title: "private",
+      inboxItem: { id: "attacker-supplied-delivery", unread: true },
     }),
     ticket,
   );

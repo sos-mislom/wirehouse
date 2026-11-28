@@ -197,6 +197,57 @@ test(
       },
     );
     await t.test(
+      "A fresh authenticated event of the tapped kind enriches the target and ignores payload inbox data",
+      async () => {
+        const older = {
+          ...ticket,
+          id: "old-delivery",
+          tone: "info",
+          title: "Older status",
+          message: "Older",
+          createdAt: "2026-11-28T10:00:00Z",
+          propertyName: null,
+          unread: true,
+        };
+        const fresh = {
+          ...older,
+          id: "fresh-comment-delivery",
+          type: "ticket_comment_added",
+          title: "New comment",
+          message: "The latest server comment",
+          createdAt: "2026-11-28T11:00:00Z",
+        };
+        const { context, page, errors } = await pageFor(
+          origins[0],
+          "?token=worker-a",
+          async (route) => {
+            if (
+              new URL(route.request().url()).pathname !== "/api/notifications"
+            )
+              return false;
+            await route.fulfill({ json: { items: [older, fresh] } });
+            return true;
+          },
+        );
+        try {
+          await page.evaluate(
+            (target) =>
+              fixture.emit("pushNotificationActionPerformed", {
+                notification: { id: "fresh-server-event", data: target },
+              }),
+            { ...ticket, type: "ticket_comment_added", inboxItem: older },
+          );
+          await page.waitForFunction(() => fixture.opened.length === 1);
+          const target = await page.evaluate(() => fixture.opened[0]);
+          assert.equal(target.type, "ticket_comment_added");
+          assert.deepEqual(target.inboxItem, fresh);
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+      },
+    );
+    await t.test(
       "Configured registration is single under StrictMode; sign-out removes only that device",
       async () => {
         const { context, page, requests, errors } = await pageFor(
