@@ -26,7 +26,9 @@ const f = fixture();
 const secret = "browser-test-secret";
 async function openWorkspaceTab(page, label) {
   await page.getByRole("tablist").first().waitFor();
-  const direct = page.getByRole("tab", { name: label, exact: true });
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const name = new RegExp(`^${escaped}(?:\\s+[\\d\\s]+)?$`);
+  const direct = page.getByRole("tab", { name });
   if ((await direct.count()) === 1) {
     await direct.click();
     return;
@@ -49,7 +51,7 @@ async function openWorkspaceTab(page, label) {
     const title = await bar.getByRole("tablist").getAttribute("aria-label");
     await page
       .getByRole("dialog", { name: title, exact: true })
-      .getByRole("button", { name: label, exact: true })
+      .getByRole("button", { name })
       .click();
     return;
   }

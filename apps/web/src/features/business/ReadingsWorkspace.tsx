@@ -37,6 +37,11 @@ import {
   uploadDocument,
   useResource,
 } from "./shared";
+const readingUnits = {
+  electricity: "кВт·ч",
+  water: "м³",
+  heating: "Гкал",
+} as const;
 type Meter = {
   id: string;
   propertyId: string;
@@ -48,6 +53,7 @@ type Meter = {
   integrationStatus?: "local" | "linked" | "pending" | "failed" | "applied";
   registrationId?: string | null;
   sourceId?: string | null;
+  resource?: keyof typeof readingUnits;
 };
 type Data = {
   meters: Meter[];
@@ -410,6 +416,7 @@ export function ReadingsWorkspace({
     readings: [],
     accounts: [],
   });
+  const readingUnitId = useId();
   const [selected, setSelected] = useState(""),
     [meterId, setMeterId] = useState(initialMeterId),
     [periodId, setPeriodId] = useState(""),
@@ -509,6 +516,7 @@ export function ReadingsWorkspace({
   );
   const sendBlocked = Boolean(existingSubmission || monthAlreadyAccepted);
   const accountRequired = user.role === "tenant" || Boolean(meter?.sourceId);
+  const measurementUnit = meter?.resource ? readingUnits[meter.resource] : "";
   const availableAccounts = data.accounts.filter(
     (account) =>
       account.unitId === meter?.unitId &&
@@ -1249,7 +1257,8 @@ export function ReadingsWorkspace({
                   </p>
                 )}
                 <p className="field-hint">
-                  Предыдущее показание: {latest?.value ?? meter.initialValue}.{" "}
+                  Предыдущее показание: {latest?.value ?? meter.initialValue}
+                  {measurementUnit ? ` ${measurementUnit}` : ""}.{" "}
                   {period?.photoRequired ? "Фотография обязательна." : ""}
                 </p>
                 <label>
@@ -1283,8 +1292,20 @@ export function ReadingsWorkspace({
                   )}
                 </label>
                 <label>
-                  Новое показание
+                  <span>
+                    Новое показание
+                    {measurementUnit && (
+                      <>
+                        {" "}
+                        · <span id={readingUnitId}>{measurementUnit}</span>
+                      </>
+                    )}
+                  </span>
                   <Input
+                    aria-label="Новое показание"
+                    aria-describedby={
+                      measurementUnit ? readingUnitId : undefined
+                    }
                     name="value"
                     type="number"
                     min={latest?.value ?? meter.initialValue}
