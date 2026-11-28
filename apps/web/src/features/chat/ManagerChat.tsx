@@ -189,7 +189,7 @@ export function ManagerChat() {
               aria-label="Сообщение арендатору"
               name="content"
               onChange={handleFieldChange(setChatDraft)}
-              placeholder={managerUi.chatPlaceholder}
+              placeholder={locale === "ru" ? "Сообщение" : "Message"}
               rows={1}
               value={chatDraft.content}
             />
