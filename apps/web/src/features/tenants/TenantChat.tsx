@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import {
   formatChannel,
@@ -7,8 +7,10 @@ import {
   getTicketStatusLabel,
 } from "../../shared/format";
 import { Button, IconButton, Textarea } from "../../ui";
+import { useViewportSpace } from "../../ui/useViewportSpace";
 import { ActionIcon } from "../business/ActionIcon";
 import "./personal-mobile.css";
+import "./tenant-chat.css";
 // Unsaved text stays in this tab and belongs to one session and conversation.
 const conversationDrafts = new Map<string, string>();
 type DraftScope = { token: string; key: string; content: string };
@@ -25,10 +27,13 @@ const rememberDraftScope = (scope: DraftScope) => {
   sessionDraftOwners.set(scope.token, { ...scope });
 };
 export function TenantChat() {
+  const workspace = useRef<HTMLElement>(null);
+  useViewportSpace(workspace);
   const [threadOpen, setThreadOpen] = useState(false);
   const threadTitle = useRef<HTMLHeadingElement>(null);
   const listTitle = useRef<HTMLHeadingElement>(null);
   const messageBody = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const followMessages = useRef(true);
   const previousThread = useRef("");
   const {
@@ -103,19 +108,25 @@ export function TenantChat() {
     if (changed || followMessages.current) body.scrollTop = body.scrollHeight;
     previousThread.current = selectedChatTargetTicket?.id ?? "";
   }, [selectedChatTargetTicket?.id, chatMessages.length, threadOpen]);
+  useLayoutEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(112, Math.max(44, input.scrollHeight))}px`;
+  }, [chatDraft.content, draftReady, threadOpen]);
   return (
     <section
-      className="personal-chat"
+      ref={workspace}
+      className="personal-chat tenant-chat viewport-workspace"
       data-chat-view={threadOpen ? "thread" : "list"}
     >
-      <article className="personal-chat-list">
-        <div className="surface-head">
-          <div>
-            <h2 ref={listTitle} tabIndex={-1}>
-              {locale === "ru" ? "Диалоги по заявкам" : "Ticket chats"}
-            </h2>
-          </div>
-        </div>
+      <article
+        className="personal-chat-list"
+        aria-label={locale === "ru" ? "Список диалогов" : "Conversations"}
+      >
+        <h2 ref={listTitle} tabIndex={-1} className="tenant-chat-list-title">
+          {locale === "ru" ? "Список диалогов" : "Conversations"}
+        </h2>
         <div className="stack-list">
           {selectedChatTickets.length > 0 ? (
             selectedChatTickets.map((ticket) => (
@@ -136,14 +147,19 @@ export function TenantChat() {
                 type="button"
               >
                 <div>
-                  <strong>{ticket.title}</strong>
-                  <p>
+                  <strong title={ticket.title}>{ticket.title}</strong>
+                  <p
+                    title={`${ticket.number} · ${ticket.unitNumber ?? "—"} · ${ticket.propertyName ?? "—"}`}
+                  >
                     {ticket.number} · {ticket.unitNumber ?? "—"} ·{" "}
                     {ticket.propertyName ?? "—"}
                   </p>
                 </div>
                 <div className="list-aside">
-                  <span className={`status-pill status-pill--${ticket.status}`}>
+                  <span
+                    className={`status-pill status-pill--${ticket.status}`}
+                    title={getTicketStatusLabel(ticket.status, locale)}
+                  >
                     {getTicketStatusLabel(ticket.status, locale)}
                   </span>
                 </div>
@@ -208,31 +224,59 @@ export function TenantChat() {
               return <div className="empty-state">{managerUi.emptyChat}</div>;
             }
 
-            return visibleMessages.map((message) => (
-              <div
-                className={
-                  message.direction === "incoming"
-                    ? "mvp-chat-message"
-                    : "mvp-chat-message mvp-chat-message--outgoing"
-                }
-                key={message.id}
-              >
-                <strong>
-                  <span>
-                    {getChatRoleLabel(message.authorRole, locale, isTenant)}
-                  </span>
-                  <span
-                    className={`channel-pill channel-pill--${message.sourceChannel}`}
+            return visibleMessages.map((message, index) => (
+              <Fragment key={message.id}>
+                {(index === 0 ||
+                  new Date(
+                    visibleMessages[index - 1].createdAt,
+                  ).toDateString() !==
+                    new Date(message.createdAt).toDateString()) && (
+                  <p className="tenant-chat-day">
+                    {new Date(message.createdAt).toLocaleDateString(
+                      locale === "ru" ? "ru-RU" : "en-GB",
+                      { day: "numeric", month: "long" },
+                    )}
+                  </p>
+                )}
+                <div
+                  className={
+                    message.direction === "incoming"
+                      ? "mvp-chat-message"
+                      : "mvp-chat-message mvp-chat-message--outgoing"
+                  }
+                >
+                  <strong
+                    className={
+                      message.direction === "outgoing" &&
+                      message.sourceChannel === "web"
+                        ? "tenant-chat-message-author-hidden"
+                        : undefined
+                    }
                   >
-                    {formatChannel(message.sourceChannel, locale)}
-                  </span>
-                </strong>
-                <p>{message.content}</p>
-                <small>
-                  {message.ticketNumber} ·{" "}
-                  {formatDateTime(message.createdAt, locale)}
-                </small>
-              </div>
+                    <span>
+                      {getChatRoleLabel(message.authorRole, locale, isTenant)}
+                    </span>
+                    {message.sourceChannel !== "web" && (
+                      <span className="tenant-chat-message-channel">
+                        {formatChannel(message.sourceChannel, locale)}
+                      </span>
+                    )}
+                  </strong>
+                  <p>{message.content}</p>
+                  <small>
+                    <time
+                      dateTime={message.createdAt}
+                      title={formatDateTime(message.createdAt, locale)}
+                      aria-label={formatDateTime(message.createdAt, locale)}
+                    >
+                      {new Date(message.createdAt).toLocaleTimeString(
+                        locale === "ru" ? "ru-RU" : "en-GB",
+                        { hour: "2-digit", minute: "2-digit" },
+                      )}
+                    </time>
+                  </small>
+                </div>
+              </Fragment>
             ));
           })()}
         </div>
@@ -266,12 +310,15 @@ export function TenantChat() {
           }}
         >
           <Textarea
+            ref={composer}
             aria-label="Сообщение"
             disabled={!draftReady || busyAction === "chat-submit"}
             name="content"
             onChange={handleFieldChange(setChatDraft)}
-            placeholder={locale === "ru" ? "Написать сообщение" : "Write a message"}
-            rows={2}
+            placeholder={
+              locale === "ru" ? "Написать сообщение" : "Write a message"
+            }
+            rows={1}
             value={draftReady ? chatDraft.content : ""}
           />
           <IconButton
