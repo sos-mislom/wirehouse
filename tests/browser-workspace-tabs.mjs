@@ -231,6 +231,30 @@ test(
       path: path.join(directory, "tabs-1440.png"),
       fullPage: true,
     });
+    // A viewport change must preserve the destination and dismiss its mobile
+    // chooser without leaving focus on the removed disclosure trigger.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await desktop.getByRole("button", { name: "Ещё", exact: true }).click();
+    const chooser = page.getByRole("dialog", {
+      name: "Разделы заявки",
+      exact: true,
+    });
+    await chooser.getByRole("button", { name: "Связи", exact: true }).click();
+    await desktop.getByRole("tab", { name: "Ещё: Связи", exact: true }).click();
+    await chooser.waitFor();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await chooser.waitFor({ state: "detached" });
+    const restored = desktop.getByRole("tab", { name: "Связи", exact: true });
+    assert.equal(await restored.getAttribute("aria-selected"), "true");
+    await page.waitForFunction(
+      () => document.activeElement?.id === "ticket-tab-related",
+    );
+    await page.setViewportSize({ width: 360, height: 900 });
+    await desktop
+      .getByRole("tab", { name: "Ещё: Связи", exact: true })
+      .waitFor();
+    await labelsValid();
+    await singleRow(desktop);
     assert.deepEqual(errors, []);
     console.log(
       JSON.stringify({
@@ -242,6 +266,7 @@ test(
         stableAriaLabels: true,
         secondarySelection: true,
         bottomSheetEscape: true,
+        liveViewportTransition: true,
       }),
     );
   },
