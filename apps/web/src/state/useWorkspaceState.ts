@@ -78,6 +78,11 @@ export function useWorkspaceState() {
     id: string;
     requestId: string;
   } | null>(null);
+  const [ticketNotification, setTicketNotification] = useState<{
+    id: string;
+    view: "work" | "discussion";
+    requestId: string;
+  } | null>(null);
   const [ticketFrom, setTicketFrom] = useState(() =>
     parseTicketFrom(initialRoute.ticketFrom),
   );
@@ -321,6 +326,8 @@ export function useWorkspaceState() {
     setServiceRecordId,
     readingNotification,
     setReadingNotification,
+    ticketNotification,
+    setTicketNotification,
     ticketFrom,
     setTicketFrom,
     selectedChatTicketId,

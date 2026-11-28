@@ -40,6 +40,7 @@ export function useAuthActions(
     | "setSelectedUnitId"
     | "setServiceRecordId"
     | "setReadingNotification"
+    | "setTicketNotification"
     | "setTenantDetailTab"
     | "setSelectedChatTenantId"
     | "setChatMessages"
@@ -77,6 +78,7 @@ export function useAuthActions(
     setSelectedUnitId,
     setServiceRecordId,
     setReadingNotification,
+    setTicketNotification,
     setTenantDetailTab,
     setSelectedChatTenantId,
     setChatMessages,
@@ -382,6 +384,7 @@ export function useAuthActions(
     setSelectedUnitId("");
     setServiceRecordId("");
     setReadingNotification(null);
+    setTicketNotification(null);
     setTenantDetailTab("info");
     setSelectedChatTenantId("");
     setChatMessages([]);

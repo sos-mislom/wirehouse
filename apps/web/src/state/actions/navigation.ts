@@ -25,6 +25,7 @@ export function useNavigationActions(
     | "setSelectedTicketId"
     | "setServiceRecordId"
     | "setReadingNotification"
+    | "setTicketNotification"
     | "setOperationsRoute"
     | "isManagerShell"
     | "session"
@@ -49,6 +50,7 @@ export function useNavigationActions(
     setSelectedTicketId,
     setServiceRecordId,
     setReadingNotification,
+    setTicketNotification,
     setOperationsRoute,
     isManagerShell,
     session,
@@ -97,6 +99,7 @@ export function useNavigationActions(
 
   const openTicketDetail = (ticketId: string) => {
     setReadingNotification(null);
+    setTicketNotification(null);
     setSelectedTicketId(ticketId);
     if (isManagerShell) {
       setTicketFrom(ticketOriginForOpen(managerScreen, ticketFrom));
@@ -109,13 +112,19 @@ export function useNavigationActions(
   };
 
   const openNotificationTarget = (
-    item: Pick<NotificationItem, "entityType" | "entityId">,
+    item: Pick<NotificationItem, "entityType" | "entityId" | "type">,
   ) => {
     if (item.entityType === "ticket" && item.entityId) {
       openTicketDetail(item.entityId);
+      setTicketNotification({
+        id: item.entityId,
+        view: item.type === "ticket_comment_added" ? "discussion" : "work",
+        requestId: crypto.randomUUID(),
+      });
       return;
     }
     if (item.entityType === "reading_submission" && item.entityId) {
+      setTicketNotification(null);
       setServiceRecordId("");
       setReadingNotification({
         id: item.entityId,

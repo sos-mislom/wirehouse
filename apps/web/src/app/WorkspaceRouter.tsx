@@ -49,7 +49,8 @@ export function WorkspaceRouter() {
           notification.entityType === target.entityType &&
           notification.entityId === target.entityId,
       );
-      if (item) void openNotification(item);
+      if (item)
+        void openNotification({ ...item, type: item.type ?? target.type });
       else openNotificationTarget(target);
     },
     () => void refreshWorkspace(),

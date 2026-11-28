@@ -39,17 +39,18 @@ test(
       const [ticketId,setSelectedTicketId]=useState('');
       const [recordId,setServiceRecordId]=useState('');
       const [reading,setReadingNotification]=useState(null);
+      const [ticketNotification,setTicketNotification]=useState(null);
       const [operations,setOperationsRoute]=useState({tab:'equipment',recordId:'other-record',propertyId:'other-property'});
       const [overview,setOverview]=useState({notifications:[{id:'notice-a',unread:true}],leases:[],units:[]});
       const actions=useNavigationActions({
         selectedSection,setSelectedSection,selectedPropertyId,setSelectedPropertyId,
         setManagerScreen,managerScreen,ticketFrom,setTicketFrom,overview,
         setSelectedTenantId:()=>{},setTenantDetailTab:()=>{},setSelectedUnitId:()=>{},
-        setSelectedTicketId,setServiceRecordId,setReadingNotification,setOperationsRoute,
+        setSelectedTicketId,setServiceRecordId,setReadingNotification,setTicketNotification,setOperationsRoute,
         isManagerShell:role==='manager',session:{token:'fixture-token',user:{role}},
         setOverview,setError:()=>{},refreshWorkspace:async()=>{},
       });
-      window.fixture={actions,state:{selectedSection,managerScreen,ticketId,recordId,reading,operations,overview}};
+      window.fixture={actions,state:{selectedSection,managerScreen,ticketId,recordId,reading,operations,overview,ticketNotification}};
       return <pre>{JSON.stringify(window.fixture.state)}</pre>;
     }
     createRoot(document.getElementById('root')).render(<Harness/>);
@@ -117,6 +118,7 @@ test(
                 unread: true,
                 entityType: "ticket",
                 entityId: "ticket-a",
+                type: "ticket_comment_added",
               });
             });
             await page.waitForFunction(
@@ -124,6 +126,7 @@ test(
             );
             const ticket = await page.evaluate(() => window.fixture.state);
             assert.equal(ticket.overview.notifications[0].unread, false);
+            assert.equal(ticket.ticketNotification.view, "discussion");
             assert.equal(
               role === "manager"
                 ? ticket.managerScreen
@@ -145,6 +148,7 @@ test(
             );
             const reading = await page.evaluate(() => window.fixture.state);
             assert.equal(reading.recordId, "");
+            assert.equal(reading.ticketNotification, null);
             assert.equal(
               role === "manager"
                 ? reading.managerScreen

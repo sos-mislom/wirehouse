@@ -90,10 +90,17 @@ export function TicketRecord({
     isWorker,
     isTenant,
     handleCancelTicket,
+    ticketNotification,
+    setTicketNotification,
   } = useWorkspace();
   const model = useTicketWorkflowModel(ticket.id);
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
   const [view, setView] = useState<View>(() => readView(storageKey));
+  useEffect(() => {
+    if (ticketNotification?.id !== ticket.id) return;
+    setView(ticketNotification.view);
+    setTicketNotification(null);
+  }, [ticketNotification?.requestId, ticket.id]);
   useEffect(() => {
     try {
       sessionStorage.setItem(storageKey, view);
@@ -135,7 +142,12 @@ export function TicketRecord({
   const items = orderedViews
     .map((item) => ({
       ...item,
-      mobileLabel: item.id === "files" ? "Фото" : item.id === "discussion" ? "Чат" : item.label,
+      mobileLabel:
+        item.id === "files"
+          ? "Фото"
+          : item.id === "discussion"
+            ? "Чат"
+            : item.label,
       ...(!isManagerShell && item.id === "discussion" ? { label: "Чат" } : {}),
       ...(!isManagerShell && item.id === "files" ? { label: "Фото" } : {}),
       ...(item.id === "discussion" && ticketComments.length
