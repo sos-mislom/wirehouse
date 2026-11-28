@@ -52,8 +52,12 @@
     "qaFullWorkerWorkflow": "passed, including offline photo, submit and close across app restarts",
     "qaTenantMeterWorkflow": "passed, including real photo, engineer approval and next-month baseline with units",
     "publicApkInstalled": true,
-    "publicOnlineLogin": "not completed: current device network cannot establish TCP connection to the API host",
-    "productionAuthAttempts": 0
+    "publicOnlineLogin": "passed with an existing demo worker after device network connectivity recovered",
+    "publicReadOnlyNavigation": "passed: task list, status filter, More, task card and Android Back",
+    "publicSessionPersisted": true,
+    "productionAuthAttempts": 1,
+    "productionBusinessWrites": 0,
+    "usbQaNetworkDependency": false
   },
   "checklist": {
     "items": 268,
