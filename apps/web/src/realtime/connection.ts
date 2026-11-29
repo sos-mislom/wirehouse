@@ -5,6 +5,7 @@ import {
 } from "../../../../packages/contracts/src/realtime.ts";
 import type { QueryClient } from "./query-client";
 import { newRequestTrace, wireApiPath } from "../api/request-trace";
+import { serverConnection } from "../platform/server-connection";
 
 export function connectRealtime({
   token,
@@ -20,6 +21,7 @@ export function connectRealtime({
   unauthorized: () => void;
 }) {
   const traceId = newRequestTrace();
+  const connection = serverConnection.bind(token);
   let stopped = false,
     ws: WebSocket | undefined,
     cursor: RealtimeCursor | undefined;
@@ -75,6 +77,7 @@ export function connectRealtime({
   };
   const connect = () => {
     if (stopped) return;
+    connection.connecting();
     const target = new URL(url, location.href);
     target.pathname = wireApiPath(target.pathname);
     target.searchParams.set("trace_id", traceId);
@@ -105,6 +108,7 @@ export function connectRealtime({
       }
       acknowledged = Date.now();
       if (message.type === "ready") {
+        connection.ready();
         ready = true;
         attempt = 0;
         clearTimeout(handshake);
@@ -136,6 +140,7 @@ export function connectRealtime({
     current.onclose = ({ code }) => {
       clearTimeout(handshake);
       if (stopped) return;
+      connection.closed();
       if (code === 4401 || code === 4403) {
         unauthorized();
         return;
@@ -176,6 +181,7 @@ export function connectRealtime({
   void check();
   return () => {
     stopped = true;
+    connection.stop();
     clearTimeout(retry);
     clearTimeout(handshake);
     clearInterval(timer);

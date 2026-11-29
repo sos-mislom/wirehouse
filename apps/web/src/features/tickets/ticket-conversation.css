@@ -14,14 +14,37 @@
   overflow: hidden;
 }
 @media (max-width: 760px) {
+  .ticket-record .ticket-record-header {
+    padding-block: 0;
+  }
+  .ticket-record .ticket-record-heading {
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+  .ticket-record .ticket-record-meta {
+    flex-wrap: nowrap;
+    margin-bottom: 2px;
+    font-size: 12px;
+    line-height: 16px;
+  }
   .ticket-record .ticket-record-title h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
     font-size: 16px;
-    line-height: 22px;
+    line-height: 20px;
   }
   .ticket-record .ticket-record-location {
-    margin-top: 4px;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 12px;
-    line-height: 18px;
+    line-height: 16px;
+  }
+  .ticket-record .ticket-record-header .ui-workspace-tabs {
+    margin-top: 0;
   }
   .ticket-record .ticket-work-panel {
     display: grid;

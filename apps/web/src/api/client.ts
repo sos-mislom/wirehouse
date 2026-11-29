@@ -3,6 +3,7 @@ import { runtimeApiBase } from "./base";
 import { accessIdentity, resolveAccessToken } from "./session";
 import { uploadJson, type UploadProgress } from "./upload-transport";
 import { reportClientDiagnostic } from "../platform/client-diagnostics";
+import { serverConnection } from "../platform/server-connection";
 import {
   ApiError,
   normalizeRequestError,
@@ -169,6 +170,7 @@ export async function apiRequest<T>(
         [], undefined, { traceId, ...errorCorrelation(response) },
       );
     const payload = await response.json();
+    serverConnection.http(options.token, true);
     markServerReachable();
     // The server answered, so the outcome is known; a new command gets a new key.
     if (attempt) unsettledCommands.delete(attempt.id);
@@ -187,6 +189,8 @@ export async function apiRequest<T>(
     return payload as T;
   } catch (error) {
     const failure = withErrorCorrelation(normalizeRequestError(error, options.signal), traceId);
+    if (failure instanceof ApiError && ["NETWORK_ERROR", "REQUEST_TIMEOUT", "INVALID_RESPONSE"].includes(failure.code))
+      serverConnection.http(options.token, false);
     if (
       attempt &&
       failure instanceof ApiError &&

@@ -139,6 +139,7 @@ export function WorkspaceRouter() {
           {activeWorkspaceSection === "service" && (
             <span id="personal-service-header-actions" />
           )}
+          <span id="personal-server-connection" />
           <AccountMenu closeRequest={accountCloseRequest} />
         </header>
         <aside id="workspace-navigation" className="sidebar">

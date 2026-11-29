@@ -1,0 +1,21 @@
+/* Status feedback never changes the height of the current working pane.
+   Validation errors and form-level feedback retain their inline placement. */
+:is(.workspace-main, .mvp-main) > .banner--notice {
+  position: fixed;
+  z-index: 90;
+  top: var(--status-feedback-top, calc(env(safe-area-inset-top, 0px) + 76px));
+  inset-inline: 16px;
+  width: fit-content;
+  max-width: min(420px, calc(100vw - 32px));
+  margin: 0 auto;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+/* This flag comes from WindowInsets.Type.ime(), never focus or viewport size. */
+html[data-native-ime-visible] .mobile-primary-nav.mobile-primary-nav {
+  display: none;
+}

@@ -13,6 +13,7 @@ import { DocumentPanel } from "../leases/DocumentPanel";
 import { ManagerScreen } from "./ManagerScreen";
 import { AccountMenu } from "./AccountMenu";
 import { RoleAvatar } from "../../ui/RoleAvatar";
+import { OfflineBanner } from "./OfflineBanner";
 export function ManagerShell({
   accountCloseRequest = 0,
 }: {
@@ -107,6 +108,7 @@ export function ManagerShell({
           >
             <NavigationIcon name={mobileNavOpen ? "close" : "menu"} />
           </IconButton>
+          <span id="manager-server-connection" />
           <AccountMenu closeRequest={accountCloseRequest} />
         </header>
         {mobileNavOpen && (
@@ -177,6 +179,7 @@ export function ManagerShell({
           data-mobile-title-in-bar={mobileTitleInBar || undefined}
           inert={mobileNavOpen || undefined}
         >
+          <OfflineBanner />
           {error ? (
             <div className="banner banner--error" role="alert">
               {error}
