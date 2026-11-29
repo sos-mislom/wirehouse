@@ -80,6 +80,13 @@ def decimal_matches(actual, typed_value):
     return Decimal(str(actual)) == Decimal(typed_value["integer"]).scaleb(-typed_value["scale"])
 
 
+def com_undefined(factory=None):
+    if factory is not None: return factory(None)
+    import pythoncom
+    from win32com.client import VARIANT
+    return VARIANT(pythoncom.VT_EMPTY, None)
+
+
 def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisites=None):
     if dataset["namespace"] != native_plan["namespace"] or dataset["schemaVersion"] != 1:
         raise SeedError("DATASET_PLAN_NAMESPACE_MISMATCH")
@@ -325,6 +332,7 @@ class NativeAdapter:
                     setattr(record, field, self.resolve(value))
         if row.get("nativeReading"):
             data = row["nativeReading"]
+            phase("assign_reading_header")
             obj.Date = self.resolve({"kind": "date", "iso": data["endsOn"]})
             for field, key in [("Организация", "organization"), ("Контрагент", "counterparty"), ("ДоговорКонтрагента", "contract"), ("ДокументОснование", "rentalDocument")]:
                 setattr(obj, field, self.resolve(data[key]))
@@ -332,7 +340,10 @@ class NativeAdapter:
             obj.ОкончаниеПериода = self.resolve({"kind": "date", "iso": data["endsOn"]})
             obj.СпособЗаполнения = 1
             obj.ВидПериода = getattr(self.app.Enums.ДоступныеПериодыОтчета, "ПроизвольныйПериод")
-            obj.ЗаполнитьСтрокиПоказания()
+            phase("fill_native_reading_rows")
+            # The vendor distinguishes Undefined from Null in both optional
+            # arguments. An omitted COM argument is not a BSL default value.
+            obj.ЗаполнитьСтрокиПоказания(com_undefined(), com_undefined())
             table = obj.Показания
             matches = []
             for index in range(table.Count()):
@@ -350,6 +361,7 @@ class NativeAdapter:
                 if self.native_id(item.Счетчик) != self.native_id(self.resolve(data["meter"])) or self.native_id(item.Услуга) != self.native_id(self.resolve(data["service"])):
                     table.Delete(index)
             line.ПоказаниеНаКонецПериода = self.resolve(data["value"])
+            phase("calculate_native_reading_formula")
             obj.РассчитатьСтрокуПоФормуле(line)
         phase("check_filling")
         if not obj.CheckFilling():

@@ -47,6 +47,9 @@ class SeedPolicyTests(unittest.TestCase):
         self.assertEqual(MODULE.com_number(1234567891, 2, lambda value: value), Decimal("12345678.91"))
         self.assertTrue(MODULE.decimal_matches(196.492, {"integer":196492,"scale":3}))
         self.assertFalse(MODULE.decimal_matches(196.493, {"integer":196492,"scale":3}))
+        calls = []
+        self.assertIsNone(MODULE.com_undefined(lambda value: calls.append(value)))
+        self.assertEqual(calls, [None])
     def test_typed_date_uses_com_date_factory_without_global_native_date_method(self):
         calls = []
         result = MODULE.com_date("2026-11-29", lambda value: calls.append(value) or value)
