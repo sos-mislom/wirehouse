@@ -157,6 +157,8 @@ class SeedPolicyTests(unittest.TestCase):
             def write(self, obj, row):
                 if self.refuse: raise RuntimeError('Native refused Write; Pwd="private-value"; Token=secret-value; field required')
                 return super().write(obj, row)
+            def write_diagnostics(self):
+                return {"userMessages": ["Native cancellation detail"]}
         adapter = Refusing()
         with self.assertRaisesRegex(MODULE.SeedError, "NATIVE_WRITE_OUTCOME_UNKNOWN"):
             MODULE.execute(self.seed, adapter, self.journal)
@@ -166,6 +168,7 @@ class SeedPolicyTests(unittest.TestCase):
         self.assertNotIn("private-value", failure["nativeDiagnostic"])
         self.assertNotIn("secret-value", failure["nativeDiagnostic"])
         self.assertEqual(failure["phase"]["phase"], "write_native_object")
+        self.assertEqual(failure["userMessages"], ["Native cancellation detail"])
         adapter.refuse = False
         with self.assertRaisesRegex(MODULE.SeedError, "UNKNOWN_NATIVE_WRITE_REQUIRES_REVIEW"):
             MODULE.execute(self.seed, adapter, self.journal)

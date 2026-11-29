@@ -414,6 +414,20 @@ class NativeAdapter:
             obj.Write(self.app.DocumentWriteMode.Posting)
         else:
             obj.Write()
+    def write_diagnostics(self):
+        # A native Write exception can be deliberately generic. Read only the
+        # current session's standard cancellation messages before closing it.
+        try:
+            messages = self.app.GetUserMessages(True)
+            result = []
+            for index in range(min(messages.Count(), 20)):
+                message = messages.Get(index)
+                try: text = message.Text
+                except AttributeError: text = message.Текст
+                result.append(native_diagnostic(text)[:2000])
+            return {"userMessages": result}
+        except Exception as error:
+            return {"messageReadUnavailable": type(error).__name__}
     def verify(self, obj, row):
         if row["metadata"] == AVAILABILITY:
             expected = row["fields"]
@@ -514,7 +528,8 @@ def execute(seed, adapter, journal, *, max_new=None, repair_owned_contract_date=
             # The durable intent survives an unknown outcome. The next run
             # reads this exact GUID and validates it; it never blindly reposts.
             failures = list(journal.data["entries"][key].get("writeFailures", []))
-            failures.append({"exceptionType": type(error).__name__, "nativeDiagnostic": native_diagnostic(error), "phase": dict(FAILURE_CONTEXT)})
+            details = adapter.write_diagnostics() if hasattr(adapter, "write_diagnostics") else {}
+            failures.append({"exceptionType": type(error).__name__, "nativeDiagnostic": native_diagnostic(error), "phase": dict(FAILURE_CONTEXT), **details})
             journal.update(key, status="write_outcome_unknown", writeFailures=failures)
             raise SeedError("NATIVE_WRITE_OUTCOME_UNKNOWN:" + key) from None
         actual = adapter.find(row)
