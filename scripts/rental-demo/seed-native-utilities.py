@@ -23,6 +23,12 @@ UNITS = {"electricity": ("245", "кВт·ч", "Электроснабжение"
 UNIT_SOURCE = "https://59.rosstat.gov.ru/storage/mediabank/22-GKH%28resl%29.pdf"
 
 
+def utility_prerequisites(parent):
+    values = copy.deepcopy(parent["prerequisiteRefs"])
+    values.setdefault("contractKind/customer", base.enumeration("ВидыДоговоровКонтрагентов", "СПокупателем"))
+    return values
+
+
 def build_plan(dataset, parent, receipt, *, individual_heating=False):
     if dataset["namespace"] != parent["namespace"] or receipt["namespace"] != dataset["namespace"] or not receipt.get("baseIdentityHash"):
         raise SeedError("UTILITY_PARENT_SCOPE_MISMATCH")
@@ -180,7 +186,7 @@ def main():
     try:
         rub = handle.application.Catalogs.Валюты.FindByCode("643")
         if rub.IsEmpty(): raise SeedError("EXISTING_NATIVE_RUB_REQUIRED")
-        adapter = UtilityAdapter(handle.application, {}, aliases)
+        adapter = UtilityAdapter(handle.application, utility_prerequisites(parent), aliases)
         adapter.prerequisites["currency/RUB"] = base.reference("Catalog.Валюты", adapter.native_id(rub))
         for organization in dataset["records"]["organizations"]: adapter.prerequisites["taxRate/" + organization["id"]] = base.enumeration("СтавкиНДС", "БезНДС")
         result = base.execute(plan, adapter, journal, max_new=args.max_new, retry_absent_unknown=args.retry_absent_unknown)

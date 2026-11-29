@@ -36,6 +36,16 @@ class UtilityPlanTests(unittest.TestCase):
             if row.get("nativeUtilityAgreement"):
                 self.assertEqual(row["nativeUtilityAgreement"]["variableRow"]["КоэффициентОтнесенияСчетчика"], {"kind": "decimal", "integer": 1, "scale": 0})
 
+    def test_native_reading_reuses_parent_organization_counterparty_and_kind_prerequisites(self):
+        values = MODULE.utility_prerequisites(self.parent)
+        for organization in self.dataset["records"]["organizations"]:
+            self.assertEqual(values["organization/" + organization["id"]], self.parent["prerequisiteRefs"]["organization/" + organization["id"]])
+        for party in self.dataset["records"]["tenants"]:
+            self.assertIn("counterparty/" + party["id"], values)
+        self.assertEqual(values["contractKind/customer"]["name"], "СПокупателем")
+        values.clear()
+        self.assertTrue(self.parent["prerequisiteRefs"])
+
     def test_individual_heat_is_explicit_new_meter_not_a_relabelled_common_meter(self):
         plan = MODULE.build_plan(self.dataset, self.parent, self.receipt, individual_heating=True)
         self.assertEqual(len(plan["additionalFictionalMeters"]), 1)
