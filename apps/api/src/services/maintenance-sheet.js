@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import ExcelJS from "./exceljs.js";
 import { maintenanceImportColumns } from "../../../../packages/contracts/src/maintenance-import.ts";
 const maxRows = 2000;
 const normalize = (v) =>

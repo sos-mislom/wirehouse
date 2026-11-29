@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import ExcelJS from "./exceljs.js";
 import path from "node:path";
 export function createSpreadsheetService({}) {
   const excelXmlEscape = (value) =>

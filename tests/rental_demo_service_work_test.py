@@ -74,6 +74,7 @@ class FixturePlanTests(unittest.TestCase):
         self.assertTrue(result["financePatch"]["nomenclatureId"].startswith("native:"))
         self.assertTrue(result["mergeExistingFinanceRequired"])
         self.assertEqual(result["siteWorkLine"]["unit"], "шт")
+        self.assertEqual(result["siteWorkLine"]["kind"], "service")
         self.assertFalse(result["configured"])
         self.assertFalse(result["nativeServiceActCreated"])
 

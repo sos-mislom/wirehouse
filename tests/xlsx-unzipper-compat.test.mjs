@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import Module, { createRequire } from "node:module";
+import { createRequire } from "node:module";
 import { PassThrough, Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { createHash } from "node:crypto";
 
-// This test process alone substitutes the already-installed, licensed parser.
-// It never edits dependency files, installs packages or changes another process.
+// Exercise the production adapter against the real installed parser. No cache
+// substitution, dependency-file patch, artificial delay or weakened cell check.
 const require = createRequire(import.meta.url);
 const candidatePackage = [
   "node_modules/app-builder-lib/node_modules/unzipper/package.json",
@@ -29,26 +30,24 @@ assert.equal(Object.hasOwn(candidateMetadata.dependencies, "binary"), false);
 assert.equal(Object.hasOwn(candidateMetadata.dependencies, "buffers"), false);
 const candidateId = require.resolve(path.dirname(candidatePackage));
 const candidate = require(candidateId);
-const priorId = require.resolve("unzipper", {
-  paths: [path.dirname(require.resolve("exceljs/package.json"))],
-});
-const original = require.cache[priorId];
-if (priorId !== candidateId) {
-  const replacement = new Module(priorId);
-  replacement.filename = priorId;
-  replacement.loaded = true;
-  replacement.exports = candidate;
-  require.cache[priorId] = replacement;
-}
-const ExcelJS = require("exceljs");
+const originalParse = candidate.Parse;
+const originalExcelJS = require("exceljs");
+const originalReader = originalExcelJS.stream.xlsx.WorkbookReader;
+const {
+  default: ExcelJS,
+  assertReviewedXlsxVendor,
+  workbookZipParser,
+} = await import("../apps/api/src/services/exceljs.js");
+assert.equal(candidate.Parse, originalParse);
+assert.equal(originalExcelJS.stream.xlsx.WorkbookReader, originalReader);
+assert.notEqual(ExcelJS.stream.xlsx.WorkbookReader, originalReader);
+assert.equal(ExcelJS.Workbook, originalExcelJS.Workbook);
+assert.equal(
+  ExcelJS.stream.xlsx.WorkbookWriter,
+  originalExcelJS.stream.xlsx.WorkbookWriter,
+);
 const evidence = fs.mkdtempSync(path.resolve(".local/xlsx-parser-compat-"));
 const passed = new Set();
-test.after(() => {
-  if (priorId !== candidateId) {
-    if (original) require.cache[priorId] = original;
-    else delete require.cache[priorId];
-  }
-});
 
 async function workbookBytes() {
   const output = new PassThrough(),
@@ -101,14 +100,57 @@ const bounded = async (promise) => {
   }
 };
 test("Licensed parser preserves actual ExcelJS streaming writer/reader with Cyrillic, money, dates and styles", async () => {
-  const bytes = await workbookBytes();
-  assert.ok(bytes.length > 1000);
-  const filename = path.join(evidence, "rental-workbook.xlsx");
-  fs.writeFileSync(filename, bytes);
-  // Use the vendor's real file-stream entry point. ExcelJS 4.4.0 prematurely
-  // ends Readable.from([wholeZipBuffer]) with both old and new parsers; that
-  // existing sync-buffer limitation is not hidden by a relaxed assertion.
-  const reader = new ExcelJS.stream.xlsx.WorkbookReader(filename, {
+  for (let run = 0; run < 25; run++) {
+    const bytes = await workbookBytes();
+    assert.ok(bytes.length > 1000);
+    const filename = path.join(evidence, `rental-workbook-${run}.xlsx`);
+    fs.writeFileSync(filename, bytes);
+    const file = await readSheets(filename);
+    const buffer = await readSheets(Readable.from([bytes]));
+    assert.deepEqual(buffer, file);
+    const names = [];
+    for await (const entry of Readable.from([bytes]).pipe(
+      candidate.Parse({ forceStream: true }),
+    )) {
+      names.push(entry.path);
+      await entry.autodrain().promise();
+    }
+    assert.deepEqual(
+      names,
+      (await candidate.Open.buffer(bytes)).files.map((item) => item.path),
+    );
+    const regular = new ExcelJS.Workbook();
+    await regular.xlsx.load(bytes);
+    assert.deepEqual(
+      regular.worksheets.map((sheet) => sheet.name),
+      ["Начисления", "Показания"],
+    );
+    assert.equal(
+      regular.getWorksheet("Начисления").getCell("A2").value,
+      "ООО Северный свет",
+    );
+    assert.equal(
+      regular.getWorksheet("Начисления").getCell("B2").value,
+      14250.75,
+    );
+    assert.equal(
+      regular.getWorksheet("Начисления").getCell("C2").value.toISOString(),
+      "2026-11-29T00:00:00.000Z",
+    );
+    assert.equal(
+      regular.getWorksheet("Начисления").getCell("B2").numFmt,
+      '#,##0.00 "₽"',
+    );
+    assert.equal(
+      regular.getWorksheet("Показания").getCell("C2").value,
+      130.111,
+    );
+  }
+  passed.add("streaming_workbook");
+});
+
+async function readSheets(input) {
+  const reader = new ExcelJS.stream.xlsx.WorkbookReader(input, {
     worksheets: "emit",
     sharedStrings: "cache",
     styles: "cache",
@@ -133,16 +175,39 @@ test("Licensed parser preserves actual ExcelJS streaming writer/reader with Cyri
   assert.equal(sheets[0].rows[1][2].toISOString(), "2026-11-29T00:00:00.000Z");
   assert.equal(sheets[1].rows[1][0], "Холодная вода, помещение 101");
   assert.equal(sheets[1].rows[1][2], 130.111);
-  // The ordinary JSZip reader is checked too, but does not substitute for the
-  // streaming-reader assertions above, which execute unzipper.Parse directly.
-  const regular = new ExcelJS.Workbook();
-  await regular.xlsx.load(bytes);
-  assert.equal(
-    regular.getWorksheet("Начисления").getCell("B2").numFmt,
-    '#,##0.00 "₽"',
+  assert.ok(
+    reader.styles.model.numFmts.some(
+      (style) => style.formatCode === '#,##0.00 "₽"',
+    ),
   );
-  assert.equal(regular.getWorksheet("Показания").getCell("C2").value, 130.111);
-  passed.add("streaming_workbook");
+  return sheets;
+}
+
+test("Unexpected vendor versions or source changes require an explicit review before loading", () => {
+  const readerSource = fs.readFileSync(
+    require.resolve("exceljs/lib/stream/xlsx/workbook-reader.js"),
+  );
+  const parserSource = fs.readFileSync(
+    require.resolve("unzipper/lib/parse.js"),
+  );
+  const reviewed = {
+    excelVersion: "4.4.0",
+    unzipVersion: "0.12.5",
+    readerSource,
+    parserSource,
+  };
+  assertReviewedXlsxVendor(reviewed);
+  for (const change of [
+    { excelVersion: "4.5.0" },
+    { unzipVersion: "0.13.0" },
+    { readerSource: Buffer.from("changed") },
+    { parserSource: Buffer.from("changed") },
+  ]) {
+    assert.throws(
+      () => assertReviewedXlsxVendor({ ...reviewed, ...change }),
+      /compatibility review/,
+    );
+  }
 });
 test("Parser forceStream entries drain correctly and expose the same Open/Parse APIs", async () => {
   const bytes = await workbookBytes(),
@@ -177,7 +242,7 @@ test("Malformed and interrupted ZIP streams fail within a bound and do not hang 
     bytes.subarray(0, 20),
   ]) {
     const parser = Readable.from([damaged]).pipe(
-      candidate.Parse({ forceStream: true }),
+      workbookZipParser({ forceStream: true }),
     );
     try {
       await assert.rejects(
@@ -193,7 +258,7 @@ test("Malformed and interrupted ZIP streams fail within a bound and do not hang 
     }
   }
   const input = new PassThrough(),
-    parser = candidate.Parse({ forceStream: true });
+    parser = workbookZipParser({ forceStream: true });
   const consumed = (async () => {
     for await (const entry of parser) await entry.autodrain().promise();
   })();
@@ -222,9 +287,22 @@ test("Malformed and interrupted ZIP streams fail within a bound and do not hang 
           cyrillicMoneyDatesStyles: true,
           entryDrain: true,
           malformedInterruptedRejected: true,
-          cacheSubstitutionOnly: priorId !== candidateId,
+          cacheSubstitutionOnly: false,
+          isolatedReaderAdapter: true,
+          fileCases: 25,
+          bufferCases: 25,
+          nativeIteratorCases: 25,
+          ordinaryJsZipCases: 25,
           dependencyFilesUnchanged: true,
-          knownExistingSyncBufferLimitation: true,
+          upstreamEndRaceReproduced: true,
+          globalPackageExportsUnchanged: true,
+          adapterSourceSha256: createHash("sha256")
+            .update(
+              fs.readFileSync(
+                new URL("../apps/api/src/services/exceljs.js", import.meta.url),
+              ),
+            )
+            .digest("hex"),
         },
         null,
         2,
@@ -235,4 +313,41 @@ test("Malformed and interrupted ZIP streams fail within a bound and do not hang 
       path.relative(process.cwd(), evidence),
     );
   }
+});
+
+test("The actual general spreadsheet exporter and importer keep opening their real XLSX", async () => {
+  const { createSpreadsheetService } =
+    await import("../apps/api/src/services/spreadsheet.js");
+  const service = createSpreadsheetService({});
+  const file = await service.excelFile("Начисления.xls", [
+    {
+      name: "Начисления",
+      rows:
+        service.excelRow(["Арендатор", "Сумма"]) +
+        service.excelRow(["ООО Северный свет", 14250.75]),
+    },
+  ]);
+  assert.equal(file.filename, "Начисления.xlsx");
+  const original = new originalExcelJS.Workbook();
+  await original.xlsx.load(file.content);
+  assert.equal(
+    original.getWorksheet("Начисления").getCell("A2").value,
+    "ООО Северный свет",
+  );
+  assert.equal(
+    original.getWorksheet("Начисления").getCell("B2").value,
+    "14250.75",
+  );
+  assert.deepEqual(
+    await service.parseImportRows({
+      filename: file.filename,
+      buffer: file.content,
+    }),
+    [
+      ["Арендатор", "Сумма"],
+      ["ООО Северный свет", "14250.75"],
+    ],
+  );
+  assert.equal(candidate.Parse, originalParse);
+  assert.equal(originalExcelJS.stream.xlsx.WorkbookReader, originalReader);
 });

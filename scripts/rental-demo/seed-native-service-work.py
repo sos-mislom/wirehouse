@@ -227,7 +227,7 @@ class ServiceWorkAdapter(base.NativeAdapter):
 
 def resolved_fixture(plan, adapter):
     native_id = lambda ref: adapter.native_id(adapter.resolve(ref))
-    return {"schemaVersion": 1, "sourceLogicalId": plan["sourceLogicalId"], "leaseLogicalId": plan["leaseLogicalId"], "accountExternalId": plan["accountExternalId"], "workDay": plan["workDay"], "contractId": native_id(plan["contractReference"]), "unitId": native_id(plan["unitReference"]), "financePatch": {"organizationId": native_id(plan["organizationReference"]), "nomenclatureId": native_id(plan["serviceReference"]), "createActs": True}, "siteWorkLine": {"kind": "work", "description": "Ремонт и обслуживание", "unit": "шт", "quantity": 1, "vatRate": "0"}, "mergeExistingFinanceRequired": True, "configured": False, "nativeServiceActCreated": False, "productionWrites": False}
+    return {"schemaVersion": 1, "sourceLogicalId": plan["sourceLogicalId"], "leaseLogicalId": plan["leaseLogicalId"], "accountExternalId": plan["accountExternalId"], "workDay": plan["workDay"], "contractId": native_id(plan["contractReference"]), "unitId": native_id(plan["unitReference"]), "financePatch": {"organizationId": native_id(plan["organizationReference"]), "nomenclatureId": native_id(plan["serviceReference"]), "createActs": True}, "siteWorkLine": {"kind": "service", "description": "Ремонт и обслуживание", "unit": "шт", "quantity": 1, "vatRate": "0"}, "mergeExistingFinanceRequired": True, "configured": False, "nativeServiceActCreated": False, "productionWrites": False}
 
 
 def main():
