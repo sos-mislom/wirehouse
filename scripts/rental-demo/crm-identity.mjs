@@ -94,8 +94,9 @@ export function resolveImportedIdentities(
   index,
   state,
   sourceMappings,
-  { allowMissing = false } = {},
+  { allowMissing = false, environment = "test" } = {},
 ) {
+  if (!["test", "production"].includes(environment)) throw Error("EXPLICIT_NATIVE_SOURCE_ENVIRONMENT_REQUIRED");
   const mapping = {},
     missing = [];
   const sourceByLogical = new Map(
@@ -109,7 +110,7 @@ export function resolveImportedIdentities(
       mapped.organizationNativeId !== expected.organizationNativeId ||
       !state.accounting_sources.some(
         (source) =>
-          source.id === mapped.sourceId && source.environment === "test",
+          source.id === mapped.sourceId && source.environment === environment,
       )
     )
       throw Error("SOURCE_NATIVE_IDENTITY_MISMATCH");
@@ -143,7 +144,7 @@ export function resolveImportedIdentities(
   return { mapping, missing };
 }
 
-export function secondSourcePartyBindings(index, state, sourceMappings) {
+export function secondSourcePartyBindings(index, state, sourceMappings, { environment = "test" } = {}) {
   const source1 = sourceMappings.find(
     (item) => item.sourceLogicalId === index.sources[0].logicalId,
   );
@@ -152,6 +153,7 @@ export function secondSourcePartyBindings(index, state, sourceMappings) {
   );
   resolveImportedIdentities(index, state, sourceMappings, {
     allowMissing: true,
+    environment,
   });
   return index.entities
     .filter(

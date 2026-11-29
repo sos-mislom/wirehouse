@@ -68,12 +68,13 @@ async function receiptsFor(db, namespace) {
  * Requested workflow outcomes remain an action plan until their real guards,
  * photographs, approvals and acceptance have actually been satisfied.
  */
-export async function hydrateCrm(db, dataset, index, bootstrap, inputs) {
+export async function hydrateCrm(db, dataset, index, bootstrap, inputs, { environment = "test" } = {}) {
   const r = dataset.records;
   const identities = resolveImportedIdentities(
     index,
     db.data,
     bootstrap.sources,
+    { environment },
   ).mapping;
   const actor = db.getById("users", bootstrap.admin.id);
   if (
