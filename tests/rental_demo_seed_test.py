@@ -151,6 +151,29 @@ class SeedPolicyTests(unittest.TestCase):
         self.assertEqual(result["preserved"], 1)
         self.assertEqual(len([c for c in adapter.calls if c[0] == "Write"]), 1)
 
+    def test_absent_unknown_write_requires_explicit_review_and_preserves_redacted_cause(self):
+        class Refusing(Adapter):
+            refuse = True
+            def write(self, obj, row):
+                if self.refuse: raise RuntimeError('Native refused Write; Pwd="private-value"; Token=secret-value; field required')
+                return super().write(obj, row)
+        adapter = Refusing()
+        with self.assertRaisesRegex(MODULE.SeedError, "NATIVE_WRITE_OUTCOME_UNKNOWN"):
+            MODULE.execute(self.seed, adapter, self.journal)
+        failure = self.journal.data["entries"]["meter"]["writeFailures"][0]
+        self.assertEqual(failure["exceptionType"], "RuntimeError")
+        self.assertIn("field required", failure["nativeDiagnostic"])
+        self.assertNotIn("private-value", failure["nativeDiagnostic"])
+        self.assertNotIn("secret-value", failure["nativeDiagnostic"])
+        self.assertEqual(failure["phase"]["phase"], "write_native_object")
+        adapter.refuse = False
+        with self.assertRaisesRegex(MODULE.SeedError, "UNKNOWN_NATIVE_WRITE_REQUIRES_REVIEW"):
+            MODULE.execute(self.seed, adapter, self.journal)
+        self.assertFalse(adapter.records)
+        result = MODULE.execute(self.seed, adapter, self.journal, retry_absent_unknown={"meter"})
+        self.assertEqual(result["created"], 1)
+        self.assertEqual(self.journal.data["entries"]["meter"]["writeFailures"], [failure])
+
     def test_uncertain_conflicting_object_is_not_adopted(self):
         adapter = Adapter()
         adapter.fail_after_write = True

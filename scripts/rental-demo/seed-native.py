@@ -29,6 +29,10 @@ class SeedError(RuntimeError):
     pass
 
 
+def native_diagnostic(error):
+    return re.sub(r'(?i)\b(Pwd|Password|Token|Secret|Usr)\s*=\s*("(?:[^"]|"")*"|[^;\s]+)', r'\1=<redacted>', str(error))[:5000]
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -462,7 +466,7 @@ class NativeAdapter:
         obj.Write()
 
 
-def execute(seed, adapter, journal, *, max_new=None, repair_owned_contract_date=False):
+def execute(seed, adapter, journal, *, max_new=None, repair_owned_contract_date=False, retry_absent_unknown=()):
     created = preserved = 0
     for row in seed["rows"]:
         key, sha = row["key"], digest(row)
@@ -496,16 +500,22 @@ def execute(seed, adapter, journal, *, max_new=None, repair_owned_contract_date=
             continue
         if saved and saved.get("status") in {"created", "preserved"}:
             raise SeedError("CREATED_NATIVE_OBJECT_MISSING:" + key)
+        if saved and saved.get("status") == "write_outcome_unknown" and key not in retry_absent_unknown:
+            raise SeedError("UNKNOWN_NATIVE_WRITE_REQUIRES_REVIEW:" + key)
         if max_new is not None and created >= max_new:
             break
         journal.update(key, definitionHash=sha, status="intent", nativeId=row["logicalId"], metadata=row["metadata"])
         obj = adapter.create(row)
+        FAILURE_CONTEXT.clear()
+        FAILURE_CONTEXT.update({"key": key, "metadata": row["metadata"], "phase": "write_native_object"})
         try:
             adapter.write(obj, row)
-        except Exception:
+        except Exception as error:
             # The durable intent survives an unknown outcome. The next run
             # reads this exact GUID and validates it; it never blindly reposts.
-            journal.update(key, status="write_outcome_unknown")
+            failures = list(journal.data["entries"][key].get("writeFailures", []))
+            failures.append({"exceptionType": type(error).__name__, "nativeDiagnostic": native_diagnostic(error), "phase": dict(FAILURE_CONTEXT)})
+            journal.update(key, status="write_outcome_unknown", writeFailures=failures)
             raise SeedError("NATIVE_WRITE_OUTCOME_UNKNOWN:" + key) from None
         actual = adapter.find(row)
         if actual is None or not adapter.verify(actual, row):
@@ -561,6 +571,7 @@ def main():
     parser.add_argument("--max-new", type=int)
     parser.add_argument("--repair-owned-contract-date", action="store_true", help="Explicit one-field repair of our unposted contract's calendar date; requires an original intent and exact other fields")
     parser.add_argument("--carry-checkpoint", type=Path, help="Preserve exact confirmed definitions from a prior plan; changed unwritten intents require native GUID absence")
+    parser.add_argument("--retry-absent-unknown", action="append", default=[], help="Explicit owner review of one previously unknown write after exact native GUID absence; never inferred automatically")
     args = parser.parse_args()
     FAILURE_DIRECTORY = args.output
     dataset = json.loads((args.package / "dataset.json").read_text(encoding="utf-8"))
@@ -608,7 +619,7 @@ def main():
         if args.carry_checkpoint:
             previous = json.loads(args.carry_checkpoint.read_text(encoding="utf-8"))
             carry_checkpoint(seed, adapter, journal, previous)
-        result = execute(seed, adapter, journal, max_new=args.max_new, repair_owned_contract_date=args.repair_owned_contract_date)
+        result = execute(seed, adapter, journal, max_new=args.max_new, repair_owned_contract_date=args.repair_owned_contract_date, retry_absent_unknown=args.retry_absent_unknown)
         save_json(args.output / "result.json", result)
         save_json(args.output / "resolved-mappings.json", resolved_mappings(seed, dataset, native_plan, journal))
         print(json.dumps(result))
@@ -624,7 +635,6 @@ if __name__ == "__main__":
         # constant policy/step codes; the native owner can inspect its UI log.
         message = str(error) if isinstance(error, SeedError) else type(error).__name__
         if FAILURE_DIRECTORY is not None:
-            diagnostic = re.sub(r'(?i)\b(Pwd|Password|Token|Secret|Usr)\s*=\s*("(?:[^"]|"")*"|[^;\s]+)', r'\1=<redacted>', str(error))
-            save_json(FAILURE_DIRECTORY / "failure.private.json", {"status": "failed", "code": message, "exceptionType": type(error).__name__, "nativeDiagnostic": diagnostic[:5000], "phase": dict(FAILURE_CONTEXT), "nativeRuntimePassClaimed": False})
+            save_json(FAILURE_DIRECTORY / "failure.private.json", {"status": "failed", "code": message, "exceptionType": type(error).__name__, "nativeDiagnostic": native_diagnostic(error), "phase": dict(FAILURE_CONTEXT), "nativeRuntimePassClaimed": False})
         print(json.dumps({"status": "failed", "code": message, "nativeRuntimePassClaimed": False}))
         raise SystemExit(1)
