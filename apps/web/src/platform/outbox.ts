@@ -41,6 +41,8 @@ export const QUEUED_MESSAGE =
   "Нет связи с сервером. Действие сохранено на телефоне и отправится автоматически, когда связь вернётся.";
 
 const queueable: [string, RegExp][] = [
+  ["POST", /^\/api\/tickets$/],
+  ["POST", /^\/api\/readings\/submissions(?:\/with-photo)?$/],
   ["POST", /^\/api\/tickets\/[^/]+\/comments$/],
   ["POST", /^\/api\/tickets\/[^/]+\/attachments$/],
   ["PUT", /^\/api\/tickets\/[^/]+\/checklist\/[^/]+$/],
@@ -52,8 +54,8 @@ export function isQueueable(method: string, path: string, body: unknown) {
   if (!isMobileApp || typeof indexedDB === "undefined") return false;
   if (!queueable.some(([m, pattern]) => m === method && pattern.test(path)))
     return false;
-  // Meter photos are uploaded to get an id for the reading; only work photos
-  // linked to tickets can wait.
+  // Reading creation uses its atomic with-photo endpoint. A detached meter
+  // photo still needs a server id and cannot be queued on its own.
   if (path === "/api/documents") {
     const links = (body as { links?: { entityType?: string }[] })?.links;
     return (

@@ -1,5 +1,7 @@
 import { useWorkspace } from "../../app/WorkspaceContext";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
+import { sessionIdentity } from "../../platform/session-identity";
 import { ActionIcon } from "../business/ActionIcon";
 import {
   formatDateTime,
@@ -26,6 +28,17 @@ export function TicketAttachmentBlock({
     deleteTicketAttachment,
     t,
   } = useWorkspace();
+  const scope = `${sessionIdentity(session.token)}/${ticket.id}`;
+  const transfer = useFileTransfer(scope);
+  const [pending, setPending] = useState<{scope:string;file:File}|null>(null);
+  const upload = (file: File) => {
+    setPending({scope,file});
+    void transfer.track(async (progress) => {
+      if (!await handleTicketAttachmentUpload(ticket.id, file, progress))
+        throw new Error("Не удалось отправить файл");
+      setPending(null);
+    }).catch(() => {}); // The shared action already presents the real error.
+  };
   return (
     <div className="attachment-block">
       <div className="attachment-head">
@@ -65,12 +78,15 @@ export function TicketAttachmentBlock({
             onChange={(event) => {
               const file = event.target.files?.[0] ?? null;
               event.target.value = "";
-              void handleTicketAttachmentUpload(ticket.id, file);
+              if(file)upload(file);
             }}
             type="file"
           />
         </div>
       </div>
+      <FileTransferProgress state={transfer.state} onRetry={() => {
+        if(pending?.scope===scope)upload(pending.file);
+      }} />
       {ticketAttachments.length > 0 ? (
         <div className="attachment-grid">
           {ticketAttachments.map((item) => (

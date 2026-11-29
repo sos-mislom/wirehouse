@@ -23,6 +23,9 @@ function describe(
 ) {
   const body = (entry.body ?? {}) as Record<string, unknown>;
   const links = body.links as { entityId?: string }[] | undefined;
+  if (entry.path === "/api/tickets") return `Новая заявка · ${String(body.title ?? "")}`;
+  if (/^\/api\/readings\/submissions(?:\/with-photo)?$/.test(entry.path))
+    return `Показание · ${String(body.value ?? "")}${body.photo ? " · с фотографией" : ""}`;
   const ticketId =
     entry.path.match(/^\/api\/tickets\/([^/]+)/)?.[1] ?? links?.[0]?.entityId;
   const what = entry.path.endsWith("/comments")
@@ -72,7 +75,7 @@ export function OutboxBanner({
       {failed.length ? (
         <>
           <strong>Не отправлено: {failed.length}.</strong> Сервер отклонил
-          действие; проверьте задание и повторите при необходимости.
+          действие; проверьте данные и повторите при необходимости.
           <ul tabIndex={0} aria-label="Неотправленные действия">
             {failed.map((entry) => (
               <li key={entry.seq}>
