@@ -131,7 +131,7 @@ const child = spawn(
   process.env.BROWSER_API_LAUNCHER ? "python" : process.execPath,
   process.env.BROWSER_API_LAUNCHER
     ? [process.env.BROWSER_API_LAUNCHER]
-    : ["apps/api/src/index.js"],
+    : ["--import", "./tests/bot-fetch-fixture.mjs", "apps/api/src/index.js"],
   {
     env: {
       ...process.env,
@@ -142,6 +142,15 @@ const child = spawn(
       REDIS_URL: "",
       JWT_ACCESS_SECRET: secret,
       NOTIFICATION_CHANNELS: "in_app",
+      // Only the owned local fixture advertises a configured messenger. Its
+      // existing test preload intercepts all Telegram/VK provider requests.
+      ...(!process.env.BROWSER_API_LAUNCHER ? {
+        TEST_BOT_OUTBOX: f.dir + "/bot-provider-outbox.jsonl",
+        TELEGRAM_BOT_TOKEN: "",
+        VK_GROUP_TOKEN: "fake-vk-browser-fixture",
+        VK_GROUP_ID: "123",
+        VK_WEBHOOK_SECRET: "fake-vk-browser-webhook",
+      } : {}),
       WAREHOUSE_DOCUMENTS_PATH: f.dir + "/documents",
       WAREHOUSE_TICKET_ATTACHMENTS_PATH: f.dir + "/tickets",
     },
@@ -176,16 +185,60 @@ const capture = async (page, options) => {
 try {
   server.listen(5173, "127.0.0.1");
   await once(server, "listening");
-  for (let i = 0; i < 300; i++) {
-    try {
-      if ((await fetch("http://127.0.0.1:3001/health")).ok) break;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 30));
+  const startup = Date.now();
+  let healthStatus = null, healthError = null, healthAttempts = 0;
+  for (let ready = false; !ready;) {
+    if (
+      child.exitCode !== null ||
+      child.signalCode !== null ||
+      Date.now() - startup > 90_000
+    )
+      throw Error("Browser API fixture startup failed: " + JSON.stringify({
+        pid: child.pid, exitCode: child.exitCode, signalCode: child.signalCode,
+        elapsedMs: Date.now() - startup, healthAttempts, healthStatus, healthError,
+      }));
+    healthAttempts++;
+    ready = await fetch("http://127.0.0.1:3001/health", {
+      signal: AbortSignal.timeout(1500),
+    }).then((response) => {
+      healthStatus = response.status;
+      healthError = null;
+      return response.ok;
+    }).catch((error) => {
+      healthError = error.cause?.code ?? error.code ?? error.name;
+      return false;
+    });
+    if (!ready) await new Promise((r) => setTimeout(r, 100));
   }
+  console.info("Browser fixture API health passed:", JSON.stringify({
+    elapsedMs: Date.now() - startup, healthAttempts, healthStatus,
+  }));
   browser = await chromium.launch({ headless: true });
+  const watchPage = (opened) => {
+    const safePath = (url) => new URL(url).pathname.replace(
+      /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, ":id",
+    );
+    opened.on("requestfailed", (request) => {
+      if (new URL(request.url()).origin !== "http://127.0.0.1:3001") return;
+      console.info("Browser fixture request failed:", request.method(),
+        safePath(request.url()), request.failure()?.errorText);
+    });
+    opened.on("response", (response) => {
+      if (
+        new URL(response.url()).origin === "http://127.0.0.1:3001" &&
+        /^\/api(?:\/v1)?\/(?:auth\/me|dashboard\/overview|tickets)$/.test(
+          new URL(response.url()).pathname,
+        )
+      )
+        console.info("Browser fixture bootstrap response:",
+          safePath(response.url()), response.status(),
+          Math.round(response.request().timing().responseStart), "ms");
+    });
+  };
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
+  watchPage(page);
   await page.addInitScript(() => {
     const NativeWebSocket = window.WebSocket;
     window.__realtimeSockets = [];
@@ -220,6 +273,7 @@ try {
   const loginPage = await browser.newPage({
     viewport: { width: 320, height: 844 },
   });
+  watchPage(loginPage);
   await loginPage.route("**/api/auth/tenant/onboarding", (route) =>
     route.fulfill({
       json: {
@@ -472,12 +526,21 @@ try {
     .getByLabel("Название *", { exact: true })
     .fill("Тестовая вентиляция");
   await page.getByLabel(/^Объект \*/).selectOption(f.property.id);
-  await page.getByLabel(/^Помещение \*/).selectOption(f.unit.id);
+  await page
+    .getByRole("combobox", { name: "Место установки", exact: true })
+    .selectOption("unit:" + f.unit.id);
+  assert.equal(
+    await page.getByRole("combobox", { name: "Место установки", exact: true }).inputValue(),
+    "unit:" + f.unit.id,
+  );
   await page
     .getByLabel("Тип оборудования *", { exact: true })
     .fill("Вентиляция");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await page.getByText("Тестовая вентиляция", { exact: true }).waitFor();
+  const equipmentRow = page.getByRole("row").filter({ hasText: "Тестовая вентиляция" });
+  await equipmentRow.getByText(f.property.name, { exact: true }).waitFor();
+  await equipmentRow.getByText("Помещение " + f.unit.number, { exact: true }).waitFor();
   await page
     .getByRole("tablist", { name: "Разделы эксплуатации", exact: true })
     .getByRole("tab", { name: "ППР", exact: true })
@@ -811,12 +874,35 @@ try {
   const tenantCard = page
     .getByRole("dialog", { name: "Иван", exact: true })
     .locator(".operation-card");
-  await tenantCard.getByRole("button", { name: "VK", exact: true }).click();
-  await tenantCard.locator(".bot-link-result code").waitFor();
-  assert.match(
-    await tenantCard.locator(".bot-link-result code").innerText(),
-    /^\/link [A-F0-9]{24}$/,
+  const invitedTenant = f.db.getTenantPortalUser(f.tenant.id);
+  const invitationResponse = page.waitForResponse((response) =>
+    /\/api(?:\/v1)?\/integrations\/link-code$/.test(new URL(response.url()).pathname) &&
+    response.request().method() === "POST",
   );
+  await tenantCard.getByRole("button", { name: "Создать ссылку VK", exact: true }).click();
+  const invitationHttp = await invitationResponse;
+  assert.equal(invitationHttp.status(), 200);
+  assert.equal(invitationHttp.request().postDataJSON().userId, invitedTenant.id);
+  const invitation = await invitationHttp.json();
+  assert.equal(invitation.channel, "vk");
+  const invitationUrl = new URL(invitation.url);
+  assert.equal(invitationUrl.origin + invitationUrl.pathname, "https://vk.me/club123");
+  assert.ok(/^wh_[A-F0-9]{24}$/.test(invitationUrl.searchParams.get("ref")));
+  assert.equal(invitationUrl.searchParams.get("ref_source"), "wirehouse");
+  assert.ok(invitationUrl.searchParams.get("ref") === "wh_" + invitation.code);
+  assert.equal(invitation.url.includes(invitedTenant.id), false);
+  assert.equal(invitation.url.includes(invitedTenant.phone), false);
+  assert.ok(Date.parse(invitation.expiresAt) > Date.now());
+  await tenantCard.getByRole("button", { name: "Скопировать ссылку", exact: true }).waitFor();
+  assert.equal(await tenantCard.locator(".bot-link-result code").count(), 0);
+  const invitations = (await pg.readState()).bot_link_codes.filter(
+    (entry) => entry.userId === invitedTenant.id && entry.channel === "vk",
+  );
+  assert.equal(invitations.length, 1);
+  assert.equal(JSON.stringify(invitations).includes(invitation.code), false);
+  if (!process.env.BROWSER_API_LAUNCHER)
+    assert.equal(fs.existsSync(f.dir + "/bot-provider-outbox.jsonl"), false,
+      "Creating an invitation must not contact or message a provider");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, { path: ".deploy/users-mobile.png", fullPage: true });
   assert.ok(
@@ -970,6 +1056,7 @@ try {
   // A tenant must reach its workspace without a finance object or staff-only access.
   const tenant = f.db.data.users.find((u) => u.tenant_id === f.tenant.id);
   const tenantPage = await browser.newPage();
+  watchPage(tenantPage);
   tenantPage.on("pageerror", (e) => errors.push(e.message));
   await tenantPage.addInitScript(
     (token) => localStorage.setItem("warehouse-platform-token", token),
@@ -995,6 +1082,7 @@ try {
   const workerPage = await browser.newPage({
     viewport: { width: 320, height: 844 },
   });
+  watchPage(workerPage);
   workerPage.on("pageerror", (e) => errors.push(e.message));
   await workerPage.addInitScript(
     (token) => localStorage.setItem("warehouse-platform-token", token),
@@ -1270,15 +1358,19 @@ try {
     .getByRole("tablist", { name: "Пользователи и доступ", exact: true })
     .getByRole("tab", { name: "Доступ", exact: true })
     .click();
-  await page.getByRole("heading", { name: /^Контекстные права/ }).waitFor();
-  await page
+  const accessRegister = page.getByRole("region", {
+    name: "Доступы пользователей", exact: true,
+  });
+  await accessRegister.getByRole("heading", { name: /^Доступы пользователей/ }).waitFor();
+  await accessRegister
     .getByRole("button", { name: "Назначить доступ", exact: true })
     .click();
+  const accessDialog = page.getByRole("dialog", { name: "Назначить доступ", exact: true });
   await page
     .getByRole("combobox", { name: "Пользователь", exact: true })
     .selectOption({ label: "Иван" });
-  await page
-    .getByRole("combobox", { name: "Бизнес-роль", exact: true })
+  await accessDialog
+    .getByRole("combobox", { name: "Роль", exact: true })
     .selectOption("owner");
   await page
     .getByRole("combobox", { name: "Тип области", exact: true })
@@ -1837,7 +1929,7 @@ try {
   await tenantPage.reload();
   await tenantPage
     .getByRole("navigation", { name: "Быстрые переходы", exact: true })
-    .getByRole("button", { name: /^Заявки(?: |$)/ })
+    .getByRole("button", { name: /^(?:\d+\+?\s*)?Заявки$/ })
     .click();
   await tenantPage
     .getByRole("region", { name: "Мои заявки", exact: true })
