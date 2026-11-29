@@ -1,5 +1,6 @@
 import copy
 import datetime as dt
+from decimal import Decimal
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -41,6 +42,11 @@ class Adapter:
 
 
 class SeedPolicyTests(unittest.TestCase):
+    def test_typed_numeric_transport_is_decimal_without_binary_float_calculation(self):
+        self.assertEqual(MODULE.com_number(196492, 3, lambda value: value), Decimal("196.492"))
+        self.assertEqual(MODULE.com_number(1234567891, 2, lambda value: value), Decimal("12345678.91"))
+        self.assertTrue(MODULE.decimal_matches(196.492, {"integer":196492,"scale":3}))
+        self.assertFalse(MODULE.decimal_matches(196.493, {"integer":196492,"scale":3}))
     def test_typed_date_uses_com_date_factory_without_global_native_date_method(self):
         calls = []
         result = MODULE.com_date("2026-11-29", lambda value: calls.append(value) or value)
@@ -115,6 +121,34 @@ class SeedPolicyTests(unittest.TestCase):
         self.assertEqual(result["created"], 0)
         self.assertFalse(result["completedSelectedRows"])
         self.assertEqual(adapter.calls, [("find", "meter")])
+
+    def test_owned_date_repair_is_explicit_and_keeps_before_image(self):
+        row = {**self.row, "metadata": "Catalog.ДоговорыКонтрагентов", "fields": {"Дата": {"kind": "date", "iso": "2026-05-01"}}}
+        seed = {**self.seed, "rows": [row]}
+        journal = self.journal
+        class DateAdapter(Adapter):
+            def can_repair_contract_date(self, obj, expected):
+                return expected["metadata"] == "Catalog.ДоговорыКонтрагентов"
+            def contract_date_before(self, obj):
+                return "2026-04-30T00:00:00"
+            def repair_contract_date(self, obj, expected):
+                self.calls.append(("repair", expected["key"]))
+                self.definition_before_write = copy.deepcopy(journal.data["entries"][expected["key"]]["repair"])
+                obj.definition = copy.deepcopy(expected)
+        adapter = DateAdapter()
+        wrong = copy.deepcopy(row)
+        wrong["fields"]["Дата"]["iso"] = "2026-04-30"
+        adapter.records[row["logicalId"]] = Record(wrong)
+        journal.update(row["key"], definitionHash=MODULE.digest(row), status="intent", nativeId=row["logicalId"])
+        with self.assertRaisesRegex(MODULE.SeedError, "NATIVE_CONTENT_CONFLICT"):
+            MODULE.execute(seed, adapter, journal)
+        result = MODULE.execute(seed, adapter, journal, repair_owned_contract_date=True)
+        self.assertEqual(result["preserved"], 1)
+        self.assertEqual(adapter.definition_before_write["status"], "authorized_repair_intent")
+        receipt = journal.data["entries"][row["key"]]["repair"]
+        self.assertEqual(receipt["status"], "verified")
+        self.assertEqual(receipt["before"], "2026-04-30T00:00:00")
+        self.assertEqual(receipt["expectedCalendarDate"], "2026-05-01")
 
 
 if __name__ == "__main__":

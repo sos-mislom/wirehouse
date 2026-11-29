@@ -66,6 +66,19 @@ def com_date(iso, factory=None):
     return factory(dt.datetime(date.year, date.month, date.day, tzinfo=dt.timezone.utc))
 
 
+def com_number(integer, scale, factory=None):
+    value = Decimal(integer).scaleb(-scale)
+    if factory is None:
+        import pythoncom
+        from win32com.client import VARIANT
+        return VARIANT(pythoncom.VT_DECIMAL, value)
+    return factory(value)
+
+
+def decimal_matches(actual, typed_value):
+    return Decimal(str(actual)) == Decimal(typed_value["integer"]).scaleb(-typed_value["scale"])
+
+
 def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisites=None):
     if dataset["namespace"] != native_plan["namespace"] or dataset["schemaVersion"] != 1:
         raise SeedError("DATASET_PLAN_NAMESPACE_MISMATCH")
@@ -228,7 +241,7 @@ class NativeAdapter:
         if kind == "enumeration":
             return getattr(getattr(self.app.Enums, value["metadata"].split(".", 1)[1]), value["name"])
         if kind == "decimal":
-            return self.app.Number(str(Decimal(value["integer"]).scaleb(-value["scale"])))
+            return com_number(value["integer"], value["scale"])
         if kind == "date":
             return com_date(value["iso"])
         if kind == "resolved_prerequisite":
@@ -277,8 +290,7 @@ class NativeAdapter:
             if len(matches) != 1:
                 raise SeedError("NATIVE_GENERATED_READING_ROW_NOT_UNIQUE")
             line = matches[0]
-            expected = self.resolve(data["previous"])
-            if line.ПоказаниеНаНачалоПериода != expected:
+            if not decimal_matches(line.ПоказаниеНаНачалоПериода, data["previous"]):
                 raise SeedError("NATIVE_GENERATED_PREVIOUS_MISMATCH")
             # Remove unrelated auto-filled rows without synthesizing our row.
             for index in reversed(range(table.Count())):
@@ -315,13 +327,15 @@ class NativeAdapter:
                     if (actual.year, actual.month, actual.day) != (expected.year, expected.month, expected.day): return False
                 elif isinstance(value, dict) and value.get("kind") == "enumeration":
                     if self.app.XMLString(actual) != self.app.XMLString(expected): return False
+                elif isinstance(value, dict) and value.get("kind") == "decimal":
+                    if not decimal_matches(actual, value): return False
                 elif actual != expected:
                     return False
         if row.get("nativeReading"):
             table, data = obj.Показания, row["nativeReading"]
             if table.Count() != 1: return False
             line = table.Get(0)
-            if self.native_id(line.Счетчик) != self.native_id(self.resolve(data["meter"])) or line.ПоказаниеНаНачалоПериода != self.resolve(data["previous"]) or line.ПоказаниеНаКонецПериода != self.resolve(data["value"]): return False
+            if self.native_id(line.Счетчик) != self.native_id(self.resolve(data["meter"])) or not decimal_matches(line.ПоказаниеНаНачалоПериода, data["previous"]) or not decimal_matches(line.ПоказаниеНаКонецПериода, data["value"]): return False
         return True
     def identity(self, obj, row):
         if row["metadata"] == AVAILABILITY:
