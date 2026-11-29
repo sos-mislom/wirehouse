@@ -1,0 +1,34 @@
+name: Dependency security
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.11.0"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify dependency and license inventory
+        run: node scripts/dependency-inventory.mjs --check
+      - name: Scan all pinned Python dependencies, including Windows-only pins
+        run: node scripts/check-python-dependencies.mjs
+      - name: Scan runtime and development dependencies
+        run: npm audit --json --audit-level=high --registry=https://registry.npmjs.org > dependency-audit.json
+      - name: Retain the actual advisory report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: dependency-audit.json
+          if-no-files-found: error
+          retention-days: 30
