@@ -18,12 +18,13 @@ import { useWorkspace } from "../../app/WorkspaceContext";
 import { TicketOperations } from "../operations/TicketOperations";
 import { formatDateTime, getTicketStatusLabel } from "../../shared/format";
 import type { Ticket, TicketComment } from "../../shared/types";
-import { Button, IconButton, Select, Textarea } from "../../ui";
+import { Button, IconButton, Textarea } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { TicketAttachmentBlock } from "./TicketAttachmentBlock";
 import { TicketOperationsBlock } from "./TicketOperationsBlock";
 import { TicketPath } from "./TicketPath";
 import {TicketControl} from "./TicketControl";
+import { TicketRoutingEditor } from "./TicketRoutingEditor";
 import "./workspace.css";
 import "./mobile-service.css";
 import "./ticket-conversation.css";
@@ -85,12 +86,8 @@ export function TicketRecord({
     t,
     canUpdateTickets,
     busyAction,
-    updateSelectedTicket,
     canAssignTickets,
     locale,
-    setTicketAssigneeDraft,
-    ticketAssigneeDraft,
-    ticketAssigneeOptions,
     ticketHistory,
     ticketComments,
     handleCommentSubmit,
@@ -394,33 +391,8 @@ export function TicketRecord({
             </dl>
             <TicketControl ticket={ticket} mode="timing" canAcknowledge={model.resource.data.capabilities.execute} onAcknowledge={()=>model.execute("acknowledge")} />
             {canUpdateTickets && canAssignTickets && (
-              <label className="ticket-assignee-field">
-                <span>{locale === "ru" ? "Исполнитель" : "Assignee"}</span>
-                <Select
-                  disabled={busyAction === "ticket-update"}
-                  onChange={(event) => {
-                    const assignedTo = event.target.value;
-                    setTicketAssigneeDraft(assignedTo);
-                    void model.resource.run(
-                      () =>
-                        updateSelectedTicket({
-                          assignedTo: assignedTo || null,
-                        }),
-                      "",
-                    );
-                  }}
-                  value={ticketAssigneeDraft}
-                >
-                  <option value="">
-                    {locale === "ru" ? "Не назначен" : "Unassigned"}
-                  </option>
-                  {ticketAssigneeOptions.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.fullName}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              <TicketRoutingEditor ticket={ticket} workflow={model.resource.data.item}
+                options={model.resource.data.routing} onSaved={async () => { await model.resource.load(); await refreshWorkspace(ticket.id); }}/>
             )}
             {!isWorker && (
               <>
@@ -568,6 +540,7 @@ export function TicketRecord({
                               ? "Изменение категории"
                               : "Category changed",
                           ticket_type_changed:locale==="ru"?"Изменение типа обращения":"Ticket type changed",
+                          routing_changed:locale==="ru"?"Назначение службы и принимающего":"Team and reviewer changed",
                           relationship_changed:locale==="ru"?"Связь с заявкой":"Ticket relationship changed",
                           priority_changed:
                             locale === "ru"

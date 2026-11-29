@@ -8,6 +8,7 @@ import type {
   WorkContact,
 } from "../../../../../packages/contracts/src/business-workflows";
 import type { AccountingWorkspace } from "../../../../../packages/contracts/src/accounting";
+import type { TicketRoutingOptions } from "../../../../../packages/contracts/src/ticket-routing";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { ApiError, apiRequest } from "../../api/client";
 import { Button, IconButton, Input, Textarea } from "../../ui";
@@ -65,6 +66,7 @@ export function useTicketWorkflowModel(ticketId: string) {
   const [retryPhoto, setRetryPhoto] = useState<{scope:string;file:File;phase:string}|null>(null);
   const resource = useResource<{
     item: (Omit<TicketWorkflow, "amount"> & { amount: number | null }) | null;
+    routing: TicketRoutingOptions | null;
     payment: WorkPayment | null;
     execution: { startedAt: string | null; completedAt: string | null };
     contacts: WorkContact[];
@@ -78,6 +80,7 @@ export function useTicketWorkflowModel(ticketId: string) {
     decisions: TicketDecision[];
   }>(token, `/api/tickets/${ticketId}/workflow`, {
     item: null,
+    routing: null,
     payment: null,
     execution: { startedAt: null, completedAt: null },
     contacts: [],

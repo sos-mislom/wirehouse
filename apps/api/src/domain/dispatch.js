@@ -81,7 +81,7 @@ export function saveDispatch(db, actor, kind, id, input) {
   if (kind === "rules") synchronizeTicketTypeDispatch(db, row);
   return row;
 }
-export function routeTicket(db, ticket, w) {
+export function routeTicket(db, ticket, w, { validateAssignment = true } = {}) {
   const rule = db.data.dispatch_rules.find(
     (r) =>
       r.active &&
@@ -91,7 +91,7 @@ export function routeTicket(db, ticket, w) {
   const policy = ticket.ticket_type_snapshot;
   w.teamId = policy ? policy.teamId : (rule?.teamId ?? null);
   w.reviewerId = policy ? policy.reviewerId : (rule?.reviewerId ?? null);
-  validateDispatchAssignment(db, ticket, w);
+  if (validateAssignment) validateDispatchAssignment(db, ticket, w);
 }
 export function validateDispatchAssignment(db, ticket, w) {
   if (!w.teamId || !ticket.assigned_to) return;

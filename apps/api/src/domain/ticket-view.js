@@ -4,6 +4,7 @@ import { canReviewRoutedTicket } from "./dispatch.js";
 import { workPaymentFor, canConfirmWorkPayment } from "./work-payment.js";
 import { ticketExecutionFor, ticketContactsFor } from "./ticket-details.js";
 import {ticketSlaView} from "./ticket-sla.js";
+import { ticketRoutingOptions } from "./ticket-routing.js";
 export function presentTicket(db, actor, ticket) {
   const financialAccess = contextCan(
     db,
@@ -35,6 +36,7 @@ export function workflowView(db, actor, id) {
   const financial =
     contextCan(db, actor, "finance.read", "tickets", id) || approve;
   return {
+    routing: ticketRoutingOptions(db, actor, ticket, w),
     item: {
       ...w,
       teamName: w.teamId

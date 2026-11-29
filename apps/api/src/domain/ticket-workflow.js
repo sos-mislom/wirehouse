@@ -8,6 +8,7 @@ import { nextVersionTime } from "./version-time.js";
 import { contextCan, requireContext } from "./context-access.js";
 import { changeWorkPayment } from "./work-payment.js";
 import {synchronizeTicketSla} from "./ticket-sla.js";
+import { applyTicketRouting } from "./ticket-routing.js";
 import {
   businessError,
   requiredRecord,
@@ -177,6 +178,8 @@ export function saveTerms(db, actor, ticketId, body) {
 }
 export function guardTicketTransition(db, current, next, payload) {
   const w = workflowFor(db, current.id);
+  const previousRoute = { teamId: w.teamId, reviewerId: w.reviewerId };
+  let rerouted = false;
   if (
     next.category !== current.category ||
     next.property_id !== current.property_id ||
@@ -188,7 +191,8 @@ export function guardTicketTransition(db, current, next, payload) {
       )
     )
       throw businessError("Маршрут начатой работы изменять нельзя", 409);
-    routeTicket(db, next, w);
+    routeTicket(db, next, w, { validateAssignment: false });
+    rerouted = true;
     if (
       next.ticket_type_id !== current.ticket_type_id &&
       next.ticket_type_snapshot
@@ -223,7 +227,8 @@ export function guardTicketTransition(db, current, next, payload) {
       });
     }
   }
-  if (next.assigned_to !== current.assigned_to)
+  applyTicketRouting(db, current, next, payload, w, previousRoute);
+  if (rerouted || Object.hasOwn(payload, "dispatchTeamId") || Object.hasOwn(payload, "dispatchReviewerId") || next.assigned_to !== current.assigned_to)
     validateDispatchAssignment(db, next, w);
   const updatingActor = payload.updatedBy
     ? db.getById("users", payload.updatedBy)

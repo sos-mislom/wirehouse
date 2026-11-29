@@ -170,6 +170,8 @@ export const ticketCreate = z.strictObject({
   slaDueAt: timestamp.optional(),
 });
 export const ticketUpdate = ticketCreate.omit({initialComment:true,initialPhotos:true}).partial().extend({
+  dispatchTeamId: optionalId,
+  dispatchReviewerId: optionalId,
   updatedAt: timestamp.optional(),
   reason: text.optional(),
   reopenReason: text.optional(),
