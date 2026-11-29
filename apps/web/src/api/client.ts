@@ -240,7 +240,9 @@ async function queueCommand(
   sendNow: boolean,
 ): Promise<never> {
   try {
-    await enqueueCommand({ ...command, key });
+    // A network failure may have happened after commit. Preserve that exact
+    // body forever; only a command queued before any send may advance CAS.
+    await enqueueCommand({ ...command, key, dispatched: failure != null });
   } catch {
     throw (
       failure ??

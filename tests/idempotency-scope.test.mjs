@@ -23,6 +23,12 @@ test("Only guarded mobile queue commands can read or create cached receipts", ()
     ["PUT", "/api/tickets/test-ticket/checklist/test-item"],
     ["POST", "/api/tickets/test-ticket/workflow/decision"],
     ["POST", "/api/documents"],
+    ["PUT", "/api/tickets/test-ticket"],
+    ["POST", "/api/tickets/test-ticket/workflow/terms"],
+    ["POST", "/api/readings/submissions/test-reading/review"],
+    ["PUT", "/api/readings/submissions/test-reading/photo"],
+    ["POST", "/api/operations/equipment"],
+    ["PUT", "/api/operations/meters/test-meter"],
   ]) {
     assert.equal(
       idempotencyKeyFor(request(), method, url(path)),
@@ -38,8 +44,6 @@ test("Only guarded mobile queue commands can read or create cached receipts", ()
     ["POST", "/api/auth/staff/login"],
     ["POST", "/api/auth/tenant/request-otp"],
     ["POST", "/api/integrations/accounting/source/messages"],
-    ["PUT", "/api/tickets/test-ticket"],
-    ["POST", "/api/tickets/test-ticket/workflow/terms"],
     ["PUT", "/api/leases/test-lease"],
     ["POST", "/api/leases/test-lease/documents"],
     ["PUT", "/api/documents/test-document"],

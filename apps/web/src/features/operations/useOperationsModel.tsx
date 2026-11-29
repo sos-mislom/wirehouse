@@ -1,5 +1,6 @@
 import { useLiveQuery } from "../../realtime/RealtimeContext";
-import { useState, type FormEvent } from "react";
+import { useEffect,useRef,useState, type FormEvent } from "react";
+import {onCommandDelivered,tokenOwner} from '../../platform/outbox';
 import { operationFormDto } from "../../api/operation-form";
 import {
   hasPermission,
@@ -18,6 +19,7 @@ import {
   roleNames,
   specialtyNames,
 } from "./shared";
+export const deliveredDraftChanged = 'Предыдущий вариант сохранён. Новые изменения ещё не отправлены.';
 export function useOperationsModel({
   token,
   user,
@@ -68,6 +70,24 @@ export function useOperationsModel({
   const [query, setQuery] = useState("");
   const [readingMeter, setReadingMeter] = useState("");
   const load = resource.load;
+  const queuedDraft=useRef<{owner:string;path:string;method:string;body:string}|null>(null);
+  const latest=useRef({draft,tab,token,load,onRefresh});
+  latest.current={draft,tab,token,load,onRefresh};
+  const comparable=(body:Record<string,unknown>)=>{const{updatedAt,...fields}=body;return JSON.stringify(fields);};
+  useEffect(()=>onCommandDelivered(({entry,result})=>{
+    const queued=queuedDraft.current,current=latest.current;
+    if(!queued||!current.draft||entry.owner!==queued.owner||entry.owner!==tokenOwner(current.token)||entry.path!==queued.path||entry.method!==queued.method||comparable(entry.body as Record<string,unknown>)!==queued.body)return;
+    const path=`/api/operations/${current.tab}${current.draft.id?`/${current.draft.id}`:''}`;
+    if(path!==queued.path||!result?.item?.id||!result.item.updatedAt||(current.draft.id&&current.draft.id!==result.item.id))return;
+    queuedDraft.current=null;
+    void current.load().catch(()=>{});void current.onRefresh().catch(()=>{});
+    if(comparable(operationFormDto(current.tab,current.draft))!==queued.body){
+      setDraft({...current.draft,id:result.item.id,updatedAt:result.item.updatedAt,takeReadingAfterSave:current.tab==='meters'&&current.draft.takeReading});
+      setNotice(deliveredDraftChanged);return;
+    }
+    setDraft(null);setNotice('Изменения сохранены');
+    if(current.tab==='meters'&&!current.draft.id&&current.draft.takeReading&&result?.item?.id)setReadingMeter(result.item.id);
+  }),[]);
   const change = (key: string, value: unknown) =>
     setDraft((current) => ({
       ...current,
@@ -78,6 +98,7 @@ export function useOperationsModel({
     }));
   const create = () => {
     if (busy) return;
+    queuedDraft.current=null;
     setError("");
     setNotice("");
     setDraft({
@@ -124,6 +145,7 @@ export function useOperationsModel({
     if (!draft || busy) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const dto = operationFormDto(tab, draft);
       if (
@@ -142,11 +164,15 @@ export function useOperationsModel({
       await load();
       await onRefresh();
       setDraft((current) => (current === draft ? null : current));
-      if (tab === "meters" && !draft.id && draft.takeReading)
+      if (tab === "meters" && (!draft.id||draft.takeReadingAfterSave) && draft.takeReading)
         setReadingMeter(result.item.id);
       setNotice("Изменения сохранены");
     } catch (error) {
-      setError((error as Error).message);
+      if ((error as {code?:string}).code === "QUEUED_OFFLINE") {
+        queuedDraft.current={owner:tokenOwner(token),method:draft.id?'PUT':'POST',path:`/api/operations/${tab}${draft.id?`/${draft.id}`:''}`,body:comparable(operationFormDto(tab,draft))};
+        setError("");
+        setNotice((error as Error).message);
+      } else setError((error as Error).message);
     } finally {
       setBusy(false);
     }

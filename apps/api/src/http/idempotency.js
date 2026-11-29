@@ -6,6 +6,8 @@ import { canReviewRoutedTicket } from "../domain/dispatch.js";
 import { canReadCommentAudience } from "../domain/comment-audience.js";
 import { canReadDocument } from "../domain/documents.js";
 import {requireAnnouncementAuthor} from '../domain/announcements.js';
+import {fieldCommand} from '../../../../packages/contracts/src/offline-commands.ts';
+import {authorizeFieldCommandReplay} from '../domain/offline-command-access.js';
 
 const keyPattern = /^[A-Za-z0-9_-]{16,128}$/;
 /** @type {[string, RegExp][]} */
@@ -36,7 +38,7 @@ export function idempotencyKeyFor(request, method, url) {
     method === "HEAD" ||
     !url.pathname.startsWith("/api/") ||
     /^\/api\/(auth|integrations)(?:\/|$)/.test(url.pathname) ||
-    !supportedCommands.some(
+    !fieldCommand(method,url.pathname) && !supportedCommands.some(
       ([verb, pattern]) => verb === method && pattern.test(url.pathname),
     )
   )
@@ -78,6 +80,8 @@ export function authorizeIdempotentReplay(
   receiptBody,
 ) {
   const receipt = JSON.parse(receiptBody);
+  const field=fieldCommand(request.method,url.pathname);
+  if(field)authorizeFieldCommandReplay(db,actor,field,JSON.parse(preloadedBody(request)),receipt);
   if (/^\/api\/readings\/submissions(?:\/with-photo)?$/.test(url.pathname)) {
     const body = JSON.parse(preloadedBody(request));
     const submission = requiredRecord(db, "reading_submissions", receipt.item.id);
@@ -191,7 +195,7 @@ export function authorizeIdempotentReplay(
             "CONTEXT_PERMISSION_DENIED",
           );
       }
-    } else {
+    } else if(field?.kind!=='ticket-terms') {
       requireContext(db, actor, "tickets.write", "tickets", id);
       if (receipt.ticket?.financialAccess)
         requireContext(db, actor, "finance.read", "tickets", id);
@@ -207,7 +211,11 @@ export function authorizeIdempotentReplay(
             ? "readings.submit"
             : "documents.write";
       requireContext(db, actor, permission, link.entityType, link.entityId);
+      if(actor.role==='worker'&&link.entityType==='tickets'&&requiredRecord(db,'tickets',link.entityId).assigned_to!==actor.id)
+        throw new RequestError("Заявка назначена другому исполнителю",403,"CONTEXT_PERMISSION_DENIED");
     }
+    if(!body.links?.length || !canReadDocument(db,actor,receipt.item?.id))
+      throw new RequestError("Документ больше недоступен",403,"CONTEXT_PERMISSION_DENIED");
   }
   const documentVersion=url.pathname.match(/^\/api\/documents\/([^/]+)\/versions$/);
   if(documentVersion&&request.method==="POST") {

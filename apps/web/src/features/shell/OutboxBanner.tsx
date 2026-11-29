@@ -8,6 +8,7 @@ import {
 } from "../../platform/outbox";
 import { IconButton } from "../../ui";
 import { ActionIcon } from "../business/ActionIcon";
+import {fieldCommand} from '../../../../../packages/contracts/src/offline-commands';
 
 const decisionLabels: Record<string, string> = {
   start: "Начать работу",
@@ -22,8 +23,19 @@ function describe(
   ticketNumber: (id: string) => string | undefined,
 ) {
   const body = (entry.body ?? {}) as Record<string, unknown>;
-  const links = body.links as { entityId?: string }[] | undefined;
+  const field=fieldCommand(entry.method,entry.path);
+  if(field?.kind==='reading-review')return body.accepted?'Принять показание':'Отклонить показание';
+  if(field?.kind==='reading-photo')return'Уточнить фотографию прибора';
+  if(field?.kind==='reading-period')return `Период показаний · ${String(body.name??'')}`;
+  if(field?.kind==='document-version')return `Новая версия документа · ${String(body.name??body.fileName??'')}`;
+  if(field?.kind==='operation-create'||field?.kind==='operation-update'){
+    const names={equipment:'оборудование',meters:'счётчик',plans:'график ППР',expenses:'расход'};
+    return `${field.kind==='operation-create'?'Добавить':'Изменить'} ${names[field.operation!]??'запись'}${body.name?` · ${String(body.name)}`:''}`;
+  }
+  const links = body.links as { entityId?: string;entityType?:string }[] | undefined;
   if (entry.path === "/api/tickets") return `Новая заявка · ${String(body.title ?? "")}`;
+  if(entry.path==='/api/documents'&&!(body.category==='photo'&&links?.every(link=>link.entityType==='tickets')))
+    return `Документ · ${String(body.name??body.fileName??'Файл')}`;
   if (/^\/api\/readings\/submissions(?:\/with-photo)?$/.test(entry.path))
     return `Показание · ${String(body.value ?? "")}${body.photo ? " · с фотографией" : ""}`;
   const ticketId =
@@ -38,7 +50,7 @@ function describe(
           ? body.completed
             ? "Отметка пункта чек-листа"
             : "Снятие отметки в чек-листе"
-          : (decisionLabels[String(body.action)] ?? "Действие по заданию");
+          : field?.kind==='ticket-terms'?'Условия работы':field?.kind==='ticket-update'?'Изменение заявки':(decisionLabels[String(body.action)] ?? "Действие по заданию");
   const number = ticketId ? ticketNumber(ticketId) : undefined;
   if (number && entry.seq !== undefined)
     rememberTicketNumber(entry.seq, number);

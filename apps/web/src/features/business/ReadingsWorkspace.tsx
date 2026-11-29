@@ -27,6 +27,7 @@ import { useWorkspace } from "../../app/WorkspaceContext";
 import { apiRequest, authenticatedFetch } from "../../api/client";
 import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
 import { sessionIdentity } from "../../platform/session-identity";
+import {QUEUED_MESSAGE,onCommandDelivered,tokenOwner} from '../../platform/outbox';
 import {
   Button,
   IconButton,
@@ -465,6 +466,18 @@ export function ReadingsWorkspace({
     [photoEditing, setPhotoEditing] = useState(false),
     [photoDirty, setPhotoDirty] = useState(false);
   const transfer = useFileTransfer(`${sessionIdentity(token)}/reading/${panel ?? selected}/${photoEditing}`);
+  const queuedPhoto=useRef<{owner:string;path:string;body:string;form:HTMLFormElement;input:HTMLInputElement;file:File;reason:string}|null>(null);
+  const currentPhotoOwner=useRef(tokenOwner(token));currentPhotoOwner.current=tokenOwner(token);
+  useEffect(()=>{queuedPhoto.current=null;return onCommandDelivered(({entry,result})=>{
+    const queued=queuedPhoto.current;
+    if(!queued||entry.owner!==queued.owner||entry.owner!==currentPhotoOwner.current||entry.method!=='PUT'||entry.path!==queued.path||!result?.item?.id||queued.path!==`/api/readings/submissions/${result.item.id}/photo`||JSON.stringify({...entry.body as object,updatedAt:undefined})!==queued.body)return;
+    queuedPhoto.current=null;
+    if(!queued.form.isConnected)return;
+    if(queued.input.files?.[0]!==queued.file||String(new FormData(queued.form).get('reason'))!==queued.reason){
+      resource.setNotice('Предыдущий вариант сохранён. Новые изменения ещё не отправлены.');return;
+    }
+    queued.form.reset();setPhotoEditing(false);setPhotoDirty(false);resource.setNotice('Фотография уточнена');
+  });},[user.id]);
   useEffect(() => {
     if (!readingNotification) return;
     setSelected(readingNotification.id);
@@ -483,6 +496,7 @@ export function ReadingsWorkspace({
     setReadingNotification(null);
   }, [readingNotification?.requestId]);
   useEffect(() => {
+    queuedPhoto.current=null;
     setReviewAccepted(true);
     setReviewDirty(false);
     setPhotoEditing(false);
@@ -841,12 +855,13 @@ export function ReadingsWorkspace({
           }
           description={readingMonthLabel(
             data.periods.find((p) => p.id === current.periodId)?.startsOn ?? "",
-          )}
+          )+(resource.notice===QUEUED_MESSAGE&&queuedPhoto.current?.path===`/api/readings/submissions/${current.id}/photo`?' · Ожидает связи':'')}
           onClose={() => setSelected("")}
           busy={resource.busy}
           dirty={reviewDirty || photoDirty}
         >
           <Feedback error={resource.error} notice={resource.notice} />
+          {resource.notice === QUEUED_MESSAGE && <p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
           <dl className="business-stats">
             <div>
               <dt>Предыдущее</dt>
@@ -858,7 +873,7 @@ export function ReadingsWorkspace({
             </div>
             <div>
               <dt>Расход</dt>
-              <dd>{Number((current.value - current.previous).toFixed(3))}</dd>
+              <dd>{current.consumption ?? Number((current.value - current.previous).toFixed(3))}</dd>
             </div>
           </dl>
           {current.anomaly && (
@@ -916,25 +931,23 @@ export function ReadingsWorkspace({
                   if (!(file instanceof File) || !file.size) return;
                   void resource
                     .run(async () => {
-                      const uploaded = await transfer.track((progress) => uploadDocument(
-                        token,
-                        file,
-                        [{ entityType: "meters", entityId: current.meterId }],
-                        "photo",
-                        progress,
-                      ));
-                      await apiRequest(
-                        `/api/readings/submissions/${current.id}/photo`,
+                      const upload = await prepareDocumentUpload(file);
+                      const path=`/api/readings/submissions/${current.id}/photo`,body={
+                        updatedAt:current.updatedAt,
+                        photo:{fileName:upload.fileName,mimeType:upload.mimeType,contentBase64:upload.contentBase64,capturedAt:upload.capturedAt,captureLocalTime:upload.captureLocalTime},
+                        reason:values.get('reason'),
+                      },input=form.querySelector<HTMLInputElement>('input[name="photo"]');
+                      if(input?.files?.[0])queuedPhoto.current={owner:tokenOwner(token),path,body:JSON.stringify({...body,updatedAt:undefined}),form,input,file:input.files[0],reason:String(values.get('reason'))};
+                      try{await transfer.track((progress) => apiRequest(
+                        path,
                         {
                           token,
                           method: "PUT",
-                          body: {
-                            updatedAt: current.updatedAt,
-                            photoDocumentId: uploaded.item.id,
-                            reason: values.get("reason"),
-                          },
+                          onUploadProgress: progress,
+                          body,
                         },
-                      );
+                      ));}catch(error){if((error as {code?:string}).code!=='QUEUED_OFFLINE')queuedPhoto.current=null;throw error;}
+                      queuedPhoto.current=null;
                       form.reset();
                     }, "Фотография уточнена")
                     .then((saved) => {

@@ -624,10 +624,12 @@ export function createTicketsRoutes({
           user.role === "tenant"
             ? {
                 status: "rejected",
+                updatedAt: body.updatedAt,
               }
             : user.role === "worker"
               ? {
                   status: body.status,
+                  updatedAt: body.updatedAt,
                 }
               : body;
 

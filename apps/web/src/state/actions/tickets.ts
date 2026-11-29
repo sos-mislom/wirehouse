@@ -300,6 +300,7 @@ export function useTicketsActions(
         token: session.token,
         body: {
           status: nextStatus,
+          updatedAt: selectedTicket.updatedAt,
           reopenReason,
           ...(canAssignTickets ? { assignedTo: nextAssignee } : {}),
         },
@@ -307,6 +308,10 @@ export function useTicketsActions(
       setNotice(t.messages.statusUpdated);
       await refreshWorkspace(selectedTicket.id);
     } catch (caughtError) {
+      if ((caughtError as {code?:string}).code === "QUEUED_OFFLINE") {
+        setNotice(QUEUED_MESSAGE);
+        return;
+      }
       setError(
         caughtError instanceof Error
           ? caughtError.message
@@ -331,11 +336,16 @@ export function useTicketsActions(
         token: session.token,
         body: {
           status: "rejected",
+          updatedAt: ticket.updatedAt,
         },
       });
       setNotice(locale === "ru" ? "Заявка отменена" : "Ticket cancelled");
       await refreshWorkspace(ticket.id);
     } catch (caughtError) {
+      if ((caughtError as {code?:string}).code === "QUEUED_OFFLINE") {
+        setNotice(QUEUED_MESSAGE);
+        return;
+      }
       setError(
         caughtError instanceof Error
           ? caughtError.message
@@ -602,10 +612,14 @@ export function useTicketsActions(
       await apiRequest(`/api/tickets/${ticketId}`, {
         token: session.token,
         method: "PUT",
-        body: { status, reopenReason },
+        body: { status, reopenReason, updatedAt: ticket.updatedAt },
       });
       await refreshWorkspace();
     } catch (error) {
+      if ((error as {code?:string}).code === "QUEUED_OFFLINE") {
+        setNotice(QUEUED_MESSAGE);
+        return;
+      }
       setError(
         error instanceof Error ? error.message : "Не удалось изменить статус",
       );

@@ -1,6 +1,6 @@
 import { Button, Checkbox, Input, Select } from "../../ui";
 import { resourceNames, specialtyNames, tabs } from "./shared";
-import type { OperationsModel } from "./useOperationsModel";
+import {deliveredDraftChanged,type OperationsModel} from "./useOperationsModel";
 import {
   permissionLabels,
   rolePermissions,
@@ -13,6 +13,7 @@ import { SidePanel } from "../../ui/SidePanel";
 import { useId, useState } from "react";
 import { AnnouncementAudience } from './AnnouncementAudience';
 import {EquipmentLocationFields} from './EquipmentLocationFields';
+import {QUEUED_MESSAGE} from '../../platform/outbox';
 export function OperationEditor({ model }: { model: OperationsModel }) {
   const formId = useId();
   const [initialDraft] = useState(() => JSON.stringify(model.draft));
@@ -38,6 +39,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
   return (
     <SidePanel
       title={`${draft.id ? "Редактирование" : "Новая запись"} · ${tabs[tab]}`}
+      description={model.notice===QUEUED_MESSAGE?'Ожидает связи':undefined}
       onClose={() => setDraft(null)}
       busy={busy}
       dirty={JSON.stringify(draft) !== initialDraft}
@@ -69,6 +71,10 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
         </div>
       }
     >
+      {model.notice === QUEUED_MESSAGE && (
+        <p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>
+      )}
+      {model.notice===deliveredDraftChanged&&<p className="notice" role="status">{deliveredDraftChanged}</p>}
       {model.error && (
         <p className="notice notice--error" role="alert">
           {model.error}

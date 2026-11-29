@@ -60,7 +60,8 @@ async function readBody(request) {
   const limit = path === "/api/diagnostics" ? 1024
     : /^\/api\/(?:v1\/)?integrations\/accounting\/[a-zA-Z0-9-]+\/reconciliation$/.test(path)
     ? 8 * 1024 * 1024
-    : ["/api/tickets", "/api/readings/submissions/with-photo"].includes(path) && request.method === "POST"
+    : (["/api/tickets", "/api/readings/submissions/with-photo"].includes(path) && request.method === "POST") ||
+      (/^\/api\/readings\/submissions\/[a-zA-Z0-9-]+\/photo$/.test(path) && request.method === "PUT")
     ? 20 * 1024 * 1024
     : /^\/api\/maintenance-import\//.test(path)
     ? 4 * 1024 * 1024

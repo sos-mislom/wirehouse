@@ -22,6 +22,7 @@ import {
 } from "../domain/maintenance-progress.js";
 import { maintenanceReportFile } from "../services/maintenance-report.js";
 import { submitReadingWithPhoto } from "../services/reading-photo-upload.js";
+import {correctReadingWithPhoto} from '../services/reading-photo-correction.js';
 export function createBusinessWorkflowRoutes({
   db,
   requireAuth,
@@ -127,7 +128,7 @@ export function createBusinessWorkflowRoutes({
       if (correctPhoto && method === "PUT") {
         const body = await parseJsonBody(request);
         ok(response, {
-          item: db.transaction(() =>
+          item: body.photo ? await correctReadingWithPhoto({db,actor,id:correctPhoto[1],body,fileStorage,sanitizeFilename}) : db.transaction(() =>
             correctReadingPhoto(db, actor, correctPhoto[1], body),
           ),
         });

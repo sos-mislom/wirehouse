@@ -8,6 +8,7 @@ import { Button, IconButton, Input, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
 import { sessionIdentity } from "../../platform/session-identity";
+import {QUEUED_MESSAGE} from '../../platform/outbox';
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { DocumentTemplateLibrary } from "./DocumentTemplateLibrary";
 import "./document-registry.css";
@@ -147,7 +148,14 @@ export function DocumentRegistry({
       file = v.get("file");
     if (!(file instanceof File) || !file.size) return;
     void resource.run(async () => {
-      await transfer.track((progress) => uploadDocument(token, file, links, String(v.get("category")), progress));
+      try{await transfer.track((progress) => uploadDocument(token, file, links, String(v.get("category")), progress));}
+      catch(error){
+        if((error as {code?:string}).code==='QUEUED_OFFLINE'){
+          // The queue owns the complete file bytes; no server ID is invented.
+          form.reset();setDirty(false);setAdding(false);
+        }
+        throw error;
+      }
       form.reset();
       setDirty(false);
       setAdding(false);
@@ -290,6 +298,7 @@ export function DocumentRegistry({
           dirty={dirty}
         >
           <Feedback {...resource} />
+          {resource.notice===QUEUED_MESSAGE&&<p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
           <form
             className="form-grid"
             onSubmit={submit}

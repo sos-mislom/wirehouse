@@ -32,7 +32,10 @@ function photoCorrectionHistory(db, submissionId) {
 }
 function publicSubmission(db, row) {
   const corrections = photoCorrectionHistory(db, row.id);
-  const meter=db.getById('meters',row.meterId),fact=db.data.resource_readings.find(r=>r.id===row.id);
+  const meter=db.getById('meters',row.meterId),period=db.getById('reading_periods',row.periodId)?.startsOn?.slice(0,7);
+  // Accepted facts have their own IDs. The meter/month pair is unique in SQL;
+  // rejected or pending submissions must never borrow that month's fact.
+  const fact=row.status==='accepted'&&period?db.data.resource_readings.find(r=>r.meterId===row.meterId&&r.period===period&&r.value===row.value&&r.previous===row.previous):null;
   const rawDelta=meterConsumption({coefficient:1},row.value,row.previous);
   const consumption=fact?.consumption??meterConsumption(row.meterSpecification??meter,row.value,row.previous);
   return {...row,rawDelta,consumption,...(corrections.length?{photoCorrections:corrections}:{})};

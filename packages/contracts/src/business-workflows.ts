@@ -166,6 +166,9 @@ export const readingPhotoCorrectionInput = z.strictObject({
   photoDocumentId: identity,
   reason,
 });
+export const readingPhotoCorrectionUploadInput = readingPhotoCorrectionInput.omit({photoDocumentId:true}).extend({
+  photo: readingWithPhotoInput.shape.photo,
+});
 export const maintenanceChangeInput = z.strictObject({
   updatedAt: timestamp,
   toDate: timestamp.nullable(),
@@ -351,7 +354,7 @@ export const businessWorkflowContracts = [
   {
     method: "PUT",
     path: /^\/api\/readings\/submissions\/[a-zA-Z0-9-]+\/photo$/,
-    schema: readingPhotoCorrectionInput,
+    schema: z.union([readingPhotoCorrectionInput,readingPhotoCorrectionUploadInput]),
   },
   {
     method: "POST",

@@ -37,7 +37,7 @@ export function useResource<T>(token: string, path: string, initial: T) {
       setBusy(false);
     }
   };
-  return { data, load, error, setError, notice, busy, loading, refreshing: query.loading, run };
+  return { data, load, error, setError, notice, setNotice, busy, loading, refreshing: query.loading, run };
 }
 
 export function Feedback({

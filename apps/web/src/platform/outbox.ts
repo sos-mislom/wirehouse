@@ -1,4 +1,5 @@
 import { isMobileApp } from "../mobile-product";
+import {queueableFieldCommand,fieldCommandVersionScope} from '../../../../packages/contracts/src/offline-commands';
 import { getAccessToken, onSessionChange } from "../api/session";
 import {
   isNativeRecordRuntime,
@@ -33,6 +34,9 @@ export type OutboxEntry = {
   key: string;
   createdAt: number;
   status: "pending" | "failed";
+  // Only false proves the body/key pair has never left this device. Missing
+  // metadata in an older queue is treated as an uncertain previous attempt.
+  dispatched?: boolean;
   error?: string;
   ticketNumber?: string;
 };
@@ -52,16 +56,19 @@ const queueable: [string, RegExp][] = [
 
 export function isQueueable(method: string, path: string, body: unknown) {
   if (!isMobileApp || typeof indexedDB === "undefined") return false;
-  if (!queueable.some(([m, pattern]) => m === method && pattern.test(path)))
+  if (!queueable.some(([m, pattern]) => m === method && pattern.test(path)) && !queueableFieldCommand(method,path,body))
     return false;
-  // Reading creation uses its atomic with-photo endpoint. A detached meter
-  // photo still needs a server id and cannot be queued on its own.
+  // Only links to already existing, known business entities can be attached.
+  // A caller needing the new document ID must wait for the real server reply.
   if (path === "/api/documents") {
-    const links = (body as { links?: { entityType?: string }[] })?.links;
+    const links = (body as { links?: { entityType?: string; entityId?: string }[] })?.links;
     return (
       Array.isArray(links) &&
       links.length > 0 &&
-      links.every((link) => link.entityType === "tickets")
+      links.length <= 20 &&
+      links.every((link) =>
+        ["properties","buildings","units","equipment","leases","personal_accounts","tickets","meters","maintenance_plans"].includes(link.entityType??"") &&
+        typeof link.entityId === "string" && Boolean(link.entityId))
     );
   }
   return true;
@@ -101,6 +108,9 @@ function mutate<T>(operation: () => Promise<T>) {
 }
 const listeners = new Set<() => void>();
 const sentListeners = new Set<() => void>();
+type SendResult = { item?: { updatedAt?: string; id?: string } } | undefined;
+export type CommandDelivery = {entry:Readonly<OutboxEntry>;result:SendResult};
+const deliveryListeners = new Set<(delivery:CommandDelivery)=>void>();
 const emit = () => listeners.forEach((listener) => listener());
 
 function open() {
@@ -318,6 +328,12 @@ export function onOutboxSent(listener: () => void) {
   };
 }
 
+/** A real server acknowledgement, never a speculative local creation. */
+export function onCommandDelivered(listener:(delivery:CommandDelivery)=>void){
+  deliveryListeners.add(listener);
+  return()=>{deliveryListeners.delete(listener);};
+}
+
 export async function hasPendingCommands(token: string | undefined) {
   if (!token || !isMobileApp || typeof indexedDB === "undefined") return false;
   await load(token);
@@ -353,6 +369,7 @@ export async function enqueueCommand(
       path: command.path,
       body: snapshot,
       key: command.key,
+      dispatched: command.dispatched ?? false,
       createdAt: Date.now(),
       status: "pending",
     };
@@ -399,7 +416,7 @@ const nextPending = (owner: string, afterSeq: number) =>
 type Send = (
   entry: OutboxEntry,
   body: unknown,
-) => Promise<{ item?: { updatedAt?: string } } | undefined>;
+) => Promise<SendResult>;
 
 let flushing: Promise<void> | undefined;
 let flushingIdentity = "";
@@ -428,8 +445,8 @@ export function flushOutbox(token: string, send: Send): Promise<void> {
     const context = isNativeRecordRuntime() ? protectedContext(token) : null;
     const alive = () => !context || context.current();
     const owner = tokenOwner(token);
-    // Decisions queued one after another carry the task version seen offline;
-    // once our own earlier decision moved it, later ones follow that version.
+    // Edits queued together carry the version actually seen offline. Only our
+    // own successful earlier edit of that same record may advance the version.
     const versions = new Map<string, { from: string; to: string }>();
     let sent = 0;
     // Offline, the order of taps may not satisfy the server's rules (work
@@ -442,25 +459,27 @@ export function flushOutbox(token: string, send: Send): Promise<void> {
     }[] = [];
     const attempt = async (entry: OutboxEntry) => {
       if (!alive()) return "stop" as const;
-      const decision = entry.path.match(
-        /^\/api\/tickets\/([^/]+)\/workflow\/decision$/,
-      );
-      const queuedVersion = decision
-        ? (entry.body as { updatedAt?: string }).updatedAt
+      const versionScope = fieldCommandVersionScope(entry.method,entry.path);
+      const queuedVersion = versionScope
+        ? (entry.body as { updatedAt?: string } | null)?.updatedAt
         : undefined;
-      const moved = decision ? versions.get(decision[1]) : undefined;
+      const moved = versionScope ? versions.get(versionScope) : undefined;
       const body =
-        moved && moved.from === queuedVersion
+        entry.dispatched === false && moved && moved.from === queuedVersion
           ? { ...(entry.body as object), updatedAt: moved.to }
           : entry.body;
-      if (body !== entry.body) {
+      if (body !== entry.body || entry.dispatched !== true) {
         // A lost response must retry the exact same body, including after the
         // app restarts. Persist the advanced version before sending its key.
         const persisted = await mutate(async () => {
           if (!alive()) return false;
-          await persist({ ...entry, body });
+          const current = entries.find(item => item.seq === entry.seq);
+          if (!current || current.status !== "pending") return false;
+          const saved = { ...current, body, dispatched: true };
+          await persist(saved);
           if (!alive()) return false;
-          entry.body = body;
+          Object.assign(entry, saved);
+          entries = entries.map(item => item.seq === entry.seq ? saved : item);
           return true;
         });
         if (!persisted) return "stop" as const;
@@ -471,11 +490,15 @@ export function flushOutbox(token: string, send: Send): Promise<void> {
         await dismissCommand(entry.seq!);
         if (!alive()) return "stop" as const;
         sent++;
-        if (decision && queuedVersion && result?.item?.updatedAt)
-          versions.set(decision[1], {
+        if (versionScope && queuedVersion && result?.item?.updatedAt)
+          versions.set(versionScope, {
             from: queuedVersion,
             to: result.item.updatedAt,
           });
+        for(const listener of deliveryListeners){
+          try{listener({entry:{...entry},result});}
+          catch{console.error('Queued action view could not be refreshed');}
+        }
         return "sent" as const;
       } catch (error) {
         const { status = 0, code = "" } = error as {

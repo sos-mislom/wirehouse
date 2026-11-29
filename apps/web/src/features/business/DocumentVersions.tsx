@@ -5,6 +5,7 @@ import {ActionIcon} from "./ActionIcon";
 import {useResource,Feedback,date,downloadDocument,uploadDocumentVersion} from "./shared";
 import {FileTransferProgress,useFileTransfer} from "../../ui/FileTransferProgress";
 import {sessionIdentity} from "../../platform/session-identity";
+import {QUEUED_MESSAGE} from '../../platform/outbox';
 export function DocumentVersions({token,document,canWrite,onUpdated}:{token:string;document:EntityDocument;canWrite:boolean;onUpdated:(document:EntityDocument)=>Promise<void>}) {
   const history=useResource<{items:EntityDocument[]}>(token,`/api/documents/${document.id}/versions`,{items:[]});
   const latest=history.data.items[0];
@@ -16,6 +17,7 @@ export function DocumentVersions({token,document,canWrite,onUpdated}:{token:stri
   };
   return <section className="document-version-history" aria-label="Версии документа">
     <h3>Версии</h3><Feedback {...history}/>
+    {history.notice===QUEUED_MESSAGE&&<p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
     <ol className="document-version-list">{history.data.items.map((item)=><li key={item.id}>
       <div><strong>Версия {item.sourceVersion??item.version??1}</strong><small>{date(item.createdAt)} · {item.source==="one_c"?"1С":item.authorName??"Склад Контур"}</small>{item.versionReason&&<p>{item.versionReason}</p>}</div>
       <IconButton label={`Скачать версию ${item.version??1}`} busy={history.busy} onClick={()=>void history.run(()=>downloadDocument(token,item.id,item.name),"")}><ActionIcon name="download"/></IconButton>
