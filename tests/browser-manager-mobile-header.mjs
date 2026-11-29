@@ -102,7 +102,7 @@ test(
       if (width <= 1080) {
         const header = page.locator(".mvp-shell > .mobile-app-bar"),
           title = header.locator("h1"),
-          toolbar = page.getByRole("group", { name: "Действия страницы" });
+          toolbar = page.getByRole("group", { name: "Действия главной" });
         assert.equal(await title.innerText(), "Главная");
         assert.ok(await title.evaluate((e) => e.scrollWidth <= e.clientWidth));
         assert.equal(
@@ -116,6 +116,20 @@ test(
         assert.ok(
           (await toolbar.boundingBox()).y >=
             (await header.boundingBox()).height,
+        );
+        const chips = await page.locator(".dash-status").boundingBox(),
+          actions = await toolbar.boundingBox();
+        assert.ok(
+          Math.abs(chips.y + chips.height/2 - actions.y - actions.height/2) < 1,
+          "Actions share the existing status row",
+        );
+        assert.ok(chips.x + chips.width <= actions.x + 1);
+        assert.equal(
+          await page
+            .locator(".manager-page-actions")
+            .evaluate((e) => e.getBoundingClientRect().height),
+          0,
+          "No separate action band on the dashboard",
         );
         assert.equal(await header.getByRole("button").count(), 3);
         const signal = header.locator(".server-connection-indicator");

@@ -18,7 +18,10 @@ import { Button, IconButton, Select } from "../../ui";
 import "./manager-dashboard.css";
 import { ActionIcon } from "../business/ActionIcon";
 import { ActiveFilters, FilterBar, FilterSearch } from "../business/FilterBar";
-import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
+import {
+  WorkspaceHeaderActions,
+  WorkspaceHeaderActionHost,
+} from "../../ui/WorkspaceHeaderActions";
 import "../administration/management-mobile.css";
 
 type DashboardFilters = {
@@ -56,6 +59,9 @@ function readFilters(key: string): DashboardFilters {
 }
 
 export function ManagerDashboard() {
+  const [mobileActions, setMobileActions] = useState<HTMLDivElement | null>(
+    null,
+  );
   const {
     managerUi,
     session,
@@ -200,80 +206,90 @@ export function ManagerDashboard() {
     <section className="mvp-page dashboard-page dashboard-workspace">
       <div className="mvp-page-header">
         <h2>{managerUi.titles.dashboard}</h2>
-        <WorkspaceHeaderActions>
-          <IconButton
-            label="Сроки и работы"
-            title={
-              overview.expiringLeaseCount > 0
-                ? `Сроки и работы · К продлению: ${overview.expiringLeaseCount}`
-                : "Сроки и работы"
-            }
-            onClick={() => setManagerScreen("agenda")}
-          >
-            <ActionIcon name="calendar" />
-            {overview.expiringLeaseCount > 0 && (
-              <span className="dashboard-agenda-count">
-                {overview.expiringLeaseCount}
-              </span>
-            )}
-          </IconButton>
-          {hasPermission(session.user, "tickets.write") && (
+        <WorkspaceHeaderActionHost.Provider value={mobileActions}>
+          <WorkspaceHeaderActions>
             <IconButton
-              label="Создать заявку"
-              variant="primary"
-              onClick={() => setManagerScreen("ticket-create")}
+              label="Сроки и работы"
+              title={
+                overview.expiringLeaseCount > 0
+                  ? `Сроки и работы · К продлению: ${overview.expiringLeaseCount}`
+                  : "Сроки и работы"
+              }
+              onClick={() => setManagerScreen("agenda")}
             >
-              <ActionIcon name="plus" />
+              <ActionIcon name="calendar" />
+              {overview.expiringLeaseCount > 0 && (
+                <span className="dashboard-agenda-count">
+                  {overview.expiringLeaseCount}
+                </span>
+              )}
             </IconButton>
-          )}
-        </WorkspaceHeaderActions>
+            {hasPermission(session.user, "tickets.write") && (
+              <IconButton
+                label="Создать заявку"
+                variant="primary"
+                onClick={() => setManagerScreen("ticket-create")}
+              >
+                <ActionIcon name="plus" />
+              </IconButton>
+            )}
+          </WorkspaceHeaderActions>
+        </WorkspaceHeaderActionHost.Provider>
       </div>
 
-      <div
-        className="dash-status"
-        role="group"
-        aria-label="Открытые заявки по статусу"
-      >
-        {statusTabs.map((tab) => (
+      <div className="dashboard-status-toolbar">
+        <div
+          className="dash-status"
+          role="group"
+          aria-label="Открытые заявки по статусу"
+        >
+          {statusTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className="dash-status__tab"
+              aria-pressed={filters.status === tab.id}
+              data-empty={tab.count === 0 || undefined}
+              onClick={() => toggleStatus(tab.id)}
+            >
+              <span>{tab.label}</span>
+              <b>{tab.count}</b>
+            </button>
+          ))}
+          <span className="dash-status__sep" aria-hidden="true" />
           <button
-            key={tab.id}
             type="button"
             className="dash-status__tab"
-            aria-pressed={filters.status === tab.id}
-            data-empty={tab.count === 0 || undefined}
-            onClick={() => toggleStatus(tab.id)}
+            aria-pressed={filters.deadline === "overdue"}
+            data-alert={overdueCount > 0 || undefined}
+            data-empty={overdueCount === 0 || undefined}
+            onClick={() =>
+              changeFilters({
+                deadline: filters.deadline === "overdue" ? "all" : "overdue",
+              })
+            }
           >
-            <span>{tab.label}</span>
-            <b>{tab.count}</b>
+            <span>Просрочено</span>
+            <b>{overdueCount}</b>
           </button>
-        ))}
-        <span className="dash-status__sep" aria-hidden="true" />
-        <button
-          type="button"
-          className="dash-status__tab"
-          aria-pressed={filters.deadline === "overdue"}
-          data-alert={overdueCount > 0 || undefined}
-          data-empty={overdueCount === 0 || undefined}
-          onClick={() =>
-            changeFilters({
-              deadline: filters.deadline === "overdue" ? "all" : "overdue",
-            })
-          }
-        >
-          <span>Просрочено</span>
-          <b>{overdueCount}</b>
-        </button>
-        <button
-          type="button"
-          className="dash-status__tab"
-          aria-pressed={filters.unassigned}
-          data-alert={unassignedCount > 0 || undefined}
-          data-empty={unassignedCount === 0 || undefined}
-          onClick={() => changeFilters({ unassigned: !filters.unassigned })}
-        >
-          <span>Без исполнителя</span>
-          <b>{unassignedCount}</b>
-        </button>
+          <button
+            type="button"
+            className="dash-status__tab"
+            aria-pressed={filters.unassigned}
+            data-alert={unassignedCount > 0 || undefined}
+            data-empty={unassignedCount === 0 || undefined}
+            onClick={() => changeFilters({ unassigned: !filters.unassigned })}
+          >
+            <span>Без исполнителя</span>
+            <b>{unassignedCount}</b>
+          </button>
+        </div>
+        <div
+          className="dashboard-status-actions"
+          ref={setMobileActions}
+          role="group"
+          aria-label="Действия главной"
+        />
       </div>
 
       <div className="dash-layout">

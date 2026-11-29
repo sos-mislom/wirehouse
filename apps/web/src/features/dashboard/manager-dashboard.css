@@ -8,6 +8,33 @@
 }
 
 /* ---------- Строка статусов ---------- */
+.dashboard-status-actions {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .dashboard-status-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .dashboard-status-toolbar > .dash-status {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .dashboard-status-actions:has(> .mvp-actions > *) {
+    display: block;
+    flex: 0 0 auto;
+  }
+  .dashboard-status-actions > .mvp-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+}
 .dashboard-workspace .dash-status {
   display: flex;
   flex-wrap: wrap;
