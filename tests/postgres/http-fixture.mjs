@@ -4,7 +4,8 @@ import {once} from "node:events";
 import {postgresFixture} from "./helpers.mjs";
 import {createFixtureAccessToken} from "../session-fixtures.mjs";
 
-export async function startBusinessHttp(t,f,{env={}}={}) {
+export async function startBusinessHttp(t,f,{env={},startupTimeoutMs=30000}={}) {
+ if(!Number.isSafeInteger(startupTimeoutMs)||startupTimeoutMs<1000||startupTimeoutMs>120000)throw Error('Bounded HTTP fixture startup timeout required');
  const pg=await postgresFixture(f.db.data),secret="owned-business-http-fixture-secret-20261129";
  const socket=net.createServer().listen(0,"127.0.0.1");await once(socket,"listening");
  const port=socket.address().port;await new Promise(r=>socket.close(r));
@@ -13,7 +14,7 @@ export async function startBusinessHttp(t,f,{env={}}={}) {
  t.after(async()=>{if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,"exit");}await pg.cleanup();});
  const base=`http://127.0.0.1:${port}`;
  const startedAt=Date.now();let attempts=0,lastHealthStatus=null,lastHealthError=null;
- for(let ready=false,deadline=startedAt+30000;!ready;){
+ for(let ready=false,deadline=startedAt+startupTimeoutMs;!ready;){
   if(child.exitCode!==null||child.signalCode!==null||Date.now()>deadline)throw Error('HTTP fixture startup failed '+JSON.stringify({pid:child.pid,port,exitCode:child.exitCode,signalCode:child.signalCode,elapsedMs:Date.now()-startedAt,attempts,lastHealthStatus,lastHealthError,stdoutOrStderrPresent:Boolean(logs)}));
   attempts++;
   ready=await fetch(base+"/health",{signal:AbortSignal.timeout(Math.min(1500,Math.max(1,deadline-Date.now())))})

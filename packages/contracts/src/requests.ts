@@ -390,6 +390,16 @@ export const requestContracts: {
   },
   {
     method: "POST",
+    path: /^\/api\/auth\/tenant\/password-login$/,
+    schema: z.strictObject({ phone, password: z.string().min(1).max(256), client: authClientInput.optional() }),
+  },
+  {
+    method: "POST",
+    path: /^\/api\/auth\/tenant\/verify-password-2fa$/,
+    schema: z.strictObject({ mfaToken: z.string().min(1).max(1000), code: otp }),
+  },
+  {
+    method: "POST",
     path: /^\/api\/auth\/tenant\/verify-otp$/,
     schema: z.strictObject({ phone, otp,client:authClientInput.optional() }),
   },

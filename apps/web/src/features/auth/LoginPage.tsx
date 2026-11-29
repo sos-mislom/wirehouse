@@ -10,7 +10,20 @@ import { Button, Input } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { LoginSitePlan } from "./LoginSitePlan";
 import { getAccessToken } from "../../api/session";
+import { useEffect, useState, type FormEvent } from "react";
+import { apiRequest } from "../../api/client";
+import {
+  acceptAuthentication,
+  authClientDescriptor,
+  waitForAuthenticationIdle,
+  type AuthEnvelope,
+} from "../../api/session";
 export function LoginPage() {
+  const [tenantPasswordMode, setTenantPasswordMode] = useState(false);
+  const [tenantPassword, setTenantPassword] = useState("");
+  const [tenantPasswordBusy, setTenantPasswordBusy] = useState(false);
+  const [tenantPasswordMfa, setTenantPasswordMfa] = useState("");
+  const [tenantPasswordCode, setTenantPasswordCode] = useState("");
   const {
     session,
     overview,
@@ -48,6 +61,53 @@ export function LoginPage() {
     totpSetup,
   } = useWorkspaceContext();
 
+  useEffect(() => {
+    setTenantPasswordMode(false);
+    setTenantPassword("");
+    setTenantPasswordMfa("");
+    setTenantPasswordCode("");
+  }, [authMode, tenantConnectionOpen]);
+
+  async function tenantPasswordLogin(event: FormEvent) {
+    event.preventDefault();
+    if (tenantPasswordBusy) return;
+    setTenantPasswordBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await waitForAuthenticationIdle();
+      const result = tenantPasswordMfa
+        ? await apiRequest<AuthEnvelope>(
+            "/api/auth/tenant/verify-password-2fa",
+            {
+              method: "POST",
+              body: { mfaToken: tenantPasswordMfa, code: tenantPasswordCode },
+            },
+          )
+        : await apiRequest<
+            AuthEnvelope | { mfaRequired: true; mfaToken: string }
+          >("/api/auth/tenant/password-login", {
+            method: "POST",
+            body: {
+              phone: tenantForm.phone,
+              password: tenantPassword,
+              client: authClientDescriptor(),
+            },
+          });
+      setTenantPassword("");
+      if ("mfaRequired" in result) {
+        setTenantPasswordMfa(result.mfaToken);
+        return;
+      }
+      await acceptAuthentication(result);
+      await hydrateSession(result.token);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Не удалось войти");
+    } finally {
+      setTenantPasswordBusy(false);
+    }
+  }
+
   return (
     <main className="auth-shell auth-shell--mvp">
       <LoginSitePlan />
@@ -69,7 +129,9 @@ export function LoginPage() {
               ? "Подключить мессенджер"
               : authMode === "staff"
                 ? t.auth.staffTitle
-                : "Вход по телефону"}
+                : tenantPasswordMode
+                  ? "Вход с паролем"
+                  : "Вход по телефону"}
           </p>
         </div>
 
@@ -311,7 +373,11 @@ export function LoginPage() {
             <form
               className="auth-form"
               onSubmit={
-                tenantOtpRequested ? handleTenantVerify : handleTenantOtpRequest
+                tenantPasswordMode
+                  ? tenantPasswordLogin
+                  : tenantOtpRequested
+                    ? handleTenantVerify
+                    : handleTenantOtpRequest
               }
             >
               <label>
@@ -321,12 +387,38 @@ export function LoginPage() {
                   type="tel"
                   autoComplete="tel"
                   required
+                  readOnly={tenantPasswordMode && Boolean(tenantPasswordMfa)}
                   placeholder="+7 999 123-45-67"
                   onChange={handleFieldChange(setTenantForm)}
                   value={tenantForm.phone}
                 />
               </label>
-              {tenantOtpRequested ? (
+              {tenantPasswordMode ? (
+                <label>
+                  <span>
+                    {tenantPasswordMfa ? t.auth.mfaCode : t.auth.password}
+                  </span>
+                  <Input
+                    name={tenantPasswordMfa ? "code" : "password"}
+                    type={tenantPasswordMfa ? "text" : "password"}
+                    autoComplete={
+                      tenantPasswordMfa ? "one-time-code" : "current-password"
+                    }
+                    inputMode={tenantPasswordMfa ? "numeric" : undefined}
+                    pattern={tenantPasswordMfa ? "[0-9]{6}" : undefined}
+                    maxLength={tenantPasswordMfa ? 6 : 256}
+                    required
+                    value={
+                      tenantPasswordMfa ? tenantPasswordCode : tenantPassword
+                    }
+                    onChange={(event) =>
+                      tenantPasswordMfa
+                        ? setTenantPasswordCode(event.target.value)
+                        : setTenantPassword(event.target.value)
+                    }
+                  />
+                </label>
+              ) : tenantOtpRequested ? (
                 <label>
                   <span>{t.auth.otp}</span>
                   <Input
@@ -345,20 +437,46 @@ export function LoginPage() {
                 variant="primary"
                 className="primary-button"
                 disabled={
-                  busyAction === "tenant-request" ||
-                  busyAction === "tenant-verify" ||
-                  !tenantOnboarding?.channels.some((channel) => channel.enabled)
+                  tenantPasswordMode
+                    ? tenantPasswordBusy
+                    : busyAction === "tenant-request" ||
+                      busyAction === "tenant-verify" ||
+                      !tenantOnboarding?.channels.some(
+                        (channel) => channel.enabled,
+                      )
                 }
                 type="submit"
               >
-                {tenantOtpRequested ? t.auth.verifyOtp : t.auth.requestOtp}
+                {tenantPasswordMode
+                  ? tenantPasswordMfa
+                    ? t.auth.verifyMfa
+                    : t.auth.signIn
+                  : tenantOtpRequested
+                    ? t.auth.verifyOtp
+                    : t.auth.requestOtp}
               </Button>
-              {!tenantOtpRequested && (
+              {!tenantPasswordMode && !tenantOtpRequested && (
                 <p className="auth-delivery-hint">
                   Код придёт в подключённый Telegram или VK.
                 </p>
               )}
             </form>
+            <Button
+              variant="text"
+              type="button"
+              className="text-button"
+              disabled={tenantPasswordBusy}
+              onClick={() => {
+                setTenantPasswordMode((value) => !value);
+                setTenantPassword("");
+                setTenantPasswordMfa("");
+                setTenantPasswordCode("");
+                setError("");
+                setNotice("");
+              }}
+            >
+              {tenantPasswordMode ? "Получить код" : "Войти с паролем"}
+            </Button>
             <div className="auth-connect-link">
               <span>Впервые здесь?</span>
               <Button

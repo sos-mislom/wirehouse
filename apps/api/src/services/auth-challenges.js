@@ -36,7 +36,12 @@ export function createAuthChallenges({
         "MFA_CODE_REUSED",
       );
   };
-  const createMfaChallenge = (user, client, { enroll = false } = {}) => {
+  const createMfaChallenge = (
+    user,
+    client,
+    { enroll = false, loginPurpose = "login" } = {},
+  ) => {
+    if (!["login", "tenant-password"].includes(loginPurpose)) throw failure();
     const token = crypto.randomUUID(),
       secret = enroll ? generateTotpSecret() : null;
     if (enroll) db.setUserTotpPending(user.id, secret);
@@ -45,7 +50,7 @@ export function createAuthChallenges({
       {
         userId: user.id,
         client,
-        purpose: enroll ? "enroll" : "login",
+        purpose: enroll ? "enroll" : loginPurpose,
         secret,
         attempts: 0,
         expiresAt: new Date(

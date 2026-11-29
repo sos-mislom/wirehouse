@@ -55,6 +55,57 @@ export function createAuthRoutes({
         authSessions.transport.configureCors(request, response);
         if (method !== "GET") authSessions.transport.assertOrigin(request);
       }
+      if (method === "POST" && path === "/api/auth/tenant/password-login") {
+        const body = await parseJsonBody(request),
+          phone = normalizePhoneKey(body.phone);
+        await authSessions.rateLimit(
+          request,
+          "tenant-password-login",
+          phone,
+          body.client,
+        );
+        const candidates = db.data.users.filter(
+          (user) =>
+            user.role === "tenant" &&
+            user.is_active === 1 &&
+            normalizePhoneKey(user.phone) === phone,
+        );
+        const user = candidates.length === 1 ? candidates[0] : null;
+        if (!user || !verifyPassword(body.password, user.password_hash))
+          throw new AuthPolicyError(
+            "Неверный телефон или пароль",
+            401,
+            "INVALID_CREDENTIALS",
+          );
+        if (user.totp_enabled) {
+          ok(
+            response,
+            authChallenges.createMfaChallenge(user, body.client, {
+              loginPurpose: "tenant-password",
+            }),
+          );
+          return true;
+        }
+        await signIn(request, response, user, body.client);
+        return true;
+      }
+      if (method === "POST" && path === "/api/auth/tenant/verify-password-2fa") {
+        const body = await parseJsonBody(request);
+        await authSessions.rateLimit(request, "mfa-verify", body.mfaToken, null);
+        const result = await authChallenges.verifyMfaChallenge(
+          body.mfaToken,
+          body.code,
+          "tenant-password",
+        );
+        if (result.user.role !== "tenant")
+          throw new AuthPolicyError(
+            "Вход недоступен",
+            401,
+            "INVALID_CREDENTIALS",
+          );
+        await signIn(request, response, result.user, result.client, true);
+        return true;
+      }
       if (method === "POST" && path === "/api/auth/staff/login") {
         const body = await parseJsonBody(request);
         await authSessions.rateLimit(
