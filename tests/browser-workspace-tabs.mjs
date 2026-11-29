@@ -73,13 +73,23 @@ test(
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    t.after(() => new Promise((resolve) => server.close(resolve)));
-    const browser = await chromium.launch();
-    t.after(() => browser.close());
+    let browser;
+    t.after(async () => {
+      try {
+        await browser?.close();
+      } finally {
+        server.closeAllConnections();
+        await new Promise((resolve, reject) =>
+          server.close((error) => error ? reject(error) : resolve()),
+        );
+      }
+    }, { timeout: 15000 });
+    browser = await chromium.launch();
     const page = await browser.newPage({
       locale: "ru-RU",
       reducedMotion: "reduce",
     });
+    page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const address = `http://127.0.0.1:${server.address().port}`;

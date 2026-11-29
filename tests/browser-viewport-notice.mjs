@@ -14,12 +14,6 @@ test(
     const base = path.resolve(".local/viewport-notice-tests");
     fs.mkdirSync(base, { recursive: true });
     const directory = fs.mkdtempSync(path.join(base, "run-"));
-    t.after(() => {
-      assert.ok(
-        fs.realpathSync(directory).startsWith(fs.realpathSync(base) + path.sep),
-      );
-      fs.rmSync(directory, { recursive: true, force: true });
-    });
     fs.writeFileSync(
       path.join(directory, "index.html"),
       '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.jsx"></script>',
@@ -90,13 +84,27 @@ test(
       });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    t.after(() => new Promise((r) => server.close(r)));
-    const browser = await chromium.launch();
-    t.after(() => browser.close());
+    let browser;
+    t.after(async () => {
+      try {
+        await browser?.close();
+      } finally {
+        server.closeAllConnections();
+        await new Promise((resolve, reject) =>
+          server.close((error) => error ? reject(error) : resolve()),
+        );
+        assert.ok(
+          fs.realpathSync(directory).startsWith(fs.realpathSync(base) + path.sep),
+        );
+        fs.rmSync(directory, { recursive: true, force: true });
+      }
+    }, { timeout: 15000 });
+    browser = await chromium.launch();
     const page = await browser.newPage({
         viewport: { width: 320, height: 800 },
       }),
       errors = [];
+    page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.getByRole("textbox", { name: "Сообщение" }).waitFor();
