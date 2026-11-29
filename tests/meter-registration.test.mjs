@@ -20,6 +20,27 @@ import {
   readingsWorkspace,
 } from "../apps/api/src/domain/readings.js";
 import { requestContracts } from "../packages/contracts/src/requests.ts";
+import { applySourceLifecycle } from "../apps/api/src/domain/accounting-lifecycle.js";
+
+test("Source retirement hides a meter from new-reading choices while retaining its canonical and historical identity", () => {
+  const f=meterRegistrationFixture();
+  try {
+    const meter=saveOperation(f.db,f.manager,'meters',null,meterInput(f));
+    const link=f.db.data.external_links.find(row=>row.entityType==='meters'&&row.localId===meter.id);
+    const canonical=structuredClone(f.db.getById('meters',meter.id));
+    const current=()=>readingsWorkspace(f.db,f.manager).meters.find(row=>row.id===meter.id);
+    applySourceLifecycle(link,{deleted:true});
+    assert.equal(current().active,false);
+    assert.equal(getOperations(f.db,f.manager).meters.find(row=>row.id===meter.id).active,false);
+    assert.deepEqual(f.db.getById('meters',meter.id),canonical);
+    assert.equal(readingsWorkspace(f.db,f.manager).meters.filter(row=>row.active).some(row=>row.id===meter.id),false);
+    applySourceLifecycle(link,{deleted:false});assert.equal(current().active,true);
+    const property=f.db.data.external_links.find(row=>row.entityType==='properties'&&row.localId===meter.propertyId);
+    applySourceLifecycle(property,{deleted:true});assert.equal(current().active,false);
+    property.syncMode='reference';assert.equal(current().active,true);
+    assert.deepEqual(f.db.getById('meters',meter.id),canonical);
+  } finally {f.cleanup();}
+});
 
 test("New source-bound meters queue one validated registration and expose only delivery metadata", () => {
   const f = meterRegistrationFixture();

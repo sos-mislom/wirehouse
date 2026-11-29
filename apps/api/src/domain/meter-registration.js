@@ -3,6 +3,7 @@ import { parseDto } from "../http/body.js";
 import { meterExchangeInput } from "../../../../packages/contracts/src/accounting.ts";
 import { requireContext } from "./context-access.js";
 import { nativeConfirmedReading } from "./meter-baseline.js";
+import { sourceContextDeactivated } from "./accounting-lifecycle.js";
 import {
   businessError,
   requiredRecord,
@@ -35,6 +36,7 @@ export function meterIntegration(db, meter) {
     );
   return {
     ...meter,
+    active: Boolean(meter.active) && !sourceContextDeactivated(db, { meterId: meter.id }),
     integrationStatus:
       registration?.status ?? (links.length ? "linked" : "local"),
     registrationId: registration?.id ?? null,
