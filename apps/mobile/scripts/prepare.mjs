@@ -43,10 +43,10 @@ if (googleServices) {
   const clients = JSON.parse(fs.readFileSync(googleServices, "utf8")).client;
   if (
     !clients?.some(
-      (c) => c.client_info?.android_client_info?.package_name === appId,
+      (c) => c.client_info?.android_client_info?.package_name === identity.applicationId,
     )
   )
-    throw Error(`${googleServices} has no Android app ${appId}`);
+    throw Error(`${googleServices} has no Android app ${identity.applicationId}`);
 }
 const pushPlatforms = [
   ...(googleServices ? ["android"] : []),

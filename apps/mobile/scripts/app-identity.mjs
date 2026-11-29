@@ -5,6 +5,12 @@ export function mobileAppIdentity(env = process.env, platform = "android") {
   if (!["", "0", "1"].includes(flag))
     throw Error("Invalid WAREHOUSE_MOBILE_QA flag");
   const qa = flag === "1";
+  const pushFlag = env.WAREHOUSE_QA_PUSH ?? "";
+  if (!["", "0", "1"].includes(pushFlag))
+    throw Error("Invalid WAREHOUSE_QA_PUSH flag");
+  const qaPush = pushFlag === "1";
+  if (qaPush && (!qa || !env.WAREHOUSE_GOOGLE_SERVICES_JSON))
+    throw Error("Explicit QA push requires the QA app and its Android Firebase configuration");
   if (qa) {
     const origin = new URL(env.VITE_WAREHOUSE_API_BASE_URL ?? "");
     if (
@@ -17,11 +23,11 @@ export function mobileAppIdentity(env = process.env, platform = "android") {
       origin.pathname !== "/" ||
       origin.search ||
       origin.hash ||
-      env.WAREHOUSE_GOOGLE_SERVICES_JSON ||
+      (env.WAREHOUSE_GOOGLE_SERVICES_JSON && !qaPush) ||
       env.WAREHOUSE_IOS_PUSH === "1"
     )
       throw Error(
-        "QA application requires Android, a local development origin and no push-provider configuration",
+        "QA application requires Android, a local development origin and explicitly enabled QA push",
       );
   }
   return {

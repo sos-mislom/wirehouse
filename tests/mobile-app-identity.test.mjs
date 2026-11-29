@@ -69,3 +69,17 @@ test("QA/public re-preparation preserves native plugin namespace and restores al
   assert.match(release, /prepared\.qa/);
   assert.match(release, /prepared\.appId !== "ru\.skladkontur\.app"/);
 });
+
+test("QA push is separately opted in and never changes public/iOS or origin isolation", () => {
+  const allowed={...qa,WAREHOUSE_QA_PUSH:'1',WAREHOUSE_GOOGLE_SERVICES_JSON:'private-qa-config'};
+  assert.equal(mobileAppIdentity(allowed).applicationId,'ru.skladkontur.qa');
+  for(const overrides of [
+    {WAREHOUSE_MOBILE_QA:'0'},
+    {WAREHOUSE_GOOGLE_SERVICES_JSON:''},
+    {WAREHOUSE_IOS_PUSH:'1'},
+    {VITE_WAREHOUSE_API_BASE_URL:'https://production.invalid'},
+    {WAREHOUSE_MOBILE_DEV_HTTP:'0'},
+    {WAREHOUSE_QA_PUSH:'true'},
+  ])assert.throws(()=>mobileAppIdentity({...allowed,...overrides}));
+  assert.throws(()=>mobileAppIdentity(allowed,'ios'));
+});
