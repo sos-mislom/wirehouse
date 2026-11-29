@@ -4,6 +4,7 @@ import {
   type RealtimeCursor,
 } from "../../../../packages/contracts/src/realtime.ts";
 import type { QueryClient } from "./query-client";
+import { newRequestTrace, wireApiPath } from "../api/request-trace";
 
 export function connectRealtime({
   token,
@@ -18,6 +19,7 @@ export function connectRealtime({
   checkpoint: (signal: AbortSignal) => Promise<{ cursor: RealtimeCursor }>;
   unauthorized: () => void;
 }) {
+  const traceId = newRequestTrace();
   let stopped = false,
     ws: WebSocket | undefined,
     cursor: RealtimeCursor | undefined;
@@ -73,7 +75,10 @@ export function connectRealtime({
   };
   const connect = () => {
     if (stopped) return;
-    const current = new WebSocket(url);
+    const target = new URL(url, location.href);
+    target.pathname = wireApiPath(target.pathname);
+    target.searchParams.set("trace_id", traceId);
+    const current = new WebSocket(target.toString());
     ws = current;
     handshake = setTimeout(() => current.close(), 10000);
     let ready = false;

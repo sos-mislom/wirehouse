@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { tables } from "./schema.js";
+import { currentRequestTrace } from "../http/request-trace.js";
 // Authentication material and upload contents must never be copied to history.
 const excluded = new Set([
   "audit_log",
@@ -42,7 +43,11 @@ function safe(value) {
 export function appendAudit(
   before,
   after,
-  { actor = null, requestId = crypto.randomUUID(), source = "system" } = {},
+  {
+    actor = null,
+    requestId = currentRequestTrace()?.requestId ?? crypto.randomUUID(),
+    source = "system",
+  } = {},
 ) {
   for (const [entityType, rows] of Object.entries(after)) {
     if (excluded.has(entityType)) continue;
@@ -72,6 +77,9 @@ export function appendAudit(
           before: safe(old ?? null),
           after: safe(next ?? null),
           requestId,
+          ...(currentRequestTrace()
+            ? { trace_id: currentRequestTrace().traceId }
+            : {}),
           source,
         },
         createdAt: new Date().toISOString(),

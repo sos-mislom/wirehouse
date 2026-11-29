@@ -1,4 +1,5 @@
 import type { ApiErrorDto } from "../../../../packages/contracts/src/requests.ts";
+import type { ErrorCorrelation } from "./request-trace";
 
 const fieldLabels: Record<string, string> = {
   title: "Тема",
@@ -35,18 +36,40 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fields: ApiErrorDto["fields"];
+  readonly requestId?: string;
+  readonly traceId?: string;
   constructor(
     message: string,
     status: number,
     code: string,
     fields: ApiErrorDto["fields"] = [],
     cause?: unknown,
+    correlation: ErrorCorrelation = {},
   ) {
-    super(message, cause === undefined ? undefined : { cause });
+    const reference = correlation.requestId ?? correlation.traceId;
+    super(
+      reference ? `${message}\nКод обращения: ${reference}` : message,
+      cause === undefined ? undefined : { cause },
+    );
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.requestId = correlation.requestId;
+    this.traceId = correlation.traceId;
   }
+}
+
+export function withErrorCorrelation(error: unknown, traceId: string) {
+  return error instanceof ApiError && !error.requestId && !error.traceId
+    ? new ApiError(
+        error.message,
+        error.status,
+        error.code,
+        error.fields,
+        error,
+        { traceId },
+      )
+    : error;
 }
 
 export class RequestCancelledError extends Error {

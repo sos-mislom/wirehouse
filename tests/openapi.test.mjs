@@ -140,7 +140,35 @@ test("Authentication, source exchange, signed links and idempotency describe dis
       "/api/integrations/accounting/{id}/messages"
     ].post.parameters.some((p) => p.name === "Idempotency-Key"),
   );
-  assert.ok(Object.keys(spec.paths).every((p) => !p.startsWith("/api/v1/")));
+  assert.equal(spec.info.version, "v1");
+  assert.equal(
+    spec["x-version-policy"].incompatibleChangesRequireNewVersion,
+    true,
+  );
+  assert.equal(spec["x-version-policy"].legacyRemovalDate, null);
+  for (const [p, methods] of Object.entries(spec.paths)) {
+    if (!p.startsWith("/api/") || p.startsWith("/api/v1/")) continue;
+    for (const [method, canonical] of Object.entries(methods)) {
+      const alias = spec.paths[p.replace(/^\/api\//, "/api/v1/")]?.[method];
+      assert.ok(alias, `${method} ${p}`);
+      assert.equal(alias["x-canonical-path"], p);
+      assert.deepEqual(alias.security, canonical.security);
+      assert.deepEqual(alias.parameters, canonical.parameters);
+      assert.deepEqual(alias.requestBody, canonical.requestBody);
+      assert.deepEqual(alias.responses, canonical.responses);
+      assert.notEqual(alias.operationId, canonical.operationId);
+    }
+  }
+  assert.ok(!Object.keys(spec.paths).some((p) => p.startsWith("/api/v2/")));
+  assert.equal(spec["x-realtime"].versionedPath, "/api/v1/realtime");
+  assert.equal(
+    spec.components.responses.Forbidden.headers["X-Request-ID"].$ref,
+    "#/components/headers/RequestId",
+  );
+  assert.equal(
+    spec.components.schemas.ApiError.properties.requestId.format,
+    "uuid",
+  );
   assert.ok(!JSON.stringify(spec).includes("92.118.115.96"));
 });
 
