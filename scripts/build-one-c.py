@@ -78,19 +78,32 @@ def field(kind, name, field_type, path):
     return f'<{kind} uuid="{uid(path + name)}"><Properties><Name>{name}</Name><Synonym/><Comment/><Type>{types[field_type]}</Type><FillChecking>DontCheck</FillChecking></Properties></{kind}>'
 
 
-def generate(target, *, native_transport=False):
+def generate(target, *, native_transport=False, rental_period_boundary_metadata=None):
+    boundary = None
+    version = VERSION
+    if rental_period_boundary_metadata is not None:
+        if not native_transport:
+            raise ValueError('Rental boundary profile requires native transport')
+        import sys
+        sys.path.insert(0, str(ROOT / 'integrations/one-c'))
+        from rental_boundary_patch import prepare, VERSION as RENTAL_VERSION
+        boundary = prepare(rental_period_boundary_metadata, ROOT / 'integrations/one-c/src/RentalReadingBoundary.patch.bsl')
+        version = RENTAL_VERSION
     registers = {**REGISTERS, **TRANSPORT_REGISTERS} if native_transport else REGISTERS
     children = '<Role>WH_Integration</Role><CommonModule>WH_Exchange</CommonModule>' + ''.join(f'<InformationRegister>{name}</InformationRegister>' for name in REGISTERS)
     if native_transport:
         children += ''.join(f'<InformationRegister>{name}</InformationRegister>' for name in TRANSPORT_REGISTERS)
         children += '<Role>WH_ExchangeOperator</Role><Role>WH_ExchangeAdmin</Role><CommonModule>WH_TransportSecrets</CommonModule><CommonModule>WH_TransportSetup</CommonModule><CommonModule>WH_Transport</CommonModule><CommonModule>WH_ExchangeUI</CommonModule><ScheduledJob>WH_AccountingExchange</ScheduledJob><DataProcessor>WH_ExchangeConsole</DataProcessor>'
+    if boundary:
+        from rental_boundary_patch import DOCUMENT
+        children += '<Document>' + DOCUMENT + '</Document>'
     classes = ['9cd510cd-abfc-11d4-9434-004095e12fc7', '9fcd25a0-4822-11d4-9414-008048da11f9', 'e3687481-0a87-462c-a166-9f34594f9bba', '9de14907-ec23-4a07-96f0-85521cb6b53b', '51f2d5d8-ea4d-4064-8892-82951750031e', 'e68182ea-4237-4383-967f-90c1e3370bc7', 'fb282519-d103-4dd3-bc12-cb271d631dfc']
     internal = ''.join(f'<xr:ContainedObject><xr:ClassId>{value}</xr:ClassId><xr:ObjectId>{uid(value)}</xr:ObjectId></xr:ContainedObject>' for value in classes)
     config = f'''<Configuration uuid="{uid('Configuration')}"><InternalInfo>{internal}</InternalInfo><Properties>
 <ObjectBelonging>Adopted</ObjectBelonging><Name>WirehouseExchange</Name><Synonym/><Comment/>
 <ConfigurationExtensionPurpose>AddOn</ConfigurationExtensionPurpose><KeepMappingToExtendedConfigurationObjectsByIDs>true</KeepMappingToExtendedConfigurationObjectsByIDs>
 <NamePrefix>WH_</NamePrefix><ConfigurationExtensionCompatibilityMode>Version8_3_27</ConfigurationExtensionCompatibilityMode>
-<DefaultRunMode>ManagedApplication</DefaultRunMode><ScriptVariant>English</ScriptVariant><Vendor>Wirehouse</Vendor><Version>{VERSION}</Version>
+<DefaultRunMode>ManagedApplication</DefaultRunMode><ScriptVariant>English</ScriptVariant><Vendor>Wirehouse</Vendor><Version>{version}</Version>
 </Properties><ChildObjects>{children}</ChildObjects></Configuration>'''
     save(target / 'Configuration.xml', HEADER + config + '</MetaDataObject>')
     role = f'<Role uuid="{uid("WH_Integration")}"><Properties><Name>WH_Integration</Name><Synonym/><Comment/></Properties></Role>'
@@ -108,7 +121,12 @@ def generate(target, *, native_transport=False):
         sources.append('NativeDocuments.bsl')
     if native_transport:
         sources.append('TransportInstall.bsl')
-    save(target / 'CommonModules/WH_Exchange/Ext/Module.bsl', '\n'.join((ROOT / 'integrations/one-c/src' / name).read_text(encoding='utf-8-sig') for name in sources))
+    common_source = '\n'.join((ROOT / 'integrations/one-c/src' / name).read_text(encoding='utf-8-sig') for name in sources)
+    if boundary:
+        common_source = boundary.common_module(common_source)
+        save(target / f'Documents/{DOCUMENT}.xml', boundary.document_xml(HEADER, uid))
+        save(target / f'Documents/{DOCUMENT}/Ext/ObjectModule.bsl', boundary.object_module())
+    save(target / 'CommonModules/WH_Exchange/Ext/Module.bsl', common_source)
     for name, (dimensions, resources) in registers.items():
         generated = ''
         for category in ['Record', 'Manager', 'Selection', 'List', 'RecordSet', 'RecordKey', 'RecordManager']:
@@ -192,9 +210,13 @@ def main():
     parser.add_argument('--platform', type=Path)
     parser.add_argument('--skip-check', action='store_true', help='Skip the whole-configuration checker; native runtime tests are still required')
     parser.add_argument('--native-transport', action='store_true', help='Add the reviewed native scheduled/manual transport; disabled until explicitly provisioned')
+    parser.add_argument('--rental-period-boundary-metadata', type=Path, help='Opt into rental-only 0.4.2 from the exact local vendor XML/BSL export; default remains BP-compatible 0.4.1')
     args = parser.parse_args()
     args.output = args.output.resolve()
-    generate(args.output / 'extension-src', native_transport=args.native_transport)
+    generate(args.output / 'extension-src', native_transport=args.native_transport, rental_period_boundary_metadata=args.rental_period_boundary_metadata)
+    version = VERSION
+    if args.rental_period_boundary_metadata is not None:
+        from rental_boundary_patch import VERSION as version
     if not args.database:
         print('Generated extension metadata:', args.output / 'extension-src')
         return
@@ -217,7 +239,7 @@ def main():
         ('load', ['/LoadConfigFromFiles', str(args.output / 'extension-src'), '-Extension', 'WirehouseExchange']),
         ('update', ['/UpdateDBCfg', '-Extension', 'WirehouseExchange']),
         ('check', ['/CheckConfig', '-Extension', 'WirehouseExchange', '-ExternalConnection', '-Server']),
-        ('dump', ['/DumpCfg', str(args.output / f'WirehouseExchange-{VERSION}.cfe'), '-Extension', 'WirehouseExchange']),
+        ('dump', ['/DumpCfg', str(args.output / f'WirehouseExchange-{version}.cfe'), '-Extension', 'WirehouseExchange']),
     ]
     for step, flags in steps:
         if step == 'check' and args.skip_check:
@@ -232,7 +254,7 @@ def main():
             print(log.read_text(encoding='utf-8-sig') if log.exists() else 'No diagnostic log')
             parser.exit(run.returncode, f'1C {step} failed; see {log}\n')
         print(f'1C {step}: OK')
-    print('Built:', args.output / f'WirehouseExchange-{VERSION}.cfe')
+    print('Built:', args.output / f'WirehouseExchange-{version}.cfe')
 
 
 if __name__ == '__main__':
