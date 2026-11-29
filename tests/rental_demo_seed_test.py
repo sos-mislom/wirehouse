@@ -64,6 +64,16 @@ class SeedPlanTests(unittest.TestCase):
         self.assertEqual(len(current), 3)
         self.assertTrue(all(item["postedOn"] == self.dataset["asOf"] and item["endsOn"] > item["postedOn"] for item in current))
 
+    def test_cfe_account_open_ended_date_remains_json_null(self):
+        seed = MODULE.build_seed(self.dataset, self.plan, tranche="medium")
+        class Receipt:
+            data = {"entries": {row["key"]: {"status": "created", "nativeId": row["logicalId"]} for row in seed["rows"]}}
+        mappings = MODULE.resolved_mappings(seed, self.dataset, self.plan, Receipt())
+        accounts = [account for source in mappings["profiles"] for account in source["mapping"]["accounts"]]
+        self.assertEqual(len(accounts), 14)
+        self.assertEqual(sum(account["validTo"] is None for account in accounts), 12)
+        self.assertFalse(any(account["validTo"] == "" for account in accounts))
+
     def test_native_history_refuses_future_closed_contract_and_discontinuous_readings(self):
         for mutation, code in [
             (lambda d: d.update(asOf="2026-09-01"), "FUTURE_NATIVE_READING_NOT_ALLOWED"),
