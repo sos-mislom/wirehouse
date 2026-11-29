@@ -1442,7 +1442,7 @@ try {
       };
     });
     assert.ok(geometry.height >= (width < 760 ? 44 : 36));
-    assert.equal(geometry.width, 18);
+    assert.ok(Math.abs(geometry.width - 18) <= 0.01);
     assert.ok(
       geometry.offset >= 0 && geometry.offset <= 2,
       "Marker stays aligned with the first caption line",
