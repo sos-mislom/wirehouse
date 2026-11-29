@@ -19,7 +19,12 @@ const manifestFile = path.join(root, ".local/mobile/app/build-manifest.json");
 const prepared = fs.existsSync(manifestFile)
   ? JSON.parse(fs.readFileSync(manifestFile, "utf8"))
   : {};
-if (prepared.devHttp || !String(prepared.apiOrigin ?? "").startsWith("https:"))
+if (
+  prepared.qa ||
+  prepared.appId !== "ru.skladkontur.app" ||
+  prepared.devHttp ||
+  !String(prepared.apiOrigin ?? "").startsWith("https:")
+)
   throw Error(
     "This project was prepared for development (plain HTTP API). Run prepare.mjs android with the HTTPS CRM origin and without WAREHOUSE_MOBILE_DEV_HTTP first.",
   );

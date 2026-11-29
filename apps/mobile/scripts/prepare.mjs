@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { withAndroidImeResize } from "./android-insets.mjs";
+import { mobileAppIdentity, withAndroidIdentity } from "./app-identity.mjs";
 import {
   stripIosSecureSession,
   withIosSecureSession,
@@ -15,11 +16,12 @@ const root = path.resolve(
 );
 // One application for every mobile role. The bundle ID is permanent once the
 // app is published: changing it later creates a different store application.
-const appId = "ru.skladkontur.app",
-  appName = "Склад Контур",
-  platform = process.argv[2] ?? "android";
+const platform = process.argv[2] ?? "android";
 if (!["android", "ios"].includes(platform))
   throw Error("Usage: prepare.mjs android|ios");
+const identity = mobileAppIdentity(process.env, platform);
+const appId = identity.namespace,
+  appName = identity.appName;
 const knownRoles = ["tenant", "worker", "manager", "admin"];
 const roles = (process.env.WAREHOUSE_MOBILE_ROLES ?? "tenant,worker")
   .split(",")
@@ -241,7 +243,21 @@ if (platform === "android") {
 </manifest>
 `,
     );
-  fs.writeFileSync(manifestFile, manifest);
+  const stringsFile = path.join(
+    target,
+    "android/app/src/main/res/values/strings.xml",
+  );
+  const nativeIdentity = withAndroidIdentity(
+    {
+      gradle: fs.readFileSync(nativeVersionFile, "utf8"),
+      manifest,
+      strings: fs.readFileSync(stringsFile, "utf8"),
+    },
+    identity,
+  );
+  fs.writeFileSync(nativeVersionFile, nativeIdentity.gradle);
+  fs.writeFileSync(manifestFile, nativeIdentity.manifest);
+  fs.writeFileSync(stringsFile, nativeIdentity.strings);
 }
 if (platform === "ios") {
   // Remove our generated block before the existing AppDelegate push callbacks
@@ -390,7 +406,9 @@ fs.writeFileSync(
   JSON.stringify(
     {
       platform,
-      appId,
+      appId: identity.applicationId,
+      nativeNamespace: identity.namespace,
+      qa: identity.qa,
       roles,
       push: pushPlatforms,
       devHttp,
