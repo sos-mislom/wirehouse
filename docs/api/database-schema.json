@@ -1,0 +1,7424 @@
+{
+  "tables": [
+    {
+      "name": "account_statements",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_id",
+          "sql": "source_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "account_id",
+          "sql": "account_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "external_id",
+          "sql": "external_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "period",
+          "sql": "period",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "opening",
+          "sql": "opening",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "charged",
+          "sql": "charged",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "paid",
+          "sql": "paid",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "closing",
+          "sql": "closing",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "lines",
+          "sql": "lines",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "as_of",
+          "sql": "as_of",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "accounting_sources",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "environment",
+          "sql": "environment",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "token_hash",
+          "sql": "token_hash",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "last_error",
+          "sql": "last_error",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "last_run_id",
+          "sql": "last_run_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "last_seen_at",
+          "sql": "last_seen_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "last_successful_at",
+          "sql": "last_successful_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "announcements",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "content",
+          "sql": "content",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "tone",
+          "sql": "tone",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "audience",
+          "sql": "audience",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "published",
+          "sql": "published",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "expires_at",
+          "sql": "expires_at",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "audit_log",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "actor_id",
+          "sql": "actor_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "actor_name",
+          "sql": "actor_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "action",
+          "sql": "action",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "entity_type",
+          "sql": "entity_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "entity_id",
+          "sql": "entity_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "changes",
+          "sql": "changes",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "auth_challenges",
+      "columns": [
+        {
+          "name": "key",
+          "sql": "key",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "namespace",
+          "sql": "namespace",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "value",
+          "sql": "value",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "expires_at",
+          "sql": "expires_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "namespace",
+        "key"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "auth_device_blocks",
+      "columns": [
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "device_hash",
+          "sql": "device_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "blocked_at",
+          "sql": "blocked_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "user_id",
+        "device_hash"
+      ],
+      "createdIn": "024-auth-sessions.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "auth_mfa_counters",
+      "columns": [
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "secret_hash",
+          "sql": "secret_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "last_counter",
+          "sql": "last_counter",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "user_id",
+        "secret_hash"
+      ],
+      "createdIn": "024-auth-sessions.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "auth_rate_limits",
+      "columns": [
+        {
+          "name": "namespace",
+          "sql": "namespace",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "bucket_key",
+          "sql": "bucket_key",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "count",
+          "sql": "count",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "window_ends_at",
+          "sql": "window_ends_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "namespace",
+        "bucket_key"
+      ],
+      "createdIn": "024-auth-sessions.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "auth_refresh_receipts",
+      "columns": [
+        {
+          "name": "session_id",
+          "sql": "session_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "rotation_id",
+          "sql": "rotation_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "token_hash",
+          "sql": "token_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "response_ciphertext",
+          "sql": "response_ciphertext",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "expires_at",
+          "sql": "expires_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "session_id",
+        "rotation_id"
+      ],
+      "createdIn": "024-auth-sessions.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "auth_refresh_tokens",
+      "columns": [
+        {
+          "name": "token_hash",
+          "sql": "token_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "session_id",
+          "sql": "session_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "expires_at",
+          "sql": "expires_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "used_at",
+          "sql": "used_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "replaced_by_hash",
+          "sql": "replaced_by_hash",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "token_hash"
+      ],
+      "createdIn": "024-auth-sessions.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "auth_sessions",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "transport",
+          "sql": "transport",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "device_hash",
+          "sql": "device_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "device_label",
+          "sql": "device_label",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "last_seen_at",
+          "sql": "last_seen_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "expires_at",
+          "sql": "expires_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "mfa_verified_at",
+          "sql": "mfa_verified_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "revoked_at",
+          "sql": "revoked_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "revoke_reason",
+          "sql": "revoke_reason",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "024-auth-sessions.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "billing_invoices",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "lease_id",
+          "sql": "lease_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "period",
+          "sql": "period",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "rent_amount",
+          "sql": "rent_amount",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "variable_amount",
+          "sql": "variable_amount",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "total_amount",
+          "sql": "total_amount",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "due_date",
+          "sql": "due_date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "billing_payments",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "invoice_id",
+          "sql": "invoice_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "method",
+          "sql": "method",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "reference",
+          "sql": "reference",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "amount",
+          "sql": "amount",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "paid_at",
+          "sql": "paid_at",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "bot_link_codes",
+      "columns": [
+        {
+          "name": "hash",
+          "sql": "hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "phone",
+          "sql": "phone",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "channel",
+          "sql": "channel",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "expires_at",
+          "sql": "expires_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "hash"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "buildings",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "contractors",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "inn",
+          "sql": "inn",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "contact",
+          "sql": "contact",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "dispatch_rules",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "category",
+          "sql": "category",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "team_id",
+          "sql": "team_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "reviewer_id",
+          "sql": "reviewer_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "015-dispatch.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "document_links",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "document_id",
+          "sql": "document_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "entity_type",
+          "sql": "entity_type",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "entity_id",
+          "sql": "entity_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "phase",
+          "sql": "phase",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "revision",
+          "sql": "revision",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "entity_documents",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "category",
+          "sql": "category",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "stored_name",
+          "sql": "stored_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "storage_kind",
+          "sql": "storage_kind",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "mime_type",
+          "sql": "mime_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "url",
+          "sql": "url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "uploaded_by",
+          "sql": "uploaded_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "size_bytes",
+          "sql": "size_bytes",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "family_id",
+          "sql": "family_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "previous_version_id",
+          "sql": "previous_version_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "version_reason",
+          "sql": "version_reason",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source",
+          "sql": "source",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_id",
+          "sql": "source_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source_external_id",
+          "sql": "source_external_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source_version",
+          "sql": "source_version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "access_level",
+          "sql": "access_level",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "sha256",
+          "sql": "sha256",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "captured_at",
+          "sql": "captured_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "external_key",
+          "sql": "external_key",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "capture_local_time",
+          "sql": "capture_local_time",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source_payload_hash",
+          "sql": "source_payload_hash",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "issued_on",
+          "sql": "issued_on",
+          "type": "date",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "entrances",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "building_id",
+          "sql": "building_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "equipment",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "responsible_id",
+          "sql": "responsible_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "type",
+          "sql": "type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "serial_number",
+          "sql": "serial_number",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "specifications",
+          "sql": "specifications",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "photo_url",
+          "sql": "photo_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "cost",
+          "sql": "cost",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "warranty_until",
+          "sql": "warranty_until",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "estimates",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "contractor_id",
+          "sql": "contractor_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "submitted_by",
+          "sql": "submitted_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "approved_by",
+          "sql": "approved_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "rejection_reason",
+          "sql": "rejection_reason",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "lines",
+          "sql": "lines",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "total",
+          "sql": "total",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "approved_at",
+          "sql": "approved_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "exchange_inbox",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_id",
+          "sql": "source_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "message_id",
+          "sql": "message_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "sql": "kind",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "payload_hash",
+          "sql": "payload_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "error",
+          "sql": "error",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "correlation_id",
+          "sql": "correlation_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "payload",
+          "sql": "payload",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "result",
+          "sql": "result",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "attempts",
+          "sql": "attempts",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "next_attempt_at",
+          "sql": "next_attempt_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "exchange_outbox",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_id",
+          "sql": "source_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "message_id",
+          "sql": "message_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "sql": "kind",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "payload_hash",
+          "sql": "payload_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "error",
+          "sql": "error",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "correlation_id",
+          "sql": "correlation_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "payload",
+          "sql": "payload",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "result",
+          "sql": "result",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "attempts",
+          "sql": "attempts",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "next_attempt_at",
+          "sql": "next_attempt_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "external_links",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_id",
+          "sql": "source_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "entity_type",
+          "sql": "entity_type",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "external_id",
+          "sql": "external_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "local_id",
+          "sql": "local_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "payload_hash",
+          "sql": "payload_hash",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "sync_mode",
+          "sql": "sync_mode",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_snapshot",
+          "sql": "source_snapshot",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "master_entity_type",
+          "sql": "master_entity_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "master_local_id",
+          "sql": "master_local_id",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "floor_plans",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "image",
+          "sql": "image",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "markers",
+          "sql": "markers",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "floor_id",
+          "sql": "floor_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "kind",
+          "sql": "kind",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source_name",
+          "sql": "source_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "geometry",
+          "sql": "geometry",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "layers",
+          "sql": "layers",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "building_id",
+          "sql": "building_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "is_default",
+          "sql": "is_default",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "floors",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "entrance_id",
+          "sql": "entrance_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "number",
+          "sql": "number",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "idempotency_keys",
+      "columns": [
+        {
+          "name": "scope",
+          "sql": "scope",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "key",
+          "sql": "key",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "request_hash",
+          "sql": "request_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "headers",
+          "sql": "headers",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "body",
+          "sql": "body",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "scope",
+        "key"
+      ],
+      "createdIn": "017-idempotency-keys.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "import_approvals",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "template_id",
+          "sql": "template_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "file_name",
+          "sql": "file_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "mode",
+          "sql": "mode",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "content_base64",
+          "sql": "content_base64",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "requested_by",
+          "sql": "requested_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "requested_by_name",
+          "sql": "requested_by_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "decided_by",
+          "sql": "decided_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "batch_id",
+          "sql": "batch_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "summary",
+          "sql": "summary",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "rows",
+          "sql": "rows",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "report",
+          "sql": "report",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "decided_at",
+          "sql": "decided_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "import_batches",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "template_id",
+          "sql": "template_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "file_name",
+          "sql": "file_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "mode",
+          "sql": "mode",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by_name",
+          "sql": "created_by_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "rollback_error",
+          "sql": "rollback_error",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "rolled_back_by",
+          "sql": "rolled_back_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "summary",
+          "sql": "summary",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "rows",
+          "sql": "rows",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "operations",
+          "sql": "operations",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "rolled_back_at",
+          "sql": "rolled_back_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "lease_documents",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "lease_id",
+          "sql": "lease_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "file_name",
+          "sql": "file_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "stored_name",
+          "sql": "stored_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "document_category",
+          "sql": "document_category",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "mime_type",
+          "sql": "mime_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "uploaded_by",
+          "sql": "uploaded_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "uploaded_by_name",
+          "sql": "uploaded_by_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "size_bytes",
+          "sql": "size_bytes",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "lease_followups",
+      "columns": [
+        {
+          "name": "lease_id",
+          "sql": "lease_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "note",
+          "sql": "note",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "updated_by",
+          "sql": "updated_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "lease_id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "leases",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "contract_number",
+          "sql": "contract_number",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "stage",
+          "sql": "stage",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "start_date",
+          "sql": "start_date",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "end_date",
+          "sql": "end_date",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "rate_per_sqm",
+          "sql": "rate_per_sqm",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "deposit",
+          "sql": "deposit",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "indexation_pct",
+          "sql": "indexation_pct",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "maintenance_changes",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "actor_id",
+          "sql": "actor_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "sql": "reason",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "remark",
+          "sql": "remark",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "from_date",
+          "sql": "from_date",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "to_date",
+          "sql": "to_date",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "maintenance_plans",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "responsible_id",
+          "sql": "responsible_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "equipment_id",
+          "sql": "equipment_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "instructions",
+          "sql": "instructions",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "next_date",
+          "sql": "next_date",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "checklist",
+          "sql": "checklist",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "template_id",
+          "sql": "template_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "recurrence",
+          "sql": "recurrence",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "interval_count",
+          "sql": "interval_count",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "anchor_day",
+          "sql": "anchor_day",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "template_version",
+          "sql": "template_version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "lead_days",
+          "sql": "lead_days",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "end_date",
+          "sql": "end_date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "import_key",
+          "sql": "import_key",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "plan_year",
+          "sql": "plan_year",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "quantity",
+          "sql": "quantity",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "responsible_team_id",
+          "sql": "responsible_team_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "norm_hours",
+          "sql": "norm_hours",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "materials",
+          "sql": "materials",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "qualification",
+          "sql": "qualification",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "maintenance_templates",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "instructions",
+          "sql": "instructions",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "checklist",
+          "sql": "checklist",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "materials",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit",
+          "sql": "unit",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "price",
+          "sql": "price",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "meter_readings",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "period",
+          "sql": "period",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "meter_type",
+          "sql": "meter_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "value",
+          "sql": "value",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "previous_value",
+          "sql": "previous_value",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "tariff_rate",
+          "sql": "tariff_rate",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "consumption",
+          "sql": "consumption",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "charge_amount",
+          "sql": "charge_amount",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "recorded_at",
+          "sql": "recorded_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "meters",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "responsible_id",
+          "sql": "responsible_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "scope",
+          "sql": "scope",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "resource",
+          "sql": "resource",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "serial_number",
+          "sql": "serial_number",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "tariff",
+          "sql": "tariff",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "initial_value",
+          "sql": "initial_value",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "commissioned_on",
+          "sql": "commissioned_on",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "coefficient",
+          "sql": "coefficient",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "digits",
+          "sql": "digits",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "decimal_places",
+          "sql": "decimal_places",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "max_consumption",
+          "sql": "max_consumption",
+          "type": "numeric",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "notification_attempts",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "delivery_id",
+          "sql": "delivery_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "attempt_no",
+          "sql": "attempt_no",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "error_code",
+          "sql": "error_code",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "outcomes",
+          "sql": "outcomes",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "finished_at",
+          "sql": "finished_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "020-notification-controls.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "notification_deliveries",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "notification_id",
+          "sql": "notification_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "channel",
+          "sql": "channel",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "recipient_user_id",
+          "sql": "recipient_user_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "recipient_email",
+          "sql": "recipient_email",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "external_message_id",
+          "sql": "external_message_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "error",
+          "sql": "error",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "attempts",
+          "sql": "attempts",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "read_at",
+          "sql": "read_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "delivered_at",
+          "sql": "delivered_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "notification_events",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "type",
+          "sql": "type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "title",
+          "sql": "title",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "message",
+          "sql": "message",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "tone",
+          "sql": "tone",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "entity_type",
+          "sql": "entity_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "entity_id",
+          "sql": "entity_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "dedupe_key",
+          "sql": "dedupe_key",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "audience",
+          "sql": "audience",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "comment_id",
+          "sql": "comment_id",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "notification_preferences",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "category",
+          "sql": "category",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "push",
+          "sql": "push",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "email",
+          "sql": "email",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "user_id",
+        "category"
+      ],
+      "createdIn": "020-notification-controls.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "notification_reads",
+      "columns": [
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "notification_id",
+          "sql": "notification_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "read_at",
+          "sql": "read_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "user_id",
+        "notification_id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "operating_expenses",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "category",
+          "sql": "category",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "note",
+          "sql": "note",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "amount",
+          "sql": "amount",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "date",
+          "sql": "date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "otp_bindings",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "channel",
+          "sql": "channel",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "phone",
+          "sql": "phone",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "recipient_id",
+          "sql": "recipient_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "display_name",
+          "sql": "display_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "password_resets",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "code_hash",
+          "sql": "code_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "attempts",
+          "sql": "attempts",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "expires_at",
+          "sql": "expires_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "consumed_at",
+          "sql": "consumed_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "personal_accounts",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_id",
+          "sql": "source_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "external_id",
+          "sql": "external_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "lease_id",
+          "sql": "lease_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "number",
+          "sql": "number",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "valid_from",
+          "sql": "valid_from",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "valid_to",
+          "sql": "valid_to",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "properties",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "address",
+          "sql": "address",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "warehouse_class",
+          "sql": "warehouse_class",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "description",
+          "sql": "description",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "total_area",
+          "sql": "total_area",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "rentable_area",
+          "sql": "rentable_area",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "push_devices",
+      "columns": [
+        {
+          "name": "token",
+          "sql": "token",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "platform",
+          "sql": "platform",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "auth_session_id",
+          "sql": "auth_session_id",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "token"
+      ],
+      "createdIn": "018-push-devices.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "reading_periods",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "photo_required",
+          "sql": "photo_required",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "threshold_percent",
+          "sql": "threshold_percent",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "starts_on",
+          "sql": "starts_on",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "ends_on",
+          "sql": "ends_on",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "reading_submissions",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "meter_id",
+          "sql": "meter_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "account_id",
+          "sql": "account_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "period_id",
+          "sql": "period_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "submitted_by",
+          "sql": "submitted_by",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "reviewed_by",
+          "sql": "reviewed_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "sql": "reason",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "photo_document_id",
+          "sql": "photo_document_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source_id",
+          "sql": "source_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "outbox_id",
+          "sql": "outbox_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "value",
+          "sql": "value",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "previous",
+          "sql": "previous",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "anomaly",
+          "sql": "anomaly",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "reviewed_at",
+          "sql": "reviewed_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "meter_specification",
+          "sql": "meter_specification",
+          "type": "jsonb",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "realtime_state",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "epoch",
+          "sql": "epoch",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "revision",
+          "sql": "revision",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "010-realtime-state.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "resource_readings",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "meter_id",
+          "sql": "meter_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "period",
+          "sql": "period",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "previous",
+          "sql": "previous",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "value",
+          "sql": "value",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "consumption",
+          "sql": "consumption",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "tariff",
+          "sql": "tariff",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "amount",
+          "sql": "amount",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "unallocated",
+          "sql": "unallocated",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "allocations",
+          "sql": "allocations",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "coefficient",
+          "sql": "coefficient",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "raw_consumption",
+          "sql": "raw_consumption",
+          "type": "numeric",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "schema_migrations",
+      "columns": [
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "checksum",
+          "sql": "checksum",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "applied_at",
+          "sql": "applied_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "name"
+      ],
+      "createdIn": "runtime-migration-control",
+      "businessSnapshot": false
+    },
+    {
+      "name": "service_acts",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "estimate_id",
+          "sql": "estimate_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "number",
+          "sql": "number",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "issued_by",
+          "sql": "issued_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "estimate_version",
+          "sql": "estimate_version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "snapshot",
+          "sql": "snapshot",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "total",
+          "sql": "total",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "date",
+          "sql": "date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "003-operations-platform.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "service_catalog",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "description",
+          "sql": "description",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "specialty",
+          "sql": "specialty",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "paid",
+          "sql": "paid",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "hourly_rate",
+          "sql": "hourly_rate",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "base_price",
+          "sql": "base_price",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "service_teams",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "member_ids",
+          "sql": "member_ids",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "015-dispatch.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "storage_control",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "migrated_at",
+          "sql": "migrated_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "migration_counts",
+          "sql": "migration_counts",
+          "type": "jsonb",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": false
+    },
+    {
+      "name": "tenant_note_attachments",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "note_id",
+          "sql": "note_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "file_name",
+          "sql": "file_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "stored_name",
+          "sql": "stored_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "mime_type",
+          "sql": "mime_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "uploaded_by",
+          "sql": "uploaded_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "uploaded_by_name",
+          "sql": "uploaded_by_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "size_bytes",
+          "sql": "size_bytes",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "tenant_notes",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "title",
+          "sql": "title",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "content",
+          "sql": "content",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "author_id",
+          "sql": "author_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "author_name",
+          "sql": "author_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "tenants",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "sql": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "inn",
+          "sql": "inn",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "contact_name",
+          "sql": "contact_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "phone",
+          "sql": "phone",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "email",
+          "sql": "email",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "risk_level",
+          "sql": "risk_level",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "ticket_attachments",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "file_name",
+          "sql": "file_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "stored_name",
+          "sql": "stored_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "mime_type",
+          "sql": "mime_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "media_type",
+          "sql": "media_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "note",
+          "sql": "note",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "uploaded_by",
+          "sql": "uploaded_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "uploaded_by_name",
+          "sql": "uploaded_by_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "size_bytes",
+          "sql": "size_bytes",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "ticket_comments",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "author_id",
+          "sql": "author_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_channel",
+          "sql": "source_channel",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "content",
+          "sql": "content",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "audience",
+          "sql": "audience",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "ticket_decisions",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "action",
+          "sql": "action",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "actor_id",
+          "sql": "actor_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "sql": "reason",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "terms_version",
+          "sql": "terms_version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "result_version",
+          "sql": "result_version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "snapshot",
+          "sql": "snapshot",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "ticket_history",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "type",
+          "sql": "type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "from_status",
+          "sql": "from_status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "to_status",
+          "sql": "to_status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "reason",
+          "sql": "reason",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "ticket_types",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "title",
+          "sql": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "base_category",
+          "sql": "base_category",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "active",
+          "sql": "active",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "is_default",
+          "sql": "is_default",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "team_id",
+          "sql": "team_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "reviewer_id",
+          "sql": "reviewer_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "paid",
+          "sql": "paid",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "require_before_photo",
+          "sql": "require_before_photo",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "require_after_photo",
+          "sql": "require_after_photo",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "require_initial_photo",
+          "sql": "require_initial_photo",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "required_fields",
+          "sql": "required_fields",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "checklist",
+          "sql": "checklist",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "sql": "fields",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "sla",
+          "sql": "sla",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "version",
+          "sql": "version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "default_group",
+          "sql": "default_group",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "027-ticket-catalog.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "ticket_workflows",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "account_id",
+          "sql": "account_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "acceptance_by",
+          "sql": "acceptance_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "state",
+          "sql": "state",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "pause_reason",
+          "sql": "pause_reason",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "approval_by",
+          "sql": "approval_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "paid",
+          "sql": "paid",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "require_before_photo",
+          "sql": "require_before_photo",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "require_after_photo",
+          "sql": "require_after_photo",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "terms_version",
+          "sql": "terms_version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "approved_version",
+          "sql": "approved_version",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "result_version",
+          "sql": "result_version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "sql": "amount",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "estimate_id",
+          "sql": "estimate_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "team_id",
+          "sql": "team_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "reviewer_id",
+          "sql": "reviewer_id",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "key": [
+        "ticket_id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "tickets",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "number",
+          "sql": "number",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "assigned_to",
+          "sql": "assigned_to",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "category",
+          "sql": "category",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "priority",
+          "sql": "priority",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "source_channel",
+          "sql": "source_channel",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "title",
+          "sql": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "description",
+          "sql": "description",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "equipment_id",
+          "sql": "equipment_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "service_id",
+          "sql": "service_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "lease_id",
+          "sql": "lease_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "maintenance_plan_id",
+          "sql": "maintenance_plan_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "sla_hours",
+          "sql": "sla_hours",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "sla_due_at",
+          "sql": "sla_due_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "resolved_at",
+          "sql": "resolved_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "closed_at",
+          "sql": "closed_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "maintenance_date",
+          "sql": "maintenance_date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "work_logs",
+          "sql": "work_logs",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "checklist_items",
+          "sql": "checklist_items",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "ticket_type_id",
+          "sql": "ticket_type_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "ticket_type_snapshot",
+          "sql": "ticket_type_snapshot",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "custom_fields",
+          "sql": "custom_fields",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "preferred_visit",
+          "sql": "preferred_visit",
+          "type": "jsonb",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "units",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "number",
+          "sql": "number",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "building",
+          "sql": "building",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "entrance",
+          "sql": "entrance",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "photo_url",
+          "sql": "photo_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "type",
+          "sql": "type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "temperature_regime",
+          "sql": "temperature_regime",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "area",
+          "sql": "area",
+          "type": "numeric",
+          "required": true
+        },
+        {
+          "name": "ceiling_height",
+          "sql": "ceiling_height",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "plan_x",
+          "sql": "plan_x",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "plan_y",
+          "sql": "plan_y",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "floor",
+          "sql": "floor",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "has_ramp",
+          "sql": "has_ramp",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "has_gate",
+          "sql": "has_gate",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "floor_id",
+          "sql": "floor_id",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "user_assignments",
+      "columns": [
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "sql": "user_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "business_role",
+          "sql": "business_role",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "scope_type",
+          "sql": "scope_type",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "scope_id",
+          "sql": "scope_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "origin",
+          "sql": "origin",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "sql": "reason",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "revoked_by",
+          "sql": "revoked_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "permissions",
+          "sql": "permissions",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "valid_from",
+          "sql": "valid_from",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "valid_to",
+          "sql": "valid_to",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "retain_history",
+          "sql": "retain_history",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "revoked_at",
+          "sql": "revoked_at",
+          "type": "timestamptz",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "005-business-workflows.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "users",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "email",
+          "sql": "email",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "phone",
+          "sql": "phone",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "password_hash",
+          "sql": "password_hash",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "full_name",
+          "sql": "full_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "role",
+          "sql": "role",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "tenant_id",
+          "sql": "tenant_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "totp_secret",
+          "sql": "totp_secret",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "totp_pending_secret",
+          "sql": "totp_pending_secret",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "specialty",
+          "sql": "specialty",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "is_active",
+          "sql": "is_active",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "totp_enabled",
+          "sql": "totp_enabled",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "last_login_at",
+          "sql": "last_login_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "permissions",
+          "sql": "permissions",
+          "type": "jsonb",
+          "required": false
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "001-relational.sql",
+      "businessSnapshot": true
+    }
+  ],
+  "foreignKeys": [
+    {
+      "from": "account_statements",
+      "columns": [
+        "account_id"
+      ],
+      "to": "personal_accounts",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "account_statements",
+      "columns": [
+        "source_id"
+      ],
+      "to": "accounting_sources",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "accounting_sources",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "announcements",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "announcements",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "auth_device_blocks",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "auth_mfa_counters",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "auth_refresh_receipts",
+      "columns": [
+        "session_id"
+      ],
+      "to": "auth_sessions",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "auth_refresh_tokens",
+      "columns": [
+        "session_id"
+      ],
+      "to": "auth_sessions",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "auth_sessions",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "billing_invoices",
+      "columns": [
+        "lease_id"
+      ],
+      "to": "leases",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "billing_invoices",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "billing_invoices",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "billing_payments",
+      "columns": [
+        "invoice_id"
+      ],
+      "to": "billing_invoices",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "billing_payments",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "bot_link_codes",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "buildings",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "contractors",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "dispatch_rules",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "dispatch_rules",
+      "columns": [
+        "reviewer_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "dispatch_rules",
+      "columns": [
+        "team_id"
+      ],
+      "to": "service_teams",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "document_links",
+      "columns": [
+        "document_id"
+      ],
+      "to": "entity_documents",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "entity_documents",
+      "columns": [
+        "previous_version_id"
+      ],
+      "to": "entity_documents",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "entity_documents",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "entity_documents",
+      "columns": [
+        "source_id"
+      ],
+      "to": "accounting_sources",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "entity_documents",
+      "columns": [
+        "uploaded_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "entrances",
+      "columns": [
+        "building_id",
+        "property_id"
+      ],
+      "to": "buildings",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "entrances",
+      "columns": [
+        "building_id"
+      ],
+      "to": "buildings",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "entrances",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "equipment",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "equipment",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "equipment",
+      "columns": [
+        "responsible_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "equipment",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "estimates",
+      "columns": [
+        "approved_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "estimates",
+      "columns": [
+        "contractor_id"
+      ],
+      "to": "contractors",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "estimates",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "estimates",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "estimates",
+      "columns": [
+        "submitted_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "estimates",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "exchange_inbox",
+      "columns": [
+        "source_id"
+      ],
+      "to": "accounting_sources",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "exchange_outbox",
+      "columns": [
+        "source_id"
+      ],
+      "to": "accounting_sources",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "external_links",
+      "columns": [
+        "source_id"
+      ],
+      "to": "accounting_sources",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "floor_plans",
+      "columns": [
+        "building_id",
+        "property_id"
+      ],
+      "to": "buildings",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "floor_plans",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "floor_plans",
+      "columns": [
+        "floor_id",
+        "property_id"
+      ],
+      "to": "floors",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "floor_plans",
+      "columns": [
+        "floor_id"
+      ],
+      "to": "floors",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "floor_plans",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "floors",
+      "columns": [
+        "entrance_id",
+        "property_id"
+      ],
+      "to": "entrances",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "floors",
+      "columns": [
+        "entrance_id"
+      ],
+      "to": "entrances",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "floors",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "import_approvals",
+      "columns": [
+        "batch_id"
+      ],
+      "to": "import_batches",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "import_approvals",
+      "columns": [
+        "decided_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "import_approvals",
+      "columns": [
+        "requested_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "import_batches",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "import_batches",
+      "columns": [
+        "rolled_back_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "lease_documents",
+      "columns": [
+        "lease_id"
+      ],
+      "to": "leases",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "lease_documents",
+      "columns": [
+        "uploaded_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "lease_followups",
+      "columns": [
+        "lease_id"
+      ],
+      "to": "leases",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "lease_followups",
+      "columns": [
+        "updated_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "leases",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "leases",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_changes",
+      "columns": [
+        "actor_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_changes",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
+        "equipment_id"
+      ],
+      "to": "equipment",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
+        "responsible_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
+        "responsible_team_id"
+      ],
+      "to": "service_teams",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
+        "template_id"
+      ],
+      "to": "maintenance_templates",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "maintenance_templates",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "materials",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "meter_readings",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "meter_readings",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "meters",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "meters",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "meters",
+      "columns": [
+        "responsible_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "meters",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_attempts",
+      "columns": [
+        "delivery_id"
+      ],
+      "to": "notification_deliveries",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_deliveries",
+      "columns": [
+        "notification_id"
+      ],
+      "to": "notification_events",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_deliveries",
+      "columns": [
+        "recipient_user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_events",
+      "columns": [
+        "comment_id"
+      ],
+      "to": "ticket_comments",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_events",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_events",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_events",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_preferences",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "notification_reads",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "operating_expenses",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "operating_expenses",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "otp_bindings",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "otp_bindings",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "password_resets",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "personal_accounts",
+      "columns": [
+        "lease_id"
+      ],
+      "to": "leases",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "personal_accounts",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "personal_accounts",
+      "columns": [
+        "source_id"
+      ],
+      "to": "accounting_sources",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "push_devices",
+      "columns": [
+        "auth_session_id"
+      ],
+      "to": "auth_sessions",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "push_devices",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_periods",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_periods",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "account_id"
+      ],
+      "to": "personal_accounts",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "meter_id"
+      ],
+      "to": "meters",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "outbox_id"
+      ],
+      "to": "exchange_outbox",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "period_id"
+      ],
+      "to": "reading_periods",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "photo_document_id"
+      ],
+      "to": "entity_documents",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "reviewed_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "source_id"
+      ],
+      "to": "accounting_sources",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "reading_submissions",
+      "columns": [
+        "submitted_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "resource_readings",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "resource_readings",
+      "columns": [
+        "meter_id"
+      ],
+      "to": "meters",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "resource_readings",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "service_acts",
+      "columns": [
+        "estimate_id"
+      ],
+      "to": "estimates",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "service_acts",
+      "columns": [
+        "issued_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "service_acts",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "service_acts",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "service_catalog",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "service_catalog",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "service_teams",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tenant_note_attachments",
+      "columns": [
+        "note_id"
+      ],
+      "to": "tenant_notes",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tenant_note_attachments",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tenant_note_attachments",
+      "columns": [
+        "uploaded_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tenant_notes",
+      "columns": [
+        "author_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tenant_notes",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_attachments",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_attachments",
+      "columns": [
+        "uploaded_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_comments",
+      "columns": [
+        "author_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_comments",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_decisions",
+      "columns": [
+        "actor_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_decisions",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_history",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_history",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_types",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_types",
+      "columns": [
+        "reviewer_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_types",
+      "columns": [
+        "team_id"
+      ],
+      "to": "service_teams",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_workflows",
+      "columns": [
+        "acceptance_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_workflows",
+      "columns": [
+        "account_id"
+      ],
+      "to": "personal_accounts",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_workflows",
+      "columns": [
+        "approval_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_workflows",
+      "columns": [
+        "estimate_id"
+      ],
+      "to": "estimates",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_workflows",
+      "columns": [
+        "reviewer_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_workflows",
+      "columns": [
+        "team_id"
+      ],
+      "to": "service_teams",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "ticket_workflows",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "assigned_to"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "equipment_id"
+      ],
+      "to": "equipment",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "lease_id"
+      ],
+      "to": "leases",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "maintenance_plan_id"
+      ],
+      "to": "maintenance_plans",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "service_id"
+      ],
+      "to": "service_catalog",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "ticket_type_id"
+      ],
+      "to": "ticket_types",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "units",
+      "columns": [
+        "floor_id",
+        "property_id"
+      ],
+      "to": "floors",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "units",
+      "columns": [
+        "floor_id"
+      ],
+      "to": "floors",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "units",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "user_assignments",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "user_assignments",
+      "columns": [
+        "revoked_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "user_assignments",
+      "columns": [
+        "user_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "users",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "users",
+      "columns": [
+        "tenant_id"
+      ],
+      "to": "tenants",
+      "targetColumns": [
+        "id"
+      ]
+    }
+  ],
+  "migrations": [
+    {
+      "name": "001-relational.sql",
+      "sha256": "1341f9c8e1e919b2f0cc658dba5ccc71f62e342eaeec71c893154d993623c345"
+    },
+    {
+      "name": "002-remove-legacy-state.sql",
+      "sha256": "0a756ee1568dd5ff1fda708b72fa5ffd442d86a77b7ebcedac2d9bdd3d3eb094"
+    },
+    {
+      "name": "003-operations-platform.sql",
+      "sha256": "662ee13846c822ea7a7ba8288e205a16b3b878a86e95b180833d48e5b521c929"
+    },
+    {
+      "name": "004-maintenance-import.sql",
+      "sha256": "ef29237fbd4a2531d969dc3dd2aebbf914a0d7e82ecb910958dc5de63e37c021"
+    },
+    {
+      "name": "005-business-workflows.sql",
+      "sha256": "4299522eabc734224f760d8502e8d1032d2ef92c6563b489765df1bfb6fe4c85"
+    },
+    {
+      "name": "006-context-assignments.sql",
+      "sha256": "48f3f4e54b88a1bd7592a27f4d9244425dd6c5143fe5a6605f8f657af8e485d8"
+    },
+    {
+      "name": "007-existing-business-records.sql",
+      "sha256": "f5490daf8e53648b48c4944298a18099dc3f1775d8847faac240ce189e2c7a4f"
+    },
+    {
+      "name": "008-work-estimate-binding.sql",
+      "sha256": "ca1719736b5177b12e48ad9dfa126c4400bf3426f31e9106053ed95312cb0975"
+    },
+    {
+      "name": "009-exchange-page-indexes.sql",
+      "sha256": "3a24e78b0bf62771f966d81df51f5fd8213237c6fd098b52d54600c2b48136bd"
+    },
+    {
+      "name": "010-realtime-state.sql",
+      "sha256": "090f5e8a86e38868ab41ecca2a81ea0a00a9bc62aaf7528a1e2fbd9f9ffeed9a"
+    },
+    {
+      "name": "011-catalog-import.sql",
+      "sha256": "8dfe17ba99e42441c7b25fc88ea4cf96053d2632720acce2fc13efd0e08a87ae"
+    },
+    {
+      "name": "012-accounting-contacts.sql",
+      "sha256": "a5637e964c3e9e0b14a550b0100530d60dc80495eeea2914a731df153ba96197"
+    },
+    {
+      "name": "013-accounting-status.sql",
+      "sha256": "75974260d1ae71bc11ad5769877ca1c21f940ad8a6c202714debe1bc69e8afda"
+    },
+    {
+      "name": "014-executor-refusal.sql",
+      "sha256": "f58a130df52c335eb6ffdcad7a94ddcfd074f1507860c42f7eb3bc112ba70603"
+    },
+    {
+      "name": "015-dispatch.sql",
+      "sha256": "a7b59fcf3011e4c597d0e19044353e97ab55c740c9c3fe9f3092a7f9b5b576d2"
+    },
+    {
+      "name": "016-default-building-plans.sql",
+      "sha256": "ff753273eba94c5374bc05b165bd6b7ce6eb647cac5b60d8155ce9e66ca49e5b"
+    },
+    {
+      "name": "017-idempotency-keys.sql",
+      "sha256": "a5d9e0b780e02fa2cb248c92d91c75ccf6ee2926f1fb6b29ebae79701d94a4c2"
+    },
+    {
+      "name": "018-push-devices.sql",
+      "sha256": "2cb5fe55105afff6ceff6b5f63c9c9c38b9be98e1f938266e1b7790e5434fcd1"
+    },
+    {
+      "name": "019-maintenance-planning.sql",
+      "sha256": "b853fc1e9c6bf6beef2e10ec933a4baf144b55a3399b166874000501656789e6"
+    },
+    {
+      "name": "020-notification-controls.sql",
+      "sha256": "13e5f77e41b847ee26ede86fee2a636686bfb32e6e2f10df8cd79a9b6a1b4001"
+    },
+    {
+      "name": "021-accounting-link-authority.sql",
+      "sha256": "495a73c73c3f9cf0369ae456f29009fa9e2aed59394d7e12264db360c5de0c66"
+    },
+    {
+      "name": "022-document-versions.sql",
+      "sha256": "816141bbcccc76df5ff443ec073071a761c9642bcb304ad43b95e538d8ddd092"
+    },
+    {
+      "name": "023-ticket-comment-audience.sql",
+      "sha256": "f6c67715d7dac6f7546b423f8fb9cd0394d254e9953e655d3450d7f06ea7879c"
+    },
+    {
+      "name": "024-auth-sessions.sql",
+      "sha256": "c06241533b9bb7343684502dfbf2e5c4e4075506fb36082228f68d6e6c38996e"
+    },
+    {
+      "name": "025-meter-specifications.sql",
+      "sha256": "921251a7cecad548f4dea28b5c6b9fb762b7d90d2747937abaf4fd37172a77e3"
+    },
+    {
+      "name": "026-push-auth-session.sql",
+      "sha256": "153d39dd66ab1c0030052bee01844142f0d20bb0ef9e2abfcb8994546fec0f8f"
+    },
+    {
+      "name": "027-ticket-catalog.sql",
+      "sha256": "5de685101bcdbd68fcdf470d7beb47809087561032f6fc836aab7e5639175f4a"
+    }
+  ]
+}
