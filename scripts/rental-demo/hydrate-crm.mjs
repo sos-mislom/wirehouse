@@ -134,6 +134,8 @@ export async function hydrateCrm(db, dataset, index, bootstrap, inputs) {
         definitionHash,
         localId: record.id,
         table,
+        origin: "site_fixture",
+        baseIdentityHash: index.baseIdentityHash,
         externalDelivery: false,
       },
     );
@@ -180,17 +182,29 @@ export async function hydrateCrm(db, dataset, index, bootstrap, inputs) {
       (person) => person.id === tenant.contactPersonId,
     );
     const nativeParty = db.getById("tenants", tenantId);
-    if (!nativeParty.phone || !nativeParty.contact_name)
-      throw Error("NATIVE_TENANT_CONTACT_REQUIRED");
+    if (!contact?.phone || !contact.fullName)
+      throw Error("MANIFEST_CONTACT_PROFILE_REQUIRED");
     const user = await ensure(
       "users",
       contact,
-      { tenantId, role: "tenant" },
+      {
+        tenantId,
+        role: "tenant",
+        phone: contact.phone,
+        fullName: contact.fullName,
+        profileOrigin: "site_fixture",
+      },
       () => {
         const current = db.getTenantPortalUser(tenantId);
         if (current) return current;
-        const id = db.syncTenantPortalUser(nativeParty);
-        return db.getUserById(id);
+        const id = db.syncTenantPortalUser({
+          ...nativeParty,
+          phone: contact.phone,
+          contact_name: contact.fullName,
+        });
+        const created = db.getUserById(id);
+        db.validateUserPayload(created);
+        return created;
       },
     );
     identities[`users/${tenant.contactPersonId}`] = user.id;
