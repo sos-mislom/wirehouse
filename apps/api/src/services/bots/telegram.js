@@ -1,5 +1,5 @@
 import { parseJsonBody } from "../../http/body.js";
-import { verifiedTelegramPhone, consumeBotLink, bindBotUser } from "../../bot-links.js";
+import { verifiedTelegramPhone, consumeBotLink, bindBotUser, isBotStartLink } from "../../bot-links.js";
 import { config } from "../../config.js";
 
 export function createTelegramWebhookHandler(deps) {
@@ -107,11 +107,11 @@ export function createTelegramWebhookHandler(deps) {
       }
     }
 
-    if (/^\/link(?:\s|$)/i.test(message.text || "")) {
+    if (/^\/link(?:\s|$)/i.test(message.text || "") || isBotStartLink(message.text)) {
       let text;
       try {
         consumeBotLink(db, "telegram", chatId, message.text);
-        text = "Telegram подключён. Вернитесь на сайт и запросите код входа.";
+        text = "Telegram подключён. Вернитесь в приложение.";
       } catch (error) {
         text = error.message;
       }

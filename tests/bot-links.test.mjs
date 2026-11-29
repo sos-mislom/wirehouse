@@ -12,6 +12,9 @@ import {
   verifiedTelegramPhone,
   issueBotLink,
   consumeBotLink,
+  botLinkUrl,
+  botLinkChannels,
+  bindBotUser,
 } from "../apps/api/src/bot-links.js";
 
 test("Enrollment requires an own Telegram contact or a scoped, expiring, single-use link code", (t) => {
@@ -74,11 +77,42 @@ test("Enrollment requires an own Telegram contact or a scoped, expiring, single-
   assert.equal(f.db.getOtpBindingByRecipient("vk", 42), null);
 });
 
+test('Opaque start links are channel-bound, single-use and never contain account identity or phone',t=>{
+  const f=fixture();t.after(f.cleanup);
+  f.worker.phone='+79991234568';f.db.getById('users',f.worker.id).phone=f.worker.phone;
+  const settings={telegramBotUrl:'https://t.me/warehousecontourbot',telegramBotToken:'configured',telegramWebhookSecret:'configured',vkGroupId:'123',vkGroupToken:'configured',vkWebhookSecret:'configured'};
+  const link=issueBotLink(f.db,f.worker,null,'telegram');
+  const url=new URL(botLinkUrl('telegram',link.code,settings));
+  assert.match(url.searchParams.get('start'),/^wh_[A-F0-9]{24}$/);
+  assert.equal(url.href.includes(f.worker.id),false);assert.equal(url.href.includes(f.worker.phone),false);
+  assert.equal(JSON.stringify(f.db.data.bot_link_codes).includes(link.code),false);
+  const binding=consumeBotLink(f.db,'telegram',84,'/start '+url.searchParams.get('start'));
+  assert.equal(binding.user_id,f.worker.id);
+  assert.equal(botLinkChannels(f.db,f.worker,settings).find(c=>c.id==='telegram').connected,true);
+  assert.throws(()=>consumeBotLink(f.db,'telegram',84,'/start '+url.searchParams.get('start')),/недействителен/);
+  const vk=issueBotLink(f.db,f.worker,null,'vk');
+  const vkUrl=new URL(botLinkUrl('vk',vk.code,settings));
+  assert.equal(vkUrl.origin+vkUrl.pathname,'https://vk.me/club123');assert.equal(vkUrl.searchParams.get('ref_source'),'wirehouse');
+  assert.throws(()=>consumeBotLink(f.db,'telegram',84,'/start '+vkUrl.searchParams.get('ref')),/недействителен/);
+  const tenantUser=f.db.data.users.find(user=>user.tenant_id===f.tenant.id);
+  bindBotUser(f.db,tenantUser,'vk',71);
+  assert.throws(()=>consumeBotLink(f.db,'vk',71,'/start '+vkUrl.searchParams.get('ref')),/другому пользователю/);
+  assert.equal(f.db.getOtpBindingByRecipient('vk',71).user_id,tenantUser.id);
+  assert.equal(consumeBotLink(f.db,'vk',85,'/start '+vkUrl.searchParams.get('ref')).user_id,f.worker.id);
+  assert.throws(()=>botLinkUrl('telegram',vk.code,{...settings,telegramBotUrl:'https://t.me.attacker.invalid/warehousecontourbot'}),{status:503});
+  assert.throws(()=>botLinkUrl('telegram',vk.code,{...settings,telegramBotUrl:'https://user:password@t.me/warehousecontourbot'}),{status:503});
+  assert.equal(botLinkChannels(f.db,f.worker,{...settings,telegramBotToken:''})[0].available,false);
+  const before=f.db.data.bot_link_codes.length;
+  assert.throws(()=>issueBotLink(f.db,{...f.manager,permissions:['workspace.read']},f.worker.id,'telegram'),{status:403});
+  assert.equal(f.db.data.bot_link_codes.length,before);
+});
+
 test("Webhook authentication, verified enrollment, OTP delivery, login and replay protection", async (t) => {
   if (!process.env.TEST_POSTGRES_URL)
     return t.skip("TEST_POSTGRES_URL is required for API integration tests");
   const f = fixture();
   t.after(f.cleanup);
+  f.worker.phone='+79991234568';f.db.getById('users',f.worker.id).phone=f.worker.phone;
   const outbox = path.join(f.dir, "outbox.jsonl");
   fs.writeFileSync(outbox, "");
   const tenant = f.db.data.users.find((u) => u.tenant_id === f.tenant.id);
@@ -126,15 +160,19 @@ test("Webhook authentication, verified enrollment, OTP delivery, login and repla
     await pg.cleanup();
   });
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
+  let ready=false;
+  const deadline=Date.now()+60000;
+  while(Date.now()<deadline) {
     try {
-      if ((await fetch(base + "/health")).ok) break;
+      if ((await fetch(base + "/health",{signal:AbortSignal.timeout(2000)})).ok) {ready=true;break;}
     } catch {}
+    if(child.exitCode!==null)throw Error('Fixture API exited before health: '+logs);
     await new Promise((r) => setTimeout(r, 30));
   }
-  const call = async (p, body, headers = {}) => {
+  assert.equal(ready,true,'Fixture API must be healthy before exercising authenticated webhooks: '+logs);
+  const call = async (p, body, headers = {}, method = "POST") => {
     const r = await fetch(base + p, {
-      method: "POST",
+      method,
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
     });
@@ -191,6 +229,26 @@ test("Webhook authentication, verified enrollment, OTP delivery, login and repla
   };
   assert.equal((await call(vk, vkMessage)).status, 200);
   assert.equal((await readState()).otp_bindings.length, 2);
+  const workerHeaders={Authorization:`Bearer ${createToken({sub:f.worker.id,role:'worker'},secret)}`};
+  const beforeLinks=await call('/api/integrations/bot-links',undefined,workerHeaders,'GET');
+  assert.equal(beforeLinks.status,200);assert.equal(beforeLinks.body().channels.find(c=>c.id==='telegram').connected,false);
+  const workerLink=await call('/api/integrations/link-code',{channel:'telegram'},workerHeaders);
+  assert.equal(workerLink.status,200);const startUrl=new URL(workerLink.body().url);
+  const starting={message:{from:{id:84},chat:{id:84,type:'private'},text:'/start '+startUrl.searchParams.get('start')}};
+  assert.equal((await call(tg,{message:{...starting.message,chat:{id:-84,type:'group'}}},tgHeaders)).status,200);
+  assert.equal((await readState()).otp_bindings.some(row=>row.user_id===f.worker.id),false);
+  assert.equal((await call(tg,starting,tgHeaders)).status,200);
+  assert.equal((await readState()).otp_bindings.find(row=>row.recipient_id==='84'&&row.channel==='telegram').user_id,f.worker.id);
+  const afterLinks=await call('/api/integrations/bot-links',undefined,workerHeaders,'GET');
+  assert.equal(afterLinks.body().channels.find(c=>c.id==='telegram').connected,true);
+  assert.equal(JSON.stringify(afterLinks.body()).includes('84'),false);
+  const stateBeforeReplay=await readState();assert.equal((await call(tg,starting,tgHeaders)).status,200);
+  assert.deepEqual((await readState()).otp_bindings,stateBeforeReplay.otp_bindings);
+  const refLink=await call('/api/integrations/link-code',{userId:tenant.id,channel:'vk'},headers);
+  assert.equal(refLink.status,200);const refUrl=new URL(refLink.body().url);
+  assert.equal(refUrl.pathname,'/club123');
+  assert.equal((await call(vk,{type:'message_new',group_id:123,secret:'vk-test-secret',object:{message:{from_id:71,peer_id:71,text:'Начать',ref:refUrl.searchParams.get('ref'),ref_source:refUrl.searchParams.get('ref_source')}}})).status,200);
+  assert.equal((await readState()).otp_bindings.filter(row=>row.user_id===tenant.id).length,2);
   assert.equal(
     (await call("/api/auth/tenant/request-otp", { phone: tenant.phone }))
       .status,

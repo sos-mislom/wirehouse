@@ -1,5 +1,5 @@
 import { createTotpUri, generateTotpSecret, verifyPassword } from "../auth.js";
-import { issueBotLink } from "../bot-links.js";
+import { issueBotLink, botLinkChannels, botLinkUrl, botStartPayload } from "../bot-links.js";
 import { config } from "../config.js";
 import { parseJsonBody } from "../http/body.js";
 import { AuthPolicyError } from "../services/auth-transport.js";
@@ -47,7 +47,7 @@ export function createAuthRoutes({
       method = request.method;
     if (
       !path.startsWith("/api/auth/") &&
-      path !== "/api/integrations/link-code"
+      path !== "/api/integrations/link-code" && path !== "/api/integrations/bot-links"
     )
       return false;
     try {
@@ -327,11 +327,18 @@ export function createAuthRoutes({
         await signIn(request, response, user, body.client);
         return true;
       }
+      if (method === "GET" && path === "/api/integrations/bot-links") {
+        const user=requireAuth(request,response);if(!user)return true;
+        ok(response,{channels:botLinkChannels(db,user,config)});return true;
+      }
       if (method === "POST" && path === "/api/integrations/link-code") {
         const user = requireAuth(request, response);
         if (!user) return true;
         const body = await parseJsonBody(request);
-        ok(response, issueBotLink(db, user, body.userId, body.channel));
+        const channel=botLinkChannels(db,user,config).find(row=>row.id===body.channel);
+        if(!channel?.available){serviceUnavailable(response,'Мессенджер пока не подключён');return true;}
+        const link=issueBotLink(db,user,body.userId,body.channel);
+        ok(response,{...link,url:botLinkUrl(body.channel,link.code,config),startPayload:botStartPayload(link.code)});
         return true;
       }
       if (method === "POST" && path === "/api/auth/2fa/setup") {

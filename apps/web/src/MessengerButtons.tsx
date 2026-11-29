@@ -1,7 +1,10 @@
-import { Disclosure } from "./ui/Disclosure";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "./api/client";
 import { Button } from "./ui";
+import type { BotLinkChannel, BotLinkInvitation, BotLinksStatus } from "../../../packages/contracts/src/bot-links";
+import { useResource } from "./features/business/shared";
+import { prepareMessengerLink, validatedMessengerLink } from "./platform/messenger-link";
+import "./messenger-connections.css";
 type Channel = {
   id: string;
   label: string;
@@ -82,82 +85,89 @@ export function BotLinkPanel({
   token: string;
   userId?: string;
 }) {
-  const [result, setResult] = useState<{
-    command: string;
-    channel: string;
-    expiresAt: string;
-  } | null>(null);
+  const resource = useResource<BotLinksStatus>(token, "/api/integrations/bot-links", { channels: [] });
+  const [result, setResult] = useState<BotLinkInvitation | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<BotLinkChannel | null>(null);
   const [copied, setCopied] = useState(false);
-  async function issue(channel: string) {
-    setBusy(true);
+  const opening = useRef<ReturnType<typeof prepareMessengerLink> | null>(null);
+  const mounted = useRef(true), pending = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; opening.current?.cancel(); }; }, []);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) void resource.load(); };
+    window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
+    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [resource.load]);
+  async function issue(channel: BotLinkChannel) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(channel);
     setError("");
     setResult(null);
     setCopied(false);
     try {
-      setResult(
-        await apiRequest("/api/integrations/link-code", {
+      opening.current = userId ? null : prepareMessengerLink(channel);
+      const link = await apiRequest<BotLinkInvitation>("/api/integrations/link-code", {
           method: "POST",
           token,
           body: { channel, userId },
-        }),
-      );
+        });
+      if (link.channel !== channel) throw new Error("Не удалось открыть мессенджер");
+      validatedMessengerLink(channel, link.url);
+      if (!mounted.current) { opening.current?.cancel(); return; }
+      setResult(link);
+      opening.current?.open(link.url);
     } catch (e) {
-      setError((e as Error).message);
+      opening.current?.cancel(); if (mounted.current) setError((e as Error).message);
     } finally {
-      setBusy(false);
+      pending.current = false; if (mounted.current) setBusy(null);
     }
   }
   return (
-    <Disclosure title="Подключение мессенджеров" className="bot-link-panel">
-      <p>
-        {userId
-          ? "Выдайте пользователю одноразовый код для отправки боту."
-          : "Получите код и отправьте его боту со своего аккаунта. После привязки сюда будут приходить коды входа."}
-      </p>
+    <section aria-label={userId ? "Приглашение в мессенджер" : "Подключение мессенджеров"} className="bot-link-panel">
+      {userId && <p>Ссылка для подключения пользователя</p>}
       <div className="tenant-channel-grid">
-        {["telegram", "vk"].map((channel) => (
+        {(["telegram", "vk"] as const).map((channel) => (
           <Button
             variant="plain"
             className={`tenant-channel tenant-channel--${channel}`}
             key={channel}
             type="button"
-            disabled={busy}
+            aria-label={userId ? `Создать ссылку ${channel === "vk" ? "VK" : "Telegram"}` : `Открыть ${channel === "vk" ? "VK" : "Telegram"}`}
+            disabled={Boolean(busy) || resource.loading || !resource.data.channels.find(row => row.id === channel)?.available}
+            busy={busy === channel}
             onClick={() => void issue(channel)}
           >
             <MessengerLogo channel={channel} />
-            <span>{channel === "vk" ? "VK" : "Telegram"}</span>
+            <span>{channel === "vk" ? "VK" : "Telegram"}<small>{!resource.data.channels.find(row => row.id === channel)?.available ? "Недоступен" : !userId && resource.data.channels.find(row => row.id === channel)?.connected ? "Подключён" : userId ? "Создать ссылку" : "Подключить"}</small></span>
           </Button>
         ))}
       </div>
-      {error && (
+      {(error || resource.error) && (
         <p role="alert" className="ops-error">
-          {error}
+          {error || resource.error}
         </p>
       )}
-      {result && (
+      {result && (userId || !resource.data.channels.find(row => row.id === result.channel)?.connected) && (
         <div className="bot-link-result" role="status">
-          <p>Отправьте боту {result.channel === "vk" ? "VK" : "Telegram"}:</p>
-          <code>{result.command}</code>
-          <small>Код действует 15 минут и используется один раз.</small>
-          <Button
+          {!userId && <><p>{result.channel === "vk" ? "Подтвердите подключение в VK." : "В Telegram нажмите «Начать»."}</p><a className="ui-button ui-button--secondary" href={result.url} target="_blank" rel="noopener noreferrer">Открыть {result.channel === "vk" ? "VK" : "Telegram"}</a></>}
+          {userId && <><small>Ссылка действует 15 минут.</small><Button
             variant="secondary"
             className="secondary-button"
             type="button"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(result.command);
+                await navigator.clipboard.writeText(result.url);
                 setCopied(true);
               } catch {
-                setError("Выделите и скопируйте команду вручную");
+                setError("Не удалось скопировать ссылку. Попробуйте ещё раз.");
               }
             }}
           >
-            {copied ? "Скопировано" : "Скопировать команду"}
-          </Button>
+            {copied ? "Ссылка скопирована" : "Скопировать ссылку"}
+          </Button></>}
         </div>
       )}
-    </Disclosure>
+    </section>
   );
 }

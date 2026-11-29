@@ -1,5 +1,5 @@
 import { parseJsonBody } from "../../http/body.js";
-import { consumeBotLink, bindBotUser } from "../../bot-links.js";
+import { consumeBotLink, bindBotUser, isBotStartLink } from "../../bot-links.js";
 import { config } from "../../config.js";
 
 export function createVkWebhookHandler(deps) {
@@ -66,6 +66,13 @@ export function createVkWebhookHandler(deps) {
       response.end("ok");
       return;
     }
+    const startLink=message.ref_source==='wirehouse'&&typeof message.ref==='string'&&/^wh_/i.test(message.ref)?'/start '+message.ref:message.text;
+    if (/^\/link(?:\s|$)/i.test(startLink || "") || isBotStartLink(startLink)) {
+      let text;
+      try {consumeBotLink(db,'vk',userId,startLink);text='VK подключён. Вернитесь в приложение.';}
+      catch(error){text=error.message;}
+      await sendVkText({userId,message:text});response.end('ok');return;
+    }
     const payload =
       typeof message.payload === "string"
         ? (() => {
@@ -108,18 +115,6 @@ export function createVkWebhookHandler(deps) {
       }
     }
 
-    if (/^\/link(?:\s|$)/i.test(message.text || "")) {
-      let text;
-      try {
-        consumeBotLink(db, "vk", userId, message.text);
-        text = "VK подключён. Вернитесь на сайт и запросите код входа.";
-      } catch (error) {
-        text = error.message;
-      }
-      await sendVkText({ userId, message: text });
-      response.end("ok");
-      return;
-    }
     const binding = userId ? db.getOtpBindingByRecipient("vk", userId) : null;
     if (binding && message.text) {
       const completed = await handleBotWorkerTextCommand({
