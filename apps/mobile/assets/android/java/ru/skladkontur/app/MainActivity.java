@@ -12,6 +12,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(SecureSessionPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Capacitor 7's edge-to-edge listener consumes the insets after applying

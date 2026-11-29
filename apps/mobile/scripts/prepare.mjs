@@ -4,6 +4,11 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { withAndroidImeResize } from "./android-insets.mjs";
+import {
+  stripIosSecureSession,
+  withIosSecureSession,
+  withIosSecureStoryboard,
+} from "./secure-session-source.mjs";
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
@@ -87,6 +92,9 @@ fs.writeFileSync(
       appId,
       appName,
       webDir: "www",
+      // The Capacitor bridge logs plugin arguments in debug builds. A session
+      // pair must never reach native logs, including on the private QA build.
+      loggingBehavior: "none",
       // Android 15 draws apps under the system bars; keep the WebView inside
       // them. iOS draws under the notch and styles/mobile-app.css pads it.
       android: { adjustMarginsForEdgeToEdge: "auto" },
@@ -236,6 +244,13 @@ if (platform === "android") {
   fs.writeFileSync(manifestFile, manifest);
 }
 if (platform === "ios") {
+  // Remove our generated block before the existing AppDelegate push callbacks
+  // are updated. Re-append it only after all AppDelegate changes finish.
+  const delegateFile = path.join(target, "ios/App/App/AppDelegate.swift");
+  fs.writeFileSync(
+    delegateFile,
+    stripIosSecureSession(fs.readFileSync(delegateFile, "utf8")),
+  );
   fs.cpSync(
     path.join(root, "apps/mobile/assets/ios/AppIcon.appiconset"),
     path.join(target, "ios/App/App/Assets.xcassets/AppIcon.appiconset"),
@@ -349,6 +364,27 @@ if (platform === "ios" && pushPlatforms.includes("ios")) {
       ),
     );
 }
+if (platform === "ios") {
+  const delegateFile = path.join(target, "ios/App/App/AppDelegate.swift");
+  const storyboardFile = path.join(
+    target,
+    "ios/App/App/Base.lproj/Main.storyboard",
+  );
+  fs.writeFileSync(
+    delegateFile,
+    withIosSecureSession(
+      fs.readFileSync(delegateFile, "utf8"),
+      fs.readFileSync(
+        path.join(root, "apps/mobile/assets/ios/SecureSessionPlugin.swift"),
+        "utf8",
+      ),
+    ),
+  );
+  fs.writeFileSync(
+    storyboardFile,
+    withIosSecureStoryboard(fs.readFileSync(storyboardFile, "utf8")),
+  );
+}
 fs.writeFileSync(
   path.join(target, "build-manifest.json"),
   JSON.stringify(
@@ -360,6 +396,25 @@ fs.writeFileSync(
       devHttp,
       apiOrigin: api.origin,
       version,
+      secureSession: {
+        plugin: "WarehouseSecureSession",
+        storage:
+          platform === "android"
+            ? "AndroidKeyStore_AES_GCM_NoBackup_AtomicFile"
+            : "Keychain_WhenUnlockedThisDeviceOnly",
+        sourceSha256: createHash("sha256")
+          .update(
+            fs.readFileSync(
+              path.join(
+                root,
+                platform === "android"
+                  ? "apps/mobile/assets/android/java/ru/skladkontur/app/SecureSessionPlugin.java"
+                  : "apps/mobile/assets/ios/SecureSessionPlugin.swift",
+              ),
+            ),
+          )
+          .digest("hex"),
+      },
       nativeArtwork: {
         source: "apps/mobile/assets/manifest.json",
         sha256: createHash("sha256")
