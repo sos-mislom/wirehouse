@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import WebSocket from "ws";
+import { probeWebSocket } from "../websocket-probe.mjs";
 import { chromium } from "playwright";
 import { fixture } from "../fixtures.mjs";
 import { startBusinessHttp } from "./http-fixture.mjs";
@@ -18,6 +18,10 @@ test(
   "Actual legacy/v1 HTTP and WebSocket paths retain cookie/CSRF, signed files, ACL, one receipt and request/trace identity",
   { timeout: 180000 },
   async (t) => {
+    const started = performance.now();
+    const mark = (name) =>
+      console.info("Version boundary:", name, Math.round(performance.now() - started), "ms");
+    mark("fixture start");
     const f = fixture();
     t.after(f.cleanup);
     const ticket = f.db.createTicket(
@@ -39,6 +43,7 @@ test(
       }),
       sourceAuth = rotateSourceToken(f.db, source.id);
     const app = await startBusinessHttp(t, f);
+    mark("HTTP fixture ready");
     const token = (user) =>
         createFixtureAccessToken({ sub: user.id, role: user.role }, app.secret),
       traceId = "b".repeat(32);
@@ -54,6 +59,7 @@ test(
     ) => {
       const response = await fetch(app.base + route, {
         method,
+        signal: AbortSignal.timeout(30_000),
         headers: {
           "Content-Type": "application/json",
           "X-Trace-ID": traceId,
@@ -94,6 +100,7 @@ test(
       );
       assert.equal(denied.response.status, 401);
     }
+    mark("aliases and source-token ACL passed");
     const key = "alias-exactly-once-comment-20261129",
       body = { content: "Alias command written once", audience: "internal" },
       route = `/tickets/${ticket.id}/comments`;
@@ -121,6 +128,7 @@ test(
       created.response.headers.get("x-request-id"),
     );
     assert.equal(audit.changes.trace_id, traceId);
+    mark("cross-prefix command receipt and audit passed");
 
     const pdf = Buffer.from(
       "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n",
@@ -147,7 +155,7 @@ test(
       grant.body.url,
       grant.body.url.replace(/^\/api\//, "/api/v1/"),
     ]) {
-      const file = await fetch(app.base + path);
+      const file = await fetch(app.base + path, { signal: AbortSignal.timeout(30_000) });
       assert.equal(file.status, 200);
       assert.deepEqual(Buffer.from(await file.arrayBuffer()), pdf);
       assert.match(file.headers.get("cache-control"), /no-store/);
@@ -157,24 +165,33 @@ test(
       [fixtureSessionId(f.manager.id)],
     );
     assert.equal(
-      (await fetch(app.base + grant.body.url.replace(/^\/api\//, "/api/v1/")))
+      (await fetch(app.base + grant.body.url.replace(/^\/api\//, "/api/v1/"), {
+        signal: AbortSignal.timeout(30_000),
+      }))
         .status,
       403,
     );
+    mark("signed files and revoked-session denial passed");
 
     // A real browser handles HttpOnly cookies; no Cookie header is synthesized.
     const browser = await chromium.launch();
     t.after(() => browser.close());
+    mark("Chromium ready");
     for (const prefix of ["/api", "/api/v1"]) {
       const context = await browser.newContext();
       const page = await context.newPage();
+      page.on("console", (message) => {
+        if (message.text().startsWith("Version browser:")) mark(message.text());
+      });
       try {
         await page.goto(app.base + "/health");
         const result = await page.evaluate(
           async ({ prefix, email }) => {
             const call = async (path, body, csrf) => {
+              console.info("Version browser:", path, "start");
               const response = await fetch(path, {
                 method: body === undefined ? "GET" : "POST",
+                signal: AbortSignal.timeout(30_000),
                 credentials: "include",
                 headers: {
                   "Content-Type": "application/json",
@@ -182,6 +199,7 @@ test(
                 },
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),
               });
+              console.info("Version browser:", path, "status", response.status);
               return {
                 status: response.status,
                 body: await response.json(),
@@ -252,53 +270,26 @@ test(
             (c) => c.name === "warehouse_refresh",
           ),
         );
+        mark("browser cookies, CSRF and cross-prefix logout passed " + prefix);
       } finally {
         await context.close();
       }
     }
     // Protocol1 frames remain identical for old clients. Only an opaque trace ID
     // is allowed in the new optional upgrade query; credentials never enter it.
-    const connect = async (path, expected = 101) => {
-      const ws = new WebSocket(app.base.replace("http:", "ws:") + path, {
+    const connect = async (path, expected, label) => {
+      mark("WebSocket " + label + " start");
+      const result = await probeWebSocket(app.base.replace("http:", "ws:") + path, {
         origin: app.base,
+        expectReady: expected === 101,
+        authenticate: { type: "authenticate", protocol: 1, token: token(f.worker) },
       });
-      ws.on("error", () => {});
+      assert.equal(result.status, expected);
       if (expected !== 101) {
-        const status = await new Promise((resolve) =>
-          ws.once("unexpected-response", (_request, response) => {
-            response.resume();
-            resolve(response.statusCode);
-            ws.terminate();
-          }),
-        );
-        assert.equal(status, expected);
+        mark("WebSocket " + label + " HTTP " + result.status);
         return;
       }
-      let headers;
-      ws.once("upgrade", (response) => {
-        headers = response.headers;
-      });
-      await new Promise((resolve, reject) => {
-        ws.once("open", resolve);
-        ws.once("error", reject);
-      });
-      ws.send(
-        JSON.stringify({
-          type: "authenticate",
-          protocol: 1,
-          token: token(f.worker),
-        }),
-      );
-      const message = JSON.parse(
-        String(
-          await new Promise((resolve, reject) => {
-            ws.once("message", resolve);
-            ws.once("close", (code) =>
-              reject(Error("Premature close " + code)),
-            );
-          }),
-        ),
-      );
+      const { message, headers } = result;
       assert.equal(message.type, "ready");
       assert.deepEqual(Object.keys(message).sort(), [
         "cursor",
@@ -309,15 +300,16 @@ test(
       assert.match(headers["x-request-id"], /^[0-9a-f-]{36}$/);
       if (path.includes("trace_id"))
         assert.equal(headers["x-trace-id"], traceId);
-      ws.close();
-      await new Promise((resolve) => ws.once("close", resolve));
+      mark("WebSocket " + label + " protocol1, headers and close passed");
     };
-    await connect("/api/realtime");
-    await connect("/api/v1/realtime?trace_id=" + traceId);
+    await connect("/api/realtime", 101, "legacy");
+    await connect("/api/v1/realtime?trace_id=" + traceId, 101, "v1 trace");
     await connect(
       "/api/v1/realtime?trace_id=" + traceId + "&trace_id=" + traceId,
       403,
+      "duplicate trace denied",
     );
-    await connect("/api/v1/realtime?token=must-never-be-accepted", 403);
+    await connect("/api/v1/realtime?token=must-never-be-accepted", 403, "credential query denied");
+    mark("all HTTP/browser/WebSocket assertions passed");
   },
 );
