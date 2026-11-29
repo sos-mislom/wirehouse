@@ -1,0 +1,262 @@
+{
+  "baseCommit": "2142f095e3ad3d415c7da63fd425d36f6c340854",
+  "builderSha256Normalized": "736aa6c54226534cc99746ae50ed6edbdb0cd0eba09b82b42b2d9a34b8f26c2f",
+  "modes": {
+    "false": {
+      "CommonModules/WH_Exchange/Ext/Module.bsl": {
+        "sha256Normalized": "98ca246fad02cac4b7293f67a5843ee65e6c56ce4a3d5dc4bc55ce1743339cec",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_Exchange.xml": {
+        "sha256Normalized": "e69aac7e31dc6c1d2af620bb9157e706bca54adce2e595848ffd0917891d5092",
+        "utf8Bom": true
+      },
+      "Configuration.xml": {
+        "sha256Normalized": "e516f1009bc8b079560c82cbf6e5c173b1d5ec0d7695e1a44b5e15f0712a40a8",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Accounts.xml": {
+        "sha256Normalized": "ca3ed034338124598196b85905d9aaba7e455c8465e190a06859620359fb6438",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_ActDocuments.xml": {
+        "sha256Normalized": "6e41229091789321ea1a0d3b502e8621613ff932107bbe9f146a6806d4cd76e9",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Catalog.xml": {
+        "sha256Normalized": "fc995645c3fbb23e4893df8c4fc12f7b723b9ab9a56ec7f7d0bce4cdfa12e033",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Demos.xml": {
+        "sha256Normalized": "c94aa29fdeb6ecc6fbd1795a80b2bd6417f60a4c9dd639ac46412a2ae735b8f6",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Finance.xml": {
+        "sha256Normalized": "2cd7e7079fe25e281f1e57647a591c2e54be62fe44a49d1564b9291a238213c9",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Inbox.xml": {
+        "sha256Normalized": "8487018af8188807f22135765ba8face78e39cdbc36ca5aa655d1b920d2ba8ca",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_MeterBindings.xml": {
+        "sha256Normalized": "405d542cada3643ea3af7f51d7f685a39bc60a053b3735a1c549014716cb48a1",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Meters.xml": {
+        "sha256Normalized": "a22b21ca0659f982112ec6eef0f56c4646d8069f2fb63b742ad2c04e57706008",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_NativeReadings.xml": {
+        "sha256Normalized": "fc2f8102bd6cb7d16f5a10172b61759c35b8e8a3b18e3b95d0f496cc5fdea0aa",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Outbox.xml": {
+        "sha256Normalized": "d825f65ff753564ae89b3158f4dd7b0a7d107997c8691a117e936a6c0a468714",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Readings.xml": {
+        "sha256Normalized": "15e2f8d26968cf0ffa96b8064f3e258363ffa064c4fa353bd69a80dbb3a5c371",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_RentalProfiles.xml": {
+        "sha256Normalized": "e25108b5bfb7033fb1fc7b1124cf9a3126f739ba78fa791c6e3232110a608ab0",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Snapshots.xml": {
+        "sha256Normalized": "fb962af29a56884561778071cc14284f327b86600d1b3386b01d556a22c2b744",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Sources.xml": {
+        "sha256Normalized": "906b9bb44bfff029f823c419badedd8bc6b50c4d0e72d3377704abbc69d7b9a1",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Streams.xml": {
+        "sha256Normalized": "47b3d23ded8f41b20d7b9aa73901d03f12895566269460151c6e68d6dea1ef62",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_WorkEvents.xml": {
+        "sha256Normalized": "b7b849b6e80510b21e0514224818980682e34f94155f1fdeb4c555f66ebbeb76",
+        "utf8Bom": true
+      },
+      "Roles/WH_Integration/Ext/Rights.xml": {
+        "sha256Normalized": "1d4f5bf1bf0d3c80fd40b55a7753787c954e865607eae1da3814ccc7effc8479",
+        "utf8Bom": true
+      },
+      "Roles/WH_Integration.xml": {
+        "sha256Normalized": "d9b48efc4087a762dc9dd4a6146b4bfdbff7d7e5764f274de5aeb6a6360e322c",
+        "utf8Bom": true
+      }
+    },
+    "true": {
+      "CommonModules/WH_Exchange/Ext/Module.bsl": {
+        "sha256Normalized": "a34b21550f9ff82eac7ff121a84d062d6fc97a4fd084c0ca0c959d1f2d36a8ae",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_Exchange.xml": {
+        "sha256Normalized": "e69aac7e31dc6c1d2af620bb9157e706bca54adce2e595848ffd0917891d5092",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_ExchangeUI/Ext/Module.bsl": {
+        "sha256Normalized": "089eb3924cc3fad758f1a8e51931d80fa1ba519ade73b660e75483da84f75155",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_ExchangeUI.xml": {
+        "sha256Normalized": "54ebcaff8f08eff1aaef89b17f51007c0a141b748fef47a5cc3503dcc62de1d6",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_Transport/Ext/Module.bsl": {
+        "sha256Normalized": "93d6851a1c8e02b89331f56385896597e96aaf3d2c969314c309c95ae1ab14c6",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_Transport.xml": {
+        "sha256Normalized": "3271bb0b0565e05325d497702890c3c1e813801c57fa93088068b6e21ef3926d",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_TransportSecrets/Ext/Module.bsl": {
+        "sha256Normalized": "60a54484f7825a8b6a04e55fe61ce46fcfcc93d86b3cb6494fee23bdadf8dab1",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_TransportSecrets.xml": {
+        "sha256Normalized": "edc68f8fc0cf62e133431fc635bda22124deedfde1d7fb0354ec3163a3e1789a",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_TransportSetup/Ext/Module.bsl": {
+        "sha256Normalized": "026436002a399ca256f8e621421b060006a5ae9b6252d5ae07dcd10910a85f96",
+        "utf8Bom": true
+      },
+      "CommonModules/WH_TransportSetup.xml": {
+        "sha256Normalized": "d5b69b3a3ea1ff15d8fb5aa2a4f2b63fa9aad540909c894cb532b4213954635c",
+        "utf8Bom": true
+      },
+      "Configuration.xml": {
+        "sha256Normalized": "b9f123b344374177dcc49ebf32d8a8a87862345e210db88b6efc2079c425890c",
+        "utf8Bom": true
+      },
+      "DataProcessors/WH_ExchangeConsole/Forms/MainForm/Ext/Form/Module.bsl": {
+        "sha256Normalized": "4fe619e5ee0d5529aa36577a156bceaf394af51843908b7b69023386530c4742",
+        "utf8Bom": true
+      },
+      "DataProcessors/WH_ExchangeConsole/Forms/MainForm/Ext/Form.xml": {
+        "sha256Normalized": "77996feda1a85427d9a39c8d10931126147391883551261b41730406c61751f6",
+        "utf8Bom": true
+      },
+      "DataProcessors/WH_ExchangeConsole/Forms/MainForm.xml": {
+        "sha256Normalized": "3d7e6b8cdefce02b8c2c00f91e76f2795007173a939e4d2b271f1f5bed0aac5a",
+        "utf8Bom": true
+      },
+      "DataProcessors/WH_ExchangeConsole.xml": {
+        "sha256Normalized": "12588acbf4306e12ee335e34f5097b61a2de1be94111908830199a191e8b768a",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Accounts.xml": {
+        "sha256Normalized": "ca3ed034338124598196b85905d9aaba7e455c8465e190a06859620359fb6438",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_ActDocuments.xml": {
+        "sha256Normalized": "6e41229091789321ea1a0d3b502e8621613ff932107bbe9f146a6806d4cd76e9",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Catalog.xml": {
+        "sha256Normalized": "fc995645c3fbb23e4893df8c4fc12f7b723b9ab9a56ec7f7d0bce4cdfa12e033",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Demos.xml": {
+        "sha256Normalized": "c94aa29fdeb6ecc6fbd1795a80b2bd6417f60a4c9dd639ac46412a2ae735b8f6",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Finance.xml": {
+        "sha256Normalized": "2cd7e7079fe25e281f1e57647a591c2e54be62fe44a49d1564b9291a238213c9",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Inbox.xml": {
+        "sha256Normalized": "8487018af8188807f22135765ba8face78e39cdbc36ca5aa655d1b920d2ba8ca",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_MeterBindings.xml": {
+        "sha256Normalized": "405d542cada3643ea3af7f51d7f685a39bc60a053b3735a1c549014716cb48a1",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Meters.xml": {
+        "sha256Normalized": "a22b21ca0659f982112ec6eef0f56c4646d8069f2fb63b742ad2c04e57706008",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_NativeReadings.xml": {
+        "sha256Normalized": "fc2f8102bd6cb7d16f5a10172b61759c35b8e8a3b18e3b95d0f496cc5fdea0aa",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Outbox.xml": {
+        "sha256Normalized": "d825f65ff753564ae89b3158f4dd7b0a7d107997c8691a117e936a6c0a468714",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Readings.xml": {
+        "sha256Normalized": "15e2f8d26968cf0ffa96b8064f3e258363ffa064c4fa353bd69a80dbb3a5c371",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_RentalProfiles.xml": {
+        "sha256Normalized": "e25108b5bfb7033fb1fc7b1124cf9a3126f739ba78fa791c6e3232110a608ab0",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Snapshots.xml": {
+        "sha256Normalized": "fb962af29a56884561778071cc14284f327b86600d1b3386b01d556a22c2b744",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Sources.xml": {
+        "sha256Normalized": "906b9bb44bfff029f823c419badedd8bc6b50c4d0e72d3377704abbc69d7b9a1",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_Streams.xml": {
+        "sha256Normalized": "47b3d23ded8f41b20d7b9aa73901d03f12895566269460151c6e68d6dea1ef62",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_TransportConnections.xml": {
+        "sha256Normalized": "f94e7768d47b73c4bd64bc1a32165de5435256236ed283b7405d5b38490c0336",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_TransportJournal.xml": {
+        "sha256Normalized": "f474ecc3490bc5e695bd140905b77fd4d19c1d2a3e866adf1e8df4c3cb50f3f7",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_TransportLease.xml": {
+        "sha256Normalized": "9ca15e24bbd573e14d3699b21d6365c4cab31d9c58e21c3dc5fabc480e6ee1d1",
+        "utf8Bom": true
+      },
+      "InformationRegisters/WH_WorkEvents.xml": {
+        "sha256Normalized": "b7b849b6e80510b21e0514224818980682e34f94155f1fdeb4c555f66ebbeb76",
+        "utf8Bom": true
+      },
+      "Roles/WH_ExchangeAdmin/Ext/Rights.xml": {
+        "sha256Normalized": "176c754f7bddb690a82c89dca2d0ba9d5085de2ff0f43d27df635bc1f6280f69",
+        "utf8Bom": true
+      },
+      "Roles/WH_ExchangeAdmin.xml": {
+        "sha256Normalized": "e707a6dc20f7dc62cc2f68c6596b8a1e2140630781620bdb8e27291037b11cdc",
+        "utf8Bom": true
+      },
+      "Roles/WH_ExchangeOperator/Ext/Rights.xml": {
+        "sha256Normalized": "817c60fe87cfb84ee098f48f8583611d19575f21eef7d62efa901e61b9a4dbb4",
+        "utf8Bom": true
+      },
+      "Roles/WH_ExchangeOperator.xml": {
+        "sha256Normalized": "6c3459a6c97fc3a4157ff69c6dde87911aebadf8997fb413f10701eaf03bb4f7",
+        "utf8Bom": true
+      },
+      "Roles/WH_Integration/Ext/Rights.xml": {
+        "sha256Normalized": "1d4f5bf1bf0d3c80fd40b55a7753787c954e865607eae1da3814ccc7effc8479",
+        "utf8Bom": true
+      },
+      "Roles/WH_Integration.xml": {
+        "sha256Normalized": "d9b48efc4087a762dc9dd4a6146b4bfdbff7d7e5764f274de5aeb6a6360e322c",
+        "utf8Bom": true
+      },
+      "ScheduledJobs/WH_AccountingExchange/Ext/Schedule.xml": {
+        "sha256Normalized": "9956f8d5fef4061705490d6a98d6c9e6a900ed1eadfd3f2d9d91cd898af9a703",
+        "utf8Bom": true
+      },
+      "ScheduledJobs/WH_AccountingExchange.xml": {
+        "sha256Normalized": "2fe4173717b168f164caf5a724719273eb1de953cf3d749e5c63a64b4ac8a882",
+        "utf8Bom": true
+      }
+    }
+  }
+}
