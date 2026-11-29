@@ -1,0 +1,44 @@
+.ticket-create-content {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.ticket-initial-photos {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ticket-initial-photo-add {
+  width: 100%;
+  min-height: 64px;
+  gap: 8px;
+  border: 1px dashed var(--line);
+}
+.ticket-initial-photo {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ticket-initial-photo img {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.ticket-initial-photo span {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 18px;
+}
+.ticket-create-visit input {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  .ticket-create-visit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

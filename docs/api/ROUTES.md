@@ -1,6 +1,6 @@
 # HTTP routes and DTO inventory
 
-Generated with [OpenAPI](openapi.json): 413 operations, 357 paths, 207 canonical operations and 107 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
+Generated with [OpenAPI](openapi.json): 449 operations, 393 paths, 225 canonical operations and 115 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
 
 Versioned `/api/v1/...` and preserved `/api/...` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).
 
@@ -60,10 +60,18 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/accounting` | UserAccessBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | GET | `/api/accounting/exchange` | UserAccessBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | GET | `/api/v1/accounting/exchange` | UserAccessBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| GET | `/api/accounting/operations` | UserAccessBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| GET | `/api/v1/accounting/operations` | UserAccessBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| GET | `/api/accounting/reports/{id}` | UserAccessBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| GET | `/api/v1/accounting/reports/{id}` | UserAccessBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | GET | `/api/agenda` | UserAccessBearer | без DTO тела | открытый JSON | [agenda.js](../../apps/api/src/routes/agenda.js) |
 | GET | `/api/v1/agenda` | UserAccessBearer | без DTO тела | открытый JSON | [agenda.js](../../apps/api/src/routes/agenda.js) |
 | GET | `/api/agenda/export.ics` | UserAccessBearer | без DTO тела | файл | [agenda.js](../../apps/api/src/routes/agenda.js) |
 | GET | `/api/v1/agenda/export.ics` | UserAccessBearer | без DTO тела | файл | [agenda.js](../../apps/api/src/routes/agenda.js) |
+| GET | `/api/announcements/{id}` | UserAccessBearer | без DTO тела | открытый JSON | [announcements.js](../../apps/api/src/routes/announcements.js) |
+| GET | `/api/v1/announcements/{id}` | UserAccessBearer | без DTO тела | открытый JSON | [announcements.js](../../apps/api/src/routes/announcements.js) |
+| GET | `/api/announcements/options` | UserAccessBearer | без DTO тела | открытый JSON | [announcements.js](../../apps/api/src/routes/announcements.js) |
+| GET | `/api/v1/announcements/options` | UserAccessBearer | без DTO тела | открытый JSON | [announcements.js](../../apps/api/src/routes/announcements.js) |
 | GET | `/api/audit` | UserAccessBearer | без DTO тела | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | GET | `/api/v1/audit` | UserAccessBearer | без DTO тела | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | GET | `/api/auth/csrf` | RefreshCookie | без DTO тела | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
@@ -76,6 +84,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/auth/sessions` | UserAccessBearer | без DTO тела | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | GET | `/api/auth/tenant/onboarding` | публичный / provider envelope | без DTO тела | TS/handler-проекция | [system.js](../../apps/api/src/routes/system.js) |
 | GET | `/api/v1/auth/tenant/onboarding` | публичный / provider envelope | без DTO тела | TS/handler-проекция | [system.js](../../apps/api/src/routes/system.js) |
+| GET | `/api/background-jobs` | UserAccessBearer | без DTO тела | TS/handler-проекция | [background-jobs.js](../../apps/api/src/routes/background-jobs.js) |
+| GET | `/api/v1/background-jobs` | UserAccessBearer | без DTO тела | TS/handler-проекция | [background-jobs.js](../../apps/api/src/routes/background-jobs.js) |
 | GET | `/api/billing/invoices` | UserAccessBearer | без DTO тела | TS/handler-проекция | [billing.js](../../apps/api/src/routes/billing.js) |
 | POST | `/api/billing/invoices` | UserAccessBearer | strict Zod | открытый JSON | [billing.js](../../apps/api/src/routes/billing.js) |
 | GET | `/api/v1/billing/invoices` | UserAccessBearer | без DTO тела | TS/handler-проекция | [billing.js](../../apps/api/src/routes/billing.js) |
@@ -118,6 +128,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/documents/templates/{id}/docx` | UserAccessBearer | без DTO тела | файл | [documents-registry.js](../../apps/api/src/routes/documents-registry.js) |
 | GET | `/api/documents/templates/{id}/pdf` | UserAccessBearer | без DTO тела | файл | [documents-registry.js](../../apps/api/src/routes/documents-registry.js) |
 | GET | `/api/v1/documents/templates/{id}/pdf` | UserAccessBearer | без DTO тела | файл | [documents-registry.js](../../apps/api/src/routes/documents-registry.js) |
+| GET | `/api/equipment-hierarchy` | UserAccessBearer | без DTO тела | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| GET | `/api/v1/equipment-hierarchy` | UserAccessBearer | без DTO тела | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
 | GET | `/api/exports/{id}` | UserAccessBearer | без DTO тела | файл | [exports.js](../../apps/api/src/routes/exports.js) |
 | GET | `/api/v1/exports/{id}` | UserAccessBearer | без DTO тела | файл | [exports.js](../../apps/api/src/routes/exports.js) |
 | GET | `/api/import-approvals` | UserAccessBearer | без DTO тела | TS/handler-проекция | [imports.js](../../apps/api/src/routes/imports.js) |
@@ -161,9 +173,9 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/notifications/preferences` | UserAccessBearer | без DTO тела | открытый JSON | [notification-settings.js](../../apps/api/src/routes/notification-settings.js) |
 | PUT | `/api/v1/notifications/preferences` | UserAccessBearer | strict Zod | открытый JSON | [notification-settings.js](../../apps/api/src/routes/notification-settings.js) |
 | GET | `/api/openapi.json` | публичный / provider envelope | без DTO тела | открытый JSON | [openapi.js](../../apps/api/src/routes/openapi.js) |
-| HEAD | `/api/openapi.json` | публичный / provider envelope | без DTO тела | открытый JSON | [openapi.js](../../apps/api/src/routes/openapi.js) |
+| HEAD | `/api/openapi.json` | публичный / provider envelope | без DTO тела | без тела | [openapi.js](../../apps/api/src/routes/openapi.js) |
 | GET | `/api/v1/openapi.json` | публичный / provider envelope | без DTO тела | открытый JSON | [openapi.js](../../apps/api/src/routes/openapi.js) |
-| HEAD | `/api/v1/openapi.json` | публичный / provider envelope | без DTO тела | открытый JSON | [openapi.js](../../apps/api/src/routes/openapi.js) |
+| HEAD | `/api/v1/openapi.json` | публичный / provider envelope | без DTO тела | без тела | [openapi.js](../../apps/api/src/routes/openapi.js) |
 | GET | `/api/operations` | UserAccessBearer | без DTO тела | открытый JSON | [operations.js](../../apps/api/src/routes/operations.js) |
 | GET | `/api/v1/operations` | UserAccessBearer | без DTO тела | открытый JSON | [operations.js](../../apps/api/src/routes/operations.js) |
 | GET | `/api/properties` | UserAccessBearer | без DTO тела | TS/handler-проекция | [properties.js](../../apps/api/src/routes/properties.js) |
@@ -174,8 +186,12 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/readings` | UserAccessBearer | без DTO тела | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | GET | `/api/realtime/state` | UserAccessBearer | без DTO тела | открытый JSON | [index.js](../../apps/api/src/index.js) |
 | GET | `/api/v1/realtime/state` | UserAccessBearer | без DTO тела | открытый JSON | [index.js](../../apps/api/src/index.js) |
+| GET | `/api/search` | UserAccessBearer | без DTO тела | TS/handler-проекция | [indexed-search.js](../../apps/api/src/routes/indexed-search.js) |
+| GET | `/api/v1/search` | UserAccessBearer | без DTO тела | TS/handler-проекция | [indexed-search.js](../../apps/api/src/routes/indexed-search.js) |
 | GET | `/api/structure` | UserAccessBearer | без DTO тела | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | GET | `/api/v1/structure` | UserAccessBearer | без DTO тела | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
+| GET | `/api/system/observability` | UserAccessBearer | без DTO тела | открытый JSON | [observability.js](../../apps/api/src/routes/observability.js) |
+| GET | `/api/v1/system/observability` | UserAccessBearer | без DTO тела | открытый JSON | [observability.js](../../apps/api/src/routes/observability.js) |
 | GET | `/api/system/readiness` | UserAccessBearer | без DTO тела | TS/handler-проекция | [system.js](../../apps/api/src/routes/system.js) |
 | GET | `/api/v1/system/readiness` | UserAccessBearer | без DTO тела | TS/handler-проекция | [system.js](../../apps/api/src/routes/system.js) |
 | GET | `/api/tenant-notes/{id}/attachments` | UserAccessBearer | без DTO тела | открытый JSON | [tenants.js](../../apps/api/src/routes/tenants.js) |
@@ -239,10 +255,14 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/accounting/outbox/{id}/retry` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/accounting/sources` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/v1/accounting/sources` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| POST | `/api/accounting/sources/{id}/bootstrap-check` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| POST | `/api/v1/accounting/sources/{id}/bootstrap-check` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/accounting/sources/{id}/messages` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/v1/accounting/sources/{id}/messages` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/accounting/sources/{id}/token` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/v1/accounting/sources/{id}/token` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| POST | `/api/announcements/preview` | UserAccessBearer | strict Zod | открытый JSON | [announcements.js](../../apps/api/src/routes/announcements.js) |
+| POST | `/api/v1/announcements/preview` | UserAccessBearer | strict Zod | открытый JSON | [announcements.js](../../apps/api/src/routes/announcements.js) |
 | POST | `/api/auth/2fa/confirm` | UserAccessBearer | strict Zod | открытый JSON | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/v1/auth/2fa/confirm` | UserAccessBearer | strict Zod | открытый JSON | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/auth/2fa/disable` | UserAccessBearer | strict Zod | открытый JSON | [authentication.js](../../apps/api/src/routes/authentication.js) |
@@ -277,6 +297,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/auth/tenant/verify-otp` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/billing/invoices/{id}/payments` | UserAccessBearer | strict Zod | открытый JSON | [billing.js](../../apps/api/src/routes/billing.js) |
 | POST | `/api/v1/billing/invoices/{id}/payments` | UserAccessBearer | strict Zod | открытый JSON | [billing.js](../../apps/api/src/routes/billing.js) |
+| POST | `/api/diagnostics` | UserAccessBearer | strict Zod | без тела | [observability.js](../../apps/api/src/routes/observability.js) |
+| POST | `/api/v1/diagnostics` | UserAccessBearer | strict Zod | без тела | [observability.js](../../apps/api/src/routes/observability.js) |
 | POST | `/api/dispatch/rules` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/v1/dispatch/rules` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/dispatch/rules/{id}` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
@@ -289,6 +311,14 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/documents/{id}/access` | UserAccessBearer | strict Zod | открытый JSON | [documents-registry.js](../../apps/api/src/routes/documents-registry.js) |
 | POST | `/api/documents/external` | UserAccessBearer | strict Zod | открытый JSON | [documents-registry.js](../../apps/api/src/routes/documents-registry.js) |
 | POST | `/api/v1/documents/external` | UserAccessBearer | strict Zod | открытый JSON | [documents-registry.js](../../apps/api/src/routes/documents-registry.js) |
+| POST | `/api/equipment-hierarchy/systems` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| POST | `/api/v1/equipment-hierarchy/systems` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| POST | `/api/equipment-hierarchy/systems/{id}` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| POST | `/api/v1/equipment-hierarchy/systems/{id}` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| POST | `/api/equipment-hierarchy/zones` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| POST | `/api/v1/equipment-hierarchy/zones` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| POST | `/api/equipment-hierarchy/zones/{id}` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
+| POST | `/api/v1/equipment-hierarchy/zones/{id}` | UserAccessBearer | strict Zod | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
 | POST | `/api/estimates` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/v1/estimates` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/estimates/{id}/act` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
@@ -315,6 +345,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/integrations/accounting/{id}/outbox/{id2}/ack` | AccountingSourceBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/integrations/accounting/{id}/outbox/claim` | AccountingSourceBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/v1/integrations/accounting/{id}/outbox/claim` | AccountingSourceBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| POST | `/api/integrations/accounting/{id}/reconciliation` | AccountingSourceBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| POST | `/api/v1/integrations/accounting/{id}/reconciliation` | AccountingSourceBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/integrations/accounting/{id}/runs` | AccountingSourceBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/v1/integrations/accounting/{id}/runs` | AccountingSourceBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | POST | `/api/integrations/link-code` | UserAccessBearer | strict Zod | открытый JSON | [authentication.js](../../apps/api/src/routes/authentication.js) |
@@ -365,6 +397,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/readings/submissions` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/readings/submissions/{id}/review` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/v1/readings/submissions/{id}/review` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
+| POST | `/api/readings/submissions/with-photo` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
+| POST | `/api/v1/readings/submissions/with-photo` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/structure/buildings` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/v1/structure/buildings` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/structure/entrances` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
@@ -389,6 +423,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | PUT | `/api/v1/access/assignments/{id}` | UserAccessBearer | strict Zod | открытый JSON | [context-access.js](../../apps/api/src/routes/context-access.js) |
 | PUT | `/api/accounting/accounts/{id}` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | PUT | `/api/v1/accounting/accounts/{id}` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| PUT | `/api/accounting/circuits` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| PUT | `/api/v1/accounting/circuits` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | PUT | `/api/accounting/sources/{id}` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | PUT | `/api/v1/accounting/sources/{id}` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | PUT | `/api/estimates/{id}` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |

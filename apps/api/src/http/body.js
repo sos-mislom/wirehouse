@@ -57,7 +57,12 @@ async function readBody(request) {
   const upload =
     /\/(attachments|documents|imports)(\/|$)/.test(path) ||
     /^\/api\/operations\/floorplans/.test(path);
-  const limit = /^\/api\/maintenance-import\//.test(path)
+  const limit = path === "/api/diagnostics" ? 1024
+    : /^\/api\/(?:v1\/)?integrations\/accounting\/[a-zA-Z0-9-]+\/reconciliation$/.test(path)
+    ? 8 * 1024 * 1024
+    : ["/api/tickets", "/api/readings/submissions/with-photo"].includes(path) && request.method === "POST"
+    ? 20 * 1024 * 1024
+    : /^\/api\/maintenance-import\//.test(path)
     ? 4 * 1024 * 1024
     : /^\/api\/operations\/floorplans/.test(path)
       ? 12 * 1024 * 1024

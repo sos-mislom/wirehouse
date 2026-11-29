@@ -8,7 +8,8 @@ import { once } from "node:events";
 import net from "node:net";
 import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
-import { createToken } from "../../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "../session-fixtures.mjs";
+import { fixtureSessionId } from "../session-fixtures.mjs";
 
 const secret = "wirehouse-test-secret";
 
@@ -175,7 +176,7 @@ test("Push notifications reach registered Android and iOS devices after commit a
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${createToken({ sub: user.id, role: user.role }, secret)}`,
+        Authorization: `Bearer ${createToken({ sub: user.id, role: user.role, ...(user.sid ? { sid: user.sid } : {}) }, secret)}`,
       },
       body: JSON.stringify(body),
     });
@@ -187,6 +188,16 @@ test("Push notifications reach registered Android and iOS devices after commit a
         "SELECT token, user_id, platform FROM warehouse.push_devices ORDER BY token",
       )
     ).rows;
+  const settled = async () => {
+    for (const deadline=Date.now()+90000;Date.now()<deadline;) {
+      const { rows } = await pg.pool.query("SELECT count(*)::int count FROM warehouse.notification_deliveries WHERE channel='push' AND status IN ('pending','sending')");
+      if (!rows[0].count) return;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    const pending=await pg.pool.query("SELECT channel,recipient_user_id,status,error FROM warehouse.notification_deliveries WHERE channel='push'");
+    const attempts=await pg.pool.query("SELECT status,error_code,outcomes FROM warehouse.notification_attempts");
+    assert.fail(JSON.stringify({message:"Push delivery must settle durably",pending:pending.rows,attempts:attempts.rows,providerCounts:{fcm:fcmMessages.length,apns:apnsRequests.length},apiOutput:output}));
+  };
 
   const workerToken = "worker-android-token-0001";
   const goneToken = "gone-android-token-00001";
@@ -224,14 +235,10 @@ test("Push notifications reach registered Android and iOS devices after commit a
     "Иван Петров, Москва, Ленина 10: долг 50000 рублей. Электрик приедет в 15:00";
   const comment = await call(f.manager, `/api/tickets/${ticket.id}/comments`, {
     content: privateComment,
+    audience: "client",
   });
   assert.equal(comment.status, 201);
-  for (
-    let deadline = Date.now() + 10_000;
-    (fcmMessages.length < 2 || apnsRequests.length < 1) &&
-    Date.now() < deadline;
-  )
-    await new Promise((r) => setTimeout(r, 50));
+  await settled();
 
   const toWorker = fcmMessages.find((m) => m.token === workerToken);
   assert.ok(toWorker, output);
@@ -301,5 +308,101 @@ test("Push notifications reach registered Android and iOS devices after commit a
   assert.deepEqual(
     (await devices()).map((d) => d.token),
     [tenantToken],
+  );
+  // Registrations are bound to one real session, never inferred for legacy
+  // rows. Revoking one installation does not silence another active device.
+  const secondSession = crypto.randomUUID(),
+    secondToken = "second-worker-device-token-0001",
+    legacyToken = "unbound-legacy-device-token-0001";
+  await pg.pool.query(
+    `INSERT INTO warehouse.auth_sessions(id,user_id,transport,device_hash,device_label,created_at,last_seen_at,expires_at,mfa_verified_at) VALUES($1,$2,'native','second-device','Вторая установка',now(),now(),now()+interval '1 day',now())`,
+    [secondSession, f.worker.id],
+  );
+  await call(f.worker, "/api/push/devices", {
+    token: workerToken,
+    platform: "android",
+  });
+  assert.equal(
+    (
+      await call({ ...f.worker, sid: secondSession }, "/api/push/devices", {
+        token: secondToken,
+        platform: "android",
+      })
+    ).status,
+    200,
+  );
+  await pg.pool.query(
+    `INSERT INTO warehouse.push_devices(token,user_id,platform) VALUES($1,$2,'android')`,
+    [legacyToken, f.worker.id],
+  );
+  const registered = await pg.pool.query(
+    "SELECT auth_session_id FROM warehouse.push_devices WHERE token=$1",
+    [workerToken],
+  );
+  assert.equal(
+    registered.rows[0].auth_session_id,
+    fixtureSessionId(f.worker.id),
+  );
+  assert.equal(
+    (
+      await call(
+        f.admin,
+        `/api/auth/sessions/${fixtureSessionId(f.worker.id)}/revoke`,
+        {},
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await call(f.worker, "/api/push/devices", {
+        token: workerToken,
+        platform: "android",
+      })
+    ).status,
+    401,
+  );
+  let fcmBefore = fcmMessages.length,
+    apnsBefore = apnsRequests.length;
+  assert.equal(
+    (
+      await call(f.manager, `/api/tickets/${ticket.id}/comments`, {
+        content: "Проверка отозванной установки",
+        audience: "client",
+      })
+    ).status,
+    201,
+  );
+  await settled();
+  assert.deepEqual(
+    fcmMessages.slice(fcmBefore).map((m) => m.token),
+    [secondToken],
+  );
+  assert.equal(apnsRequests.length, apnsBefore + 1);
+  await pg.pool.query(
+    "UPDATE warehouse.auth_sessions SET expires_at=now()-interval '1 second' WHERE id=$1",
+    [secondSession],
+  );
+  fcmBefore = fcmMessages.length;
+  apnsBefore = apnsRequests.length;
+  assert.equal(
+    (
+      await call(f.manager, `/api/tickets/${ticket.id}/comments`, {
+        content: "Проверка истёкшей установки",
+        audience: "client",
+      })
+    ).status,
+    201,
+  );
+  await settled();
+  assert.equal(
+    fcmMessages.length,
+    fcmBefore,
+    "Revoked, expired and unbound devices produce zero provider sends",
+  );
+  assert.equal(
+    apnsRequests.length,
+    apnsBefore + 1,
+    "Other active recipient remains unaffected",
   );
 });

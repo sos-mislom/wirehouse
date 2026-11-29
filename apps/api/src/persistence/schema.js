@@ -82,11 +82,11 @@ export const tables = {
   ),
   tickets: table(
     {
-      text: "id number unit_id property_id tenant_id created_by assigned_to category priority status source_channel title description equipment_id service_id lease_id maintenance_plan_id",
+        text: "id number unit_id property_id tenant_id created_by assigned_to category priority status source_channel title description equipment_id service_id lease_id maintenance_plan_id ticket_type_id parent_ticket_id parent_relation",
       numeric: "sla_hours",
       timestamptz: "sla_due_at created_at updated_at resolved_at closed_at",
       date: "maintenance_date",
-      jsonb: "work_logs checklist_items",
+        jsonb: "work_logs checklist_items ticket_type_snapshot custom_fields preferred_visit",
     },
     {
       required: ["number", "unit_id", "property_id", "title", "status"],
@@ -100,6 +100,8 @@ export const tables = {
         service_id: "service_catalog",
         lease_id: "leases",
         maintenance_plan_id: "maintenance_plans",
+          ticket_type_id:"ticket_types",
+          parent_ticket_id:"tickets",
       },
     },
   ),
@@ -115,12 +117,13 @@ export const tables = {
   ),
   ticket_comments: table(
     {
-      text: "id ticket_id author_id source_channel content",
+      text: "id ticket_id author_id source_channel content audience",
       timestamptz: "created_at",
     },
     {
-      required: ["ticket_id", "author_id", "content"],
+      required: ["ticket_id", "author_id", "content", "audience"],
       references: { ticket_id: "tickets", author_id: "users" },
+      checks: ["audience IN ('internal','client')"],
     },
   ),
   ticket_attachments: table(
@@ -242,14 +245,17 @@ export const tables = {
   ),
   notification_events: table(
     {
-      text: "id type title message tone entity_type entity_id property_id tenant_id created_by",
+      text: "id type title message tone entity_type entity_id property_id tenant_id created_by dedupe_key audience comment_id",
       timestamptz: "created_at",
     },
     {
+      required: ["audience"],
+      checks: ["audience IN ('internal','client')"],
       references: {
         property_id: "properties",
         tenant_id: "tenants",
         created_by: "users",
+        comment_id: "ticket_comments",
       },
     },
   ),
@@ -267,6 +273,14 @@ export const tables = {
       },
       checks: ["attempts >= 0"],
     },
+  ),
+  notification_preferences: table(
+    { text: "userId category", boolean: "push email", timestamptz: "updatedAt" },
+    { key: ["userId", "category"], required: ["push", "email", "updatedAt"], references: { userId: "users" }, checks: ["category IN ('tickets','messages','readings','billing','documents','announcements')"] },
+  ),
+  notification_attempts: table(
+    { text: "id deliveryId status errorCode", integer: "attemptNo", jsonb: "outcomes", timestamptz: "createdAt finishedAt" },
+    { required: ["deliveryId", "attemptNo", "status", "outcomes", "createdAt"], references: { deliveryId: "notification_deliveries" }, checks: ["attempt_no > 0", "status IN ('sending','accepted','failed','unknown','skipped')", "jsonb_typeof(outcomes)='array'"] },
   ),
   otp_bindings: table(
     {
@@ -344,22 +358,26 @@ export const tables = {
       },
     },
   ),
+  equipment_zones:table({text:'id propertyId buildingId name description createdBy',boolean:'active',timestamptz:'createdAt updatedAt'},{required:['propertyId','name','description','active','createdAt','updatedAt'],references:{propertyId:'properties',buildingId:'buildings',createdBy:'users'}}),
+  engineering_systems:table({text:'id propertyId unitId zoneId name description createdBy',boolean:'active',timestamptz:'createdAt updatedAt'},{required:['propertyId','name','description','active','createdAt','updatedAt'],references:{propertyId:'properties',unitId:'units',zoneId:'equipment_zones',createdBy:'users'},checks:['(unit_id IS NULL)<>(zone_id IS NULL)']}),
   equipment: table(
     {
-      text: "id propertyId name createdBy unitId responsibleId type serialNumber specifications photoUrl status",
+      text: "id propertyId name createdBy unitId zoneId systemId responsibleId type serialNumber specifications photoUrl status",
       numeric: "cost",
       date: "warrantyUntil",
       timestamptz: "createdAt updatedAt",
     },
     {
-      required: ["propertyId", "unitId"],
+      required: ["propertyId"],
       references: {
         propertyId: "properties",
         unitId: "units",
+        zoneId:'equipment_zones',
+        systemId:'engineering_systems',
         createdBy: "users",
         responsibleId: "users",
       },
-      checks: ["cost >= 0"],
+      checks: ["cost >= 0",'(unit_id IS NULL)<>(zone_id IS NULL)'],
     },
   ),
   service_catalog: table(
@@ -402,7 +420,9 @@ export const tables = {
   meters: table(
     {
       text: "id propertyId name createdBy unitId responsibleId scope resource serialNumber",
-      numeric: "tariff initialValue",
+      numeric: "tariff initialValue coefficient maxConsumption",
+      integer:"digits decimalPlaces",
+      date:"commissionedOn",
       boolean: "active",
       timestamptz: "createdAt updatedAt",
     },
@@ -420,7 +440,7 @@ export const tables = {
   resource_readings: table(
     {
       text: "id meterId propertyId period createdBy",
-      numeric: "previous value consumption tariff amount unallocated",
+      numeric: "previous value consumption tariff amount unallocated coefficient rawConsumption",
       jsonb: "allocations",
       timestamptz: "createdAt",
     },
@@ -438,8 +458,10 @@ export const tables = {
     {
       text: "id propertyId name createdBy content tone audience",
       boolean: "published",
+      jsonb: 'filters recipientIds',
+      integer: 'publicationRevision',
       date: "expiresAt",
-      timestamptz: "createdAt updatedAt",
+      timestamptz: "createdAt updatedAt publishedAt",
     },
     {
       required: ["propertyId"],
@@ -600,7 +622,11 @@ export function encodeRow(name, row) {
   if (unknown.length)
     throw new Error(`Unknown storage fields: ${name}.${unknown.join(",")}`);
   return table.columns.map((column) => {
-    const value = row[column.name];
+    const documentDefault = name === "entity_documents" ? ({ familyId: row.id, version: 1, source: "site", accessLevel: "context" })[column.name] : undefined;
+    const meterDefault = name === "meters" ? ({coefficient:1,digits:12,decimalPlaces:10})[column.name] : name==="resource_readings" ? ({coefficient:1,rawConsumption:Math.round((row.value-row.previous)*1e10)/1e10})[column.name] : undefined;
+    const announcementDefault=name==='announcements'?({filters:{buildingIds:[],roles:[],userIds:[]},publicationRevision:0})[column.name]:undefined;
+    const integrationDefault = name === 'external_links' && column.name === 'sourceDeleted' ? false : undefined;
+    const value = column.name === "audience" && ["ticket_comments", "notification_events"].includes(name) ? (row[column.name] ?? "client") : (row[column.name] ?? documentDefault ?? meterDefault ?? announcementDefault ?? integrationDefault);
     if (value == null) return null;
     if (
       ["numeric", "integer"].includes(column.type) &&

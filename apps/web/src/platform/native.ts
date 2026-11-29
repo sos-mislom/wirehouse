@@ -1,5 +1,11 @@
 import { TOKEN_KEY } from "../shared/navigation";
 import { wipeSavedResponses } from "./offline-cache";
+import {
+  adoptAccessToken,
+  clearAuthentication,
+  getAccessToken,
+  restoreAuthentication,
+} from "../api/session";
 
 // The Capacitor native runtime injects window.Capacitor before the page loads.
 // Reading it directly keeps @capacitor/* out of the browser bundle: plugins are
@@ -19,32 +25,28 @@ const withPreferences = async <T>(
   ) => Promise<T>,
 ) => use((await import("@capacitor/preferences")).Preferences);
 
-// iOS may clear WebView storage under memory pressure, which would sign the
-// person out. localStorage stays the synchronous working copy; inside the app
-// the token is mirrored to native preferences and restored before start-up.
+// Legacy plaintext credentials are removed. Native credentials are restored
+// only through the OS-protected, atomic session store; the web uses a cookie.
 export async function restoreSessionToken() {
-  if (!isNativeApp || window.localStorage.getItem(TOKEN_KEY)) return;
-  try {
-    const { value } = await withPreferences((store) =>
-      store.get({ key: TOKEN_KEY }),
+  const legacy = window.localStorage.getItem(TOKEN_KEY);
+  window.localStorage.removeItem(TOKEN_KEY);
+  // A current short-lived access token can seed memory, never a refresh token.
+  if (legacy) adoptAccessToken(legacy);
+  if (isNativeApp)
+    await withPreferences((store) => store.remove({ key: TOKEN_KEY })).catch(
+      () => undefined,
     );
-    if (value) window.localStorage.setItem(TOKEN_KEY, value);
-  } catch {
-    // Start signed out rather than block the app.
-  }
+  if (isNativeApp && !getAccessToken()) await restoreAuthentication();
 }
 
 export function storeSessionToken(token: string) {
-  window.localStorage.setItem(TOKEN_KEY, token);
-  if (isNativeApp)
-    void withPreferences((store) =>
-      store.set({ key: TOKEN_KEY, value: token }),
-    ).catch(() => undefined);
+  adoptAccessToken(token);
 }
 
 export function clearSessionToken() {
   wipeSavedResponses();
   window.localStorage.removeItem(TOKEN_KEY);
+  void clearAuthentication().catch(() => undefined);
   if (isNativeApp)
     void withPreferences((store) => store.remove({ key: TOKEN_KEY })).catch(
       () => undefined,

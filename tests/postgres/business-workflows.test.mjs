@@ -5,7 +5,8 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
-import { createToken } from "../../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "../session-fixtures.mjs";
+import { seedFixtureSessions } from "../session-fixtures.mjs";
 import { migrate } from "../../apps/api/src/persistence/migrate.js";
 import { businessTables } from "../../apps/api/src/persistence/business-schema.js";
 import { saveOperation } from "../../apps/api/src/operations.js";
@@ -141,14 +142,23 @@ test("HTTP business workflows persist scoped accounts, duplicate-safe packages, 
   );
   const account = (await call("/api/accounting")).body.accounts[0],
     portal = f.db.getTenantPortalUser(f.tenant.id);
-  const accountReader = await call("/api/access/participants", f.admin, "POST", {
-    fullName: "Только один лицевой счёт",
-    email: "account-only@test.local",
-    phone: "+79990000991",
-    password: "account-only-test-password",
-  });
+  const accountReader = await call(
+    "/api/access/participants",
+    f.admin,
+    "POST",
+    {
+      fullName: "Только один лицевой счёт",
+      email: "account-only@test.local",
+      phone: "+79990000991",
+      password: "account-only-test-password",
+    },
+  );
   assert.equal(accountReader.status, 200, JSON.stringify(accountReader.body));
-  const accountReaderToken = createToken({ sub: accountReader.body.item.id }, secret);
+  await seedFixtureSessions(pg.pool, [accountReader.body.item]);
+  const accountReaderToken = createToken(
+    { sub: accountReader.body.item.id },
+    secret,
+  );
   const accountGrant = await call("/api/access/assignments", f.admin, "POST", {
     userId: accountReader.body.item.id,
     businessRole: "tenant",
@@ -163,14 +173,30 @@ test("HTTP business workflows persist scoped accounts, duplicate-safe packages, 
   assert.equal(accountGrant.status, 200, JSON.stringify(accountGrant.body));
   const accountView = await call("/api/accounting", accountReaderToken);
   assert.equal(accountView.status, 200);
-  assert.deepEqual(accountView.body.accounts.map((item) => item.id), [account.id]);
-  assert.equal(accountView.body.accounts[0].contractNumber, f.lease.contract_number);
+  assert.deepEqual(
+    accountView.body.accounts.map((item) => item.id),
+    [account.id],
+  );
+  assert.equal(
+    accountView.body.accounts[0].contractNumber,
+    f.lease.contract_number,
+  );
   assert.equal(accountView.body.accounts[0].unitNumber, f.unit.number);
   assert.equal(accountView.body.accounts[0].propertyName, f.property.name);
-  assert.equal(Object.hasOwn(accountView.body.accounts[0], "ratePerSqm"), false);
+  assert.equal(
+    Object.hasOwn(accountView.body.accounts[0], "ratePerSqm"),
+    false,
+  );
   assert.equal(Object.hasOwn(accountView.body.accounts[0], "deposit"), false);
-  assert.deepEqual((await call("/api/dashboard/overview", accountReaderToken)).body.leases, []);
-  assert.equal((await call(`/api/leases/${f.lease.id}/documents`, accountReaderToken)).status, 403);
+  assert.deepEqual(
+    (await call("/api/dashboard/overview", accountReaderToken)).body.leases,
+    [],
+  );
+  assert.equal(
+    (await call(`/api/leases/${f.lease.id}/documents`, accountReaderToken))
+      .status,
+    403,
+  );
   const statementPacket = {
     messageId: "statement-one",
     environment: "test",
@@ -302,16 +328,24 @@ test("HTTP business workflows persist scoped accounts, duplicate-safe packages, 
   const requiredChecklist = beforeChecklist.checklistItems.filter(
     (item) => item.required,
   );
-  assert.ok(requiredChecklist.length > 0, "The ordinary task has required work items");
+  assert.ok(
+    requiredChecklist.length > 0,
+    "The ordinary task has required work items",
+  );
   assert.ok(requiredChecklist.some((item) => !item.completed));
-  const beforeSubmit = (await call(`/api/tickets/${ticket.id}/workflow`)).body.item;
+  const beforeSubmit = (await call(`/api/tickets/${ticket.id}/workflow`)).body
+    .item;
   const uncheckedSubmit = await call(
     `/api/tickets/${ticket.id}/workflow/decision`,
     f.manager,
     "POST",
     { updatedAt: beforeSubmit.updatedAt, action: "submit", reason: "" },
   );
-  assert.equal(uncheckedSubmit.status, 400, JSON.stringify(uncheckedSubmit.body));
+  assert.equal(
+    uncheckedSubmit.status,
+    400,
+    JSON.stringify(uncheckedSubmit.body),
+  );
   assert.match(uncheckedSubmit.body.error, /чек-лист/i);
   assert.equal(
     (await call(`/api/tickets/${ticket.id}`)).body.item.status,
@@ -327,8 +361,9 @@ test("HTTP business workflows persist scoped accounts, duplicate-safe packages, 
     );
     assert.equal(checked.status, 200, JSON.stringify(checked.body));
   }
-  const completedChecklist = (await call(`/api/tickets/${ticket.id}`)).body.item
-    .checklistItems.filter((item) => item.required);
+  const completedChecklist = (
+    await call(`/api/tickets/${ticket.id}`)
+  ).body.item.checklistItems.filter((item) => item.required);
   assert.equal(completedChecklist.length, requiredChecklist.length);
   assert.ok(
     completedChecklist.every(
@@ -406,6 +441,7 @@ test("HTTP business workflows persist scoped accounts, duplicate-safe packages, 
   });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const stranger = r.body.item;
+  await seedFixtureSessions(pg.pool, [stranger]);
   assert.equal(
     (await call("/api/accounting", stranger)).body.accounts.length,
     0,
@@ -454,17 +490,30 @@ test("HTTP business workflows persist scoped accounts, duplicate-safe packages, 
     403,
   );
   const journal = await call("/api/accounting/exchange?limit=10");
-  assert.equal(journal.status,200,JSON.stringify(journal.body));
-  assert.ok(journal.body.total>=3);
-  assert.ok(journal.body.items.every(r=>!('payload' in r)&&!('payloadHash' in r)));
-  assert.equal((await call("/api/accounting/exchange",f.worker)).status,403);
-  assert.equal((await call("/api/accounting/exchange",f.manager)).status,403);
-  assert.equal((await call("/api/accounting/exchange","invalid")).status,401);
-  for(const params of ['offset=-1','offset=1.5','limit=1000','direction=other','unexpected=1','q='+('x'.repeat(201))])
-    assert.equal((await call('/api/accounting/exchange?'+params)).status,400,params);
-  const accounting = (await call('/api/accounting')).body;
-  assert.equal('inbox' in accounting,false);
-  assert.equal('outbox' in accounting,false);
+  assert.equal(journal.status, 200, JSON.stringify(journal.body));
+  assert.ok(journal.body.total >= 3);
+  assert.ok(
+    journal.body.items.every((r) => !("payload" in r) && !("payloadHash" in r)),
+  );
+  assert.equal((await call("/api/accounting/exchange", f.worker)).status, 403);
+  assert.equal((await call("/api/accounting/exchange", f.manager)).status, 403);
+  assert.equal((await call("/api/accounting/exchange", "invalid")).status, 401);
+  for (const params of [
+    "offset=-1",
+    "offset=1.5",
+    "limit=1000",
+    "direction=other",
+    "unexpected=1",
+    "q=" + "x".repeat(201),
+  ])
+    assert.equal(
+      (await call("/api/accounting/exchange?" + params)).status,
+      400,
+      params,
+    );
+  const accounting = (await call("/api/accounting")).body;
+  assert.equal("inbox" in accounting, false);
+  assert.equal("outbox" in accounting, false);
   const rows = await pg.readState();
   assert.equal(rows.exchange_inbox.length, 3);
   assert.equal(rows.personal_accounts.length, 1);
@@ -497,16 +546,23 @@ test("Business migration includes existing files and converts account bindings w
     uploadedBy: f.admin.id,
   });
   const legacyPlan = saveOperation(f.db, f.admin, "plans", null, {
-    propertyId: f.property.id, unitId: f.unit.id, name: "Существующий график",
-    recurrence: "months", intervalCount: 1, nextDate: "2030-01-31",
-    checklist: ["Осмотреть"], active: false,
+    propertyId: f.property.id,
+    unitId: f.unit.id,
+    name: "Существующий график",
+    recurrence: "months",
+    intervalCount: 1,
+    nextDate: "2030-01-31",
+    checklist: ["Осмотреть"],
+    active: false,
   });
   const pg = await postgresFixture(f.db.data);
   t.after(pg.cleanup);
-  const priorPlan = (await pg.pool.query(
-    "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
-    [legacyPlan.id],
-  )).rows[0].value;
+  const priorPlan = (
+    await pg.pool.query(
+      "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
+      [legacyPlan.id],
+    )
+  ).rows[0].value;
   await pg.pool.query("UPDATE warehouse.users SET permissions=$1 WHERE id=$2", [
     JSON.stringify(["workspace.read", "tickets.write", "meters.write"]),
     f.worker.id,
@@ -522,7 +578,9 @@ test("Business migration includes existing files and converts account bindings w
     "DROP INDEX warehouse.maintenance_plan_year_team; " +
       "ALTER TABLE warehouse.maintenance_plans DROP COLUMN plan_year, DROP COLUMN quantity, DROP COLUMN responsible_team_id, DROP COLUMN norm_hours, DROP COLUMN materials, DROP COLUMN qualification",
   );
-  await pg.pool.query("DELETE FROM warehouse.floor_plans WHERE is_default IS TRUE");
+  await pg.pool.query(
+    "DELETE FROM warehouse.floor_plans WHERE is_default IS TRUE",
+  );
   await pg.pool.query(
     "DROP FUNCTION warehouse.assert_floor_plan_building_context() CASCADE; " +
       "ALTER TABLE warehouse.floor_plans DROP CONSTRAINT floor_plans_kind_valid, " +
@@ -542,13 +600,27 @@ test("Business migration includes existing files and converts account bindings w
   await pg.pool.query("COMMIT");
   await migrate(pg.pool);
   const rows = await pg.readState();
-  assert.deepEqual((await pg.pool.query(
-    "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
-    [legacyPlan.id],
-  )).rows[0].value, priorPlan);
-  const migratedPlan = rows.maintenance_plans.find((p) => p.id === legacyPlan.id);
   assert.deepEqual(
-    [migratedPlan.planYear, migratedPlan.quantity, migratedPlan.normHours, migratedPlan.responsibleTeamId, migratedPlan.materials, migratedPlan.qualification],
+    (
+      await pg.pool.query(
+        "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
+        [legacyPlan.id],
+      )
+    ).rows[0].value,
+    priorPlan,
+  );
+  const migratedPlan = rows.maintenance_plans.find(
+    (p) => p.id === legacyPlan.id,
+  );
+  assert.deepEqual(
+    [
+      migratedPlan.planYear,
+      migratedPlan.quantity,
+      migratedPlan.normHours,
+      migratedPlan.responsibleTeamId,
+      migratedPlan.materials,
+      migratedPlan.qualification,
+    ],
     [2030, 1, 0, null, "", ""],
   );
   assert.equal(

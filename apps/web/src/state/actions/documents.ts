@@ -1,4 +1,4 @@
-import { apiRequest, runtimeApiBase } from "../../api/client";
+import { apiRequest, authenticatedFetch } from "../../api/client";
 import { deliverFile } from "../../platform/native";
 import { arrayBufferToBase64 } from "../../shared/format";
 import { type Lease, type LeaseDocument } from "../../shared/types";
@@ -39,13 +39,9 @@ export function useDocumentsActions(
     setError("");
 
     try {
-      const response = await fetch(
-        `${runtimeApiBase}/api/leases/${leaseId}/document`,
-        {
-          headers: {
-            Authorization: `Bearer ${session.token}`,
-          },
-        },
+      const response = await authenticatedFetch(
+        `/api/leases/${leaseId}/document`,
+        session.token,
       );
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);

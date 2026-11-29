@@ -13,9 +13,10 @@ import { ActionIcon } from "../business/ActionIcon";
 import "./personal-mobile.css";
 import "./tenant-chat.css";
 import "../../ui/conversation.css";
+import { sessionIdentity } from "../../platform/session-identity";
 // Unsaved text stays in this tab and belongs to one session and conversation.
 const conversationDrafts = new Map<string, string>();
-type DraftScope = { token: string; key: string; content: string };
+type DraftScope = { owner: string; key: string; content: string };
 const sessionDraftOwners = new Map<string, DraftScope>();
 const pendingConversations = new Map<string, string>();
 const draftKey = (token: string, ticketId: string) =>
@@ -26,7 +27,7 @@ const keepDraft = (key: string, content: string) => {
 };
 const rememberDraftScope = (scope: DraftScope) => {
   if (scope.key) keepDraft(scope.key, scope.content);
-  sessionDraftOwners.set(scope.token, { ...scope });
+  sessionDraftOwners.set(scope.owner, { ...scope });
 };
 export function TenantChat() {
   const workspace = useRef<HTMLElement>(null);
@@ -55,12 +56,13 @@ export function TenantChat() {
     busyAction,
     session,
   } = useWorkspace();
+  const owner = sessionIdentity(session.token);
   const currentKey = selectedChatTargetTicket
-    ? draftKey(session.token, selectedChatTargetTicket.id)
+    ? draftKey(owner, selectedChatTargetTicket.id)
     : "";
   const draftScope = useRef<DraftScope>(
-    sessionDraftOwners.get(session.token) ?? {
-      token: session.token,
+    sessionDraftOwners.get(owner) ?? {
+      owner,
       key: "",
       content: "",
     },
@@ -74,13 +76,13 @@ export function TenantChat() {
     if (draftScope.current.key !== currentKey) {
       rememberDraftScope(draftScope.current);
       const content = conversationDrafts.get(currentKey) ?? "";
-      draftScope.current = { token: session.token, key: currentKey, content };
+      draftScope.current = { owner, key: currentKey, content };
       rememberDraftScope(draftScope.current);
       setChatDraft((current) => ({ ...current, content }));
       setReadyKey(currentKey);
       return;
     }
-    const pendingKey = pendingConversations.get(session.token);
+    const pendingKey = pendingConversations.get(owner);
     if (pendingKey && pendingKey !== currentKey) {
       // A response for the previous conversation must not clear this draft.
       if (chatDraft.content !== draftScope.current.content)
@@ -88,15 +90,14 @@ export function TenantChat() {
           ...current,
           content: draftScope.current.content,
         }));
-      if (busyAction !== "chat-submit")
-        pendingConversations.delete(session.token);
+      if (busyAction !== "chat-submit") pendingConversations.delete(owner);
       return;
     }
     if (pendingKey && busyAction !== "chat-submit")
-      pendingConversations.delete(session.token);
+      pendingConversations.delete(owner);
     draftScope.current.content = chatDraft.content;
     rememberDraftScope(draftScope.current);
-  }, [currentKey, session.token, chatDraft.content, busyAction, setChatDraft]);
+  }, [currentKey, owner, chatDraft.content, busyAction, setChatDraft]);
   useEffect(
     () => () => {
       rememberDraftScope(draftScope.current);
@@ -276,7 +277,7 @@ export function TenantChat() {
               return;
             }
             const submittedKey = currentKey;
-            const submittedToken = session.token;
+            const submittedToken = owner;
             pendingConversations.set(submittedToken, submittedKey);
             const sent = await handleChatSubmit(event);
             if (sent) {

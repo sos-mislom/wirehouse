@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sourceDeletionFields } from "./integration-operations.ts";
 export const identity = z.string().regex(/^[a-zA-Z0-9-]{1,100}$/);
 export const label = z.string().trim().min(1).max(300);
 export const note = z.string().trim().max(10000);
@@ -40,7 +41,9 @@ export const linkInput = z.strictObject({
   externalId: label,
   localId: identity,
   version: z.number().int().nonnegative(),
+  syncMode: z.enum(["master", "reference"]).optional(),
 });
+export const linkAuthorityInput = z.strictObject({ updatedAt: stamp });
 // Accounting details are source facts. Optional fields keep older adapters
 // compatible; the CRM must never derive tax, posting or payment from totals.
 export const statementLineInput = z.strictObject({
@@ -105,6 +108,7 @@ export const accountExchangeInput = z.strictObject({
 const area = z.number().finite().positive().max(1e12);
 export const propertyExchangeInput = z
   .strictObject({
+    ...sourceDeletionFields,
     externalId: label,
     version: z.number().int().positive(),
     name: label,
@@ -118,6 +122,7 @@ export const propertyExchangeInput = z
     "Арендуемая площадь больше общей",
   );
 export const unitExchangeInput = z.strictObject({
+  ...sourceDeletionFields,
   externalId: label,
   version: z.number().int().positive(),
   propertyExternalId: label,
@@ -129,6 +134,7 @@ export const unitExchangeInput = z.strictObject({
   entrance: z.string().trim().max(300),
 });
 export const tenantExchangeInput = z.strictObject({
+  ...sourceDeletionFields,
   externalId: label,
   version: z.number().int().positive(),
   name: label,
@@ -139,6 +145,7 @@ export const tenantExchangeInput = z.strictObject({
 });
 export const leaseExchangeInput = z
   .strictObject({
+    ...sourceDeletionFields,
     externalId: label,
     version: z.number().int().positive(),
     tenantExternalId: label,
@@ -162,6 +169,7 @@ export const leaseExchangeInput = z
   .refine((v) => v.endDate >= v.startDate, "Конец договора раньше начала");
 export const meterExchangeInput = z
   .strictObject({
+    ...sourceDeletionFields,
     externalId: label,
     version: z.number().int().positive(),
     propertyExternalId: label,
@@ -170,7 +178,16 @@ export const meterExchangeInput = z
     resource: z.enum(["electricity", "water", "heating"]),
     scope: z.enum(["individual", "common"]),
     serialNumber: z.string().trim().max(300),
+    commissionedOn:date.nullable().optional(),
+    coefficient:z.number().finite().positive().max(1000000).optional(),
+    digits:z.number().int().min(1).max(12).optional(),
+    decimalPlaces:z.number().int().min(0).max(10).optional(),
     initialValue: z.number().finite().nonnegative().max(1e12),
+    confirmedReading: z.strictObject({
+      period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+      value: z.number().finite().nonnegative().max(1e12),
+      documentId: identity,
+    }).optional(),
     tariff: z.number().finite().nonnegative().max(1e12),
     active: z.boolean(),
   })
@@ -218,9 +235,47 @@ export type AccountStatement = z.infer<typeof statementInput> & {
   sourceId: string;
   updatedAt: string;
 };
+const nativeReadingBase = {
+  submissionId: identity,
+  documentId: identity,
+  documentKind: z.literal("АР_АктСнятияПоказанийСчетчика"),
+  number: label,
+  date,
+  posted: z.literal(true),
+  meterId: identity,
+  previous: z.number().finite().nonnegative().max(1e12),
+  value: z.number().finite().nonnegative().max(1e12),
+  registerRows: z.number().int().positive().max(10000),
+  quantityDecimalPlaces: z.number().int().min(0).max(10).optional(),
+};
+const nativeAllocation = {
+  contractId: identity,
+  unitId: identity,
+  coefficient: z.number().finite().positive().max(1000000),
+  consumption: z.number().finite().nonnegative().max(1e12),
+  amount: z.number().finite().min(-1e12).max(1e12),
+};
+export const nativeReadingResult = z.union([
+  z.strictObject({ ...nativeReadingBase, ...nativeAllocation }),
+  z.strictObject({ ...nativeReadingBase, allocations: z.array(z.strictObject(nativeAllocation)).min(1).max(500) }),
+]);
+export const nativeServiceActResult = z.strictObject({
+  actId: identity,
+  documentId: identity,
+  documentKind: z.literal("АР_НачислениеАренднойПлаты"),
+  number: label,
+  date,
+  total: z.number().finite().nonnegative().max(1e12),
+  posted: z.literal(true),
+  contractId: identity,
+  unitId: identity,
+  registerRows: z.number().int().nonnegative().max(10000),
+  accountingRows: z.number().int().nonnegative().max(10000),
+});
 export type ExternalLink = z.infer<typeof linkInput> & {
   id: string;
   updatedAt: string;
+  snapshotAvailable?: boolean;
 };
 export type ExchangeEvent = {
   id: string;
@@ -233,7 +288,7 @@ export type ExchangeEvent = {
   createdAt: string;
   updatedAt: string;
   nextAttemptAt?: string | null;
-  result: { created: number; updated: number; skipped: number } | null;
+  result: { created: number; updated: number; skipped: number } | z.infer<typeof nativeReadingResult> | z.infer<typeof nativeServiceActResult> | null;
 };
 export type AccountingWorkspace = {
   sources: AccountingSource[];
@@ -280,6 +335,11 @@ export const accountingContracts = [
   { method: "POST", path: /^\/api\/accounting\/links$/, schema: linkInput },
   {
     method: "POST",
+    path: /^\/api\/accounting\/links\/[a-zA-Z0-9-]+\/authority$/,
+    schema: linkAuthorityInput,
+  },
+  {
+    method: "POST",
     path: /^\/api\/accounting\/sources\/[a-zA-Z0-9-]+\/messages$/,
     schema: exchangeMessage,
   },
@@ -316,7 +376,8 @@ export const accountingContracts = [
   {
     method: "POST",
     path: /^\/api\/integrations\/accounting\/[a-zA-Z0-9-]+\/outbox\/[a-zA-Z0-9-]+\/ack$/,
-    schema: z.strictObject({ accepted: z.boolean(), error: note.optional() }),
+    schema: z.strictObject({ accepted: z.boolean(), error: note.optional(), result: z.union([nativeReadingResult, nativeServiceActResult]).optional() })
+      .refine(v => !v.result || v.accepted, "Подтверждение проводки возможно только при успешном обмене"),
   },
   {
     method: "POST",

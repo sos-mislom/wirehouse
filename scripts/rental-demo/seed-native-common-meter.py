@@ -110,6 +110,7 @@ def main():
     base.save_json(target, plan)
     if not args.apply:
         print(json.dumps({"status": "planned", "rows": len(plan["rows"]), "planHash": base.digest(plan), "nativeCalls": 0, "sharedAllocationProven": False})); return
+    sys.path.insert(0, str(base.ROOT / "integrations/one-c"))
     spec = importlib.util.spec_from_file_location("native_common_fixture_connection", base.ROOT / "integrations/one-c/native_connection.py")
     connection = importlib.util.module_from_spec(spec); sys.modules[spec.name] = connection; spec.loader.exec_module(connection)
     identity = connection.normalize_infobase_identity(args.connection)

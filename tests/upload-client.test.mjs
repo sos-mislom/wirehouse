@@ -10,7 +10,7 @@ test("Progress uploads preserve command body/key/trace through the existing sing
   const stub = path.join(dir, "session.mjs");
   fs.writeFileSync(
     stub,
-    'export const resolveAccessToken=async(token,force)=>force?"renewed-fixture-token":token;export const getAccessToken=()=>null;export const onSessionChange=()=>()=>{};',
+    'export const resolveAccessToken=async(token,force)=>force?"renewed-fixture-token":token;export const getAccessToken=()=>null;export const accessIdentity=()=>null;export const onSessionChange=()=>()=>{};',
   );
   const entry = path.join(dir, "entry.mjs");
   fs.writeFileSync(

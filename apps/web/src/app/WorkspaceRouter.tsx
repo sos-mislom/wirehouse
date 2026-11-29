@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { LoginPage } from "../features/auth/LoginPage";
 import { isRoleAllowedInApp } from "../mobile-product";
 import { usePushNotifications } from "../platform/push";
+import { useClientDiagnostics } from "../platform/client-diagnostics";
 import { DocumentPanel } from "../features/leases/DocumentPanel";
 import { ManagerShell } from "../features/shell/ManagerShell";
 import { OfflineBanner } from "../features/shell/OfflineBanner";
@@ -15,6 +16,14 @@ import { RoleAvatar } from "../ui/RoleAvatar";
 import { NavigationIcon } from "../features/shell/NavigationIcon";
 import { useWorkspaceContext } from "./WorkspaceContext";
 import "./personal-shell.css";
+import { DocumentRegistry } from "../features/business/DocumentRegistry";
+import { AnnouncementDetail } from '../features/operations/AnnouncementDetail';
+
+function NotificationDocumentTarget() {
+  const { documentNotification, setDocumentNotification,announcementNotification,setAnnouncementNotification,session } = useWorkspaceContext();
+  return <>{documentNotification&&<DocumentRegistry targetOnly targetDocumentId={documentNotification.id}
+    targetRequestId={documentNotification.requestId} onTargetClose={() => setDocumentNotification(null)} />}{session&&announcementNotification&&<AnnouncementDetail key={`${session.user.id}:${announcementNotification.requestId}`} token={session.token} id={announcementNotification.id} onClose={()=>setAnnouncementNotification(null)}/>}</>;
+}
 export function WorkspaceRouter() {
   const [accountCloseRequest, setAccountCloseRequest] = useState(0);
   const [compactPanels, setCompactPanels] = useState(
@@ -51,6 +60,7 @@ export function WorkspaceRouter() {
     refreshWorkspace,
     tickets,
   } = useWorkspaceContext();
+  useClientDiagnostics(session && overview && isRoleAllowedInApp(session.user.role) ? session.token : undefined);
   usePushNotifications(
     session && overview && isRoleAllowedInApp(session.user.role)
       ? session.token
@@ -83,7 +93,7 @@ export function WorkspaceRouter() {
       </main>
     );
   if (isManagerShell) {
-    return <ManagerShell accountCloseRequest={accountCloseRequest} />;
+    return <><ManagerShell accountCloseRequest={accountCloseRequest} /><NotificationDocumentTarget /></>;
   }
   const sectionIcons = {
     overview: "dashboard",
@@ -107,6 +117,7 @@ export function WorkspaceRouter() {
   const hasPersonalNav = hasWorkerNav || visibleSections.length > 1;
   return (
     <SidePanelPlacementProvider value={compactPanels ? "bottom" : "side"}>
+      <NotificationDocumentTarget />
       <main
         className="workspace-shell personal-shell"
         data-workspace-role={session.user.role}

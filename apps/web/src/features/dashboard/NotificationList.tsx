@@ -2,12 +2,14 @@ import { useWorkspace } from "../../app/WorkspaceContext";
 import { formatDateTime } from "../../shared/format";
 import { Button } from "../../ui";
 import "./notification-list.css";
+import { NotificationSettingsControls } from "./NotificationSettings";
 
 /** One inbox presentation for personal sheets and the desktop workspace. */
 export function NotificationList({ onOpen }: { onOpen?: () => void }) {
   const { overview, locale, openNotification, ui } = useWorkspace();
   return (
     <div className="notification-stack notification-list">
+      <NotificationSettingsControls />
       {overview.notifications.length ? (
         overview.notifications.map((item) => (
           <Button

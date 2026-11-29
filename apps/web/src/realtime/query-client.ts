@@ -12,6 +12,7 @@ type Entry = {
   token: string;
   path: string;
   snapshot: QuerySnapshot<unknown>;
+  errorStatus?: number;
   stale: boolean;
   listeners: Set<() => void>;
   pending?: Promise<unknown>;
@@ -68,6 +69,9 @@ export class QueryClient {
   snapshot<T>(token: string, path: string) {
     return this.entry(token, path).snapshot as QuerySnapshot<T>;
   }
+  errorStatus(token: string, path: string) {
+    return this.entries.get(JSON.stringify([token,path]))?.errorStatus;
+  }
   revision = () => this.version;
   private publish(e: Entry, snapshot: QuerySnapshot<unknown>) {
     e.snapshot = snapshot;
@@ -115,6 +119,7 @@ export class QueryClient {
       .then((data) => {
         if (abort.signal.aborted) throw new RequestCancelledError();
         e.attempts = 0;
+        e.errorStatus = undefined;
         this.publish(e, { data, error: "", loading: false });
         return data;
       })
@@ -133,6 +138,7 @@ export class QueryClient {
         }
         const retryable =
           !status || status >= 500 || status === 408 || status === 429;
+        e.errorStatus = status;
         this.publish(e, {
           data:
             status === 401 || status === 403 || status === 404

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
-import { apiRequest, runtimeApiBase } from "../../api/client";
+import { apiRequest, authenticatedFetch } from "../../api/client";
 import { deliverFile } from "../../platform/native";
 import { Button, IconButton, Input, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
@@ -59,10 +59,10 @@ export function MaintenanceProgress() {
     view === "properties" ? resource.data.byProperty : resource.data.byTeam;
   const exportFile = () =>
     resource.run(async () => {
-      const response = await fetch(
-        `${runtimeApiBase}/api/maintenance/progress.xlsx${query.size ? "?" + query : ""}`,
+      const response = await authenticatedFetch(
+        `/api/maintenance/progress.xlsx${query.size ? "?" + query : ""}`,
+        session.token,
         {
-          headers: { Authorization: `Bearer ${session.token}` },
           signal: AbortSignal.timeout(30000),
         },
       );

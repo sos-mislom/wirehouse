@@ -10,6 +10,11 @@ import { decodeRow } from "./schema.js";
 import { tables } from "./schema.js";
 import { exchangePage } from "./exchange-page.js";
 import { literalSearch, searchable } from "./search.js";
+import { createAuthRepository } from "./auth-sessions.js";
+import { createObservabilityRepository } from "./observability.js";
+import {createBackgroundJobsRepository} from './background-jobs.js';
+import {createIndexedSearchRepository} from './indexed-search.js';
+import { createIntegrationCircuitsRepository } from "./integration-circuits.js";
 
 export async function openDatabase({ databaseUrl }) {
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
@@ -22,10 +27,53 @@ export async function openDatabase({ databaseUrl }) {
   }
   const context = new AsyncLocalStorage();
   const api = {
+    ...createIndexedSearchRepository({readClient:()=>{
+      const scope=context.getStore();
+      if(!scope?.readOnly)throw new Error('Search requires a read-only transaction');
+      return scope.client;
+    }}),
+    ...createIntegrationCircuitsRepository(pool),
+    ...createBackgroundJobsRepository(pool,{readClient:()=>context.getStore()?.client??pool}),
+    ...createObservabilityRepository({
+      readClient: () => context.getStore()?.client ?? pool,
+      writeClient: () => {
+        const scope = context.getStore();
+        if (!scope || scope.readOnly) throw new Error("Operational write outside a writable transaction");
+        return scope.client;
+      },
+      poolState: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount }),
+    }),
+    ...createAuthRepository({
+      readClient: () => context.getStore()?.client ?? pool,
+      writeClient: () => {
+        const scope = context.getStore();
+        if (!scope || scope.readOnly) throw new Error("Authentication write outside a writable transaction");
+        return scope.client;
+      },
+      onChange: () => { context.getStore().authChanged = true; },
+    }),
     backend: "postgres",
     async health() {
       await (context.getStore()?.client ?? pool).query("SELECT 1");
       return true;
+    },
+    // Coded diagnostics and aggregate service state never load or rewrite a
+    // business snapshot. Authentication uses the same live SQL sessions.
+    async operationalScope({ readOnly = false } = {}, fn) {
+      if (context.getStore()) throw new Error("Nested database scopes are not supported");
+      const client = await pool.connect();
+      try {
+        await client.query(readOnly ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
+        await client.query("SET LOCAL lock_timeout = '5s'");
+        const result = await context.run({ client, readOnly, audit: { source: "operational", actor: null }, afterCommit: [], afterRollback: [] }, fn);
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
     },
     async close() {
       await pool.end();
@@ -77,13 +125,18 @@ export async function openDatabase({ databaseUrl }) {
         "DELETE FROM warehouse.idempotency_keys WHERE created_at < now() - interval '24 hours'",
       );
     },
-    async savePushDevice({ token, userId, platform }) {
+    async savePushDevice({ token, userId, platform, authSessionId }) {
       const client = context.getStore()?.client;
       if (!client) throw new Error("Push device write outside request scope");
-      await client.query(
-        "INSERT INTO warehouse.push_devices (token, user_id, platform) VALUES ($1,$2,$3) ON CONFLICT (token) DO UPDATE SET user_id=EXCLUDED.user_id, platform=EXCLUDED.platform, updated_at=now()",
-        [token, userId, platform],
+      const result=await client.query(
+        `INSERT INTO warehouse.push_devices (token, user_id, platform,auth_session_id)
+         SELECT $1,$2,$3,s.id FROM warehouse.auth_sessions s JOIN warehouse.users u ON u.id=s.user_id
+         WHERE s.id=$4 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.is_active=1
+           AND ((u.role<>'admin' AND COALESCE(u.totp_enabled,0)=0) OR s.mfa_verified_at IS NOT NULL)
+         ON CONFLICT (token) DO UPDATE SET user_id=EXCLUDED.user_id, platform=EXCLUDED.platform,auth_session_id=EXCLUDED.auth_session_id, updated_at=now()`,
+        [token, userId, platform,authSessionId],
       );
+      if(!result.rowCount)throw Object.assign(new Error("Сессия завершена"),{status:401,code:"SESSION_REVOKED"});
     },
     async removePushDevice({ token, userId }) {
       const client = context.getStore()?.client;
@@ -96,10 +149,20 @@ export async function openDatabase({ databaseUrl }) {
     // Used by the push sender after commit, outside any request scope.
     async listPushDevices(userIds) {
       const { rows } = await pool.query(
-        "SELECT d.token, d.platform FROM warehouse.push_devices d JOIN warehouse.users u ON u.id=d.user_id WHERE d.user_id = ANY($1) AND u.is_active=1",
+        `SELECT d.token,d.platform,d.user_id "userId",d.auth_session_id "sessionId" FROM warehouse.push_devices d
+         JOIN warehouse.users u ON u.id=d.user_id JOIN warehouse.auth_sessions s ON s.id=d.auth_session_id AND s.user_id=u.id
+         WHERE d.user_id = ANY($1) AND u.is_active=1 AND s.revoked_at IS NULL AND s.expires_at>now()
+         AND ((u.role<>'admin' AND COALESCE(u.totp_enabled,0)=0) OR s.mfa_verified_at IS NOT NULL)`,
         [userIds],
       );
       return rows;
+    },
+    async isPushDeviceActive({token,userId,sessionId}) {
+      const {rowCount}=await pool.query(`SELECT 1 FROM warehouse.push_devices d
+        JOIN warehouse.users u ON u.id=d.user_id JOIN warehouse.auth_sessions s ON s.id=d.auth_session_id AND s.user_id=u.id
+        WHERE d.token=$1 AND d.user_id=$2 AND d.auth_session_id=$3 AND u.is_active=1 AND s.revoked_at IS NULL AND s.expires_at>now()
+        AND ((u.role<>'admin' AND COALESCE(u.totp_enabled,0)=0) OR s.mfa_verified_at IS NOT NULL)`,[token,userId,sessionId]);
+      return rowCount===1;
     },
     async deletePushDevices(tokens) {
       await pool.query(
@@ -111,6 +174,11 @@ export async function openDatabase({ databaseUrl }) {
       const scope = context.getStore();
       if (!scope) throw new Error("Post-commit action outside a transaction");
       scope.afterCommit.push(fn);
+    },
+    afterRollback(fn) {
+      const scope=context.getStore();
+      if(!scope||scope.readOnly)throw new Error("Rollback action outside a writable transaction");
+      scope.afterRollback.push(fn);
     },
     setAuditActor(actor) {
       const scope = context.getStore();
@@ -152,6 +220,7 @@ export async function openDatabase({ databaseUrl }) {
         throw new Error("Nested database request scopes are not supported");
       const client = await pool.connect();
       const afterCommit = [];
+      const afterRollback = [];
       let result;
       try {
         await client.query(
@@ -192,8 +261,9 @@ export async function openDatabase({ databaseUrl }) {
           });
         }
         const audit = { source, actor: null };
+        const scope = { domain, client, afterCommit, afterRollback, audit, readOnly, authChanged: false };
         result = await context.run(
-          { domain, client, afterCommit, audit, readOnly },
+          scope,
           fn,
         );
         if (readOnly) {
@@ -208,6 +278,7 @@ export async function openDatabase({ databaseUrl }) {
             onTableChange: (name) => changed.push(name),
           });
           const resources = resourcesForChanges(changed);
+          if (scope.authChanged && !resources.includes("workspace")) resources.push("workspace");
           if (resources.length) {
             const { rows } = await client.query(
               "UPDATE warehouse.realtime_state SET revision=revision+1 WHERE id RETURNING epoch::text, revision::text",
@@ -225,6 +296,11 @@ export async function openDatabase({ databaseUrl }) {
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK").catch(() => {});
+        // Only cleanup of newly created external resources belongs here.
+        // Preserve the original business/COMMIT failure if cleanup also fails.
+        for(const action of afterRollback){
+          try{await action();}catch(cleanupError){console.error("Rollback file cleanup failed",{code:cleanupError.code??"ROLLBACK_CLEANUP_FAILED"});}
+        }
         throw error;
       } finally {
         client.release();

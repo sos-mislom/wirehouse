@@ -2,15 +2,22 @@ import {
   createTicketWorkflow,
   guardTicketTransition,
 } from "../domain/ticket-workflow.js";
+import { assertSourceContextActive } from "../domain/accounting-lifecycle.js";
 import {
   registerExistingDocument,
   removeExistingDocument,
 } from "../domain/documents.js";
 import { LeasesDatabase } from "./leases.js";
 import {
+  resolveNewTicketType,
+  validateCustomFields,
+  validateTicketTypeValues,
+} from "../domain/ticket-catalog.js";
+import {
   canReadCommentAudience,
   resolveCommentAudience,
 } from "../domain/comment-audience.js";
+import {initializeTicketSla,synchronizeTicketSla,changeTicketDeadline} from "../domain/ticket-sla.js";
 import {
   addHours,
   buildChecklistItems,
@@ -79,10 +86,12 @@ export class TicketsDatabase extends LeasesDatabase {
       throw new Error("Новая заявка должна пройти назначение и исполнение");
     const unit = this.requireUnit(payload.unitId);
     const property = this.requireProperty(unit.property_id);
+    assertSourceContextActive(this, { propertyId: property.id, unitId: unit.id, tenantId: payload.tenantId, leaseId: payload.leaseId });
     const createdAt = nowIso();
+    const type = resolveNewTicketType(this, payload);
     const slaHours =
-      ticketSlaHoursByPriority[payload.priority] ??
-      ticketSlaHoursByPriority.medium;
+      (type.snapshot.sla.completionMinutes[payload.priority] ??
+        type.snapshot.sla.completionMinutes.medium) / 60;
 
     if (payload.tenantId) {
       this.requireTenant(payload.tenantId);
@@ -109,6 +118,10 @@ export class TicketsDatabase extends LeasesDatabase {
       source_channel: payload.sourceChannel ?? "web",
       title: payload.title,
       description: payload.description,
+      ticket_type_id: type.typeId,
+      ticket_type_snapshot: type.snapshot,
+      custom_fields: type.customFields,
+      preferred_visit: payload.preferredVisit ?? null,
       sla_hours: slaHours,
       sla_due_at: payload.slaDueAt ?? addHours(new Date(createdAt), slaHours),
       equipment_id: payload.equipmentId ?? null,
@@ -117,7 +130,16 @@ export class TicketsDatabase extends LeasesDatabase {
       maintenance_plan_id: payload.maintenancePlanId ?? null,
       work_logs: [],
       checklist_items:
-        payload.checklistItems ?? buildChecklistItems(payload.category),
+        payload.checklistItems ??
+        type.snapshot.checklist.map((label) => ({
+          id: createId(),
+          label,
+          required: true,
+          completed: false,
+          completed_at: null,
+          completed_by: null,
+          completed_by_name: null,
+        })),
       created_at: createdAt,
       updated_at: createdAt,
       resolved_at: null,
@@ -126,7 +148,8 @@ export class TicketsDatabase extends LeasesDatabase {
 
     this.validateTicketPayload(record);
     this.data.tickets.push(record);
-    createTicketWorkflow(this, record);
+    const workflow=createTicketWorkflow(this, record);
+    initializeTicketSla(this,record,workflow);
     this.data.ticket_history.push({
       id: createId(),
       ticket_id: record.id,
@@ -145,6 +168,7 @@ export class TicketsDatabase extends LeasesDatabase {
     if (!current) {
       return null;
     }
+    if(payload.updatedAt&&payload.updatedAt!==current.updated_at)throw Object.assign(new Error("Заявка изменилась. Обновите карточку"),{status:409,code:"VERSION_CONFLICT"});
 
     const nextUnitId = payload.unitId ?? current.unit_id;
     const unit = this.requireUnit(nextUnitId);
@@ -220,6 +244,60 @@ export class TicketsDatabase extends LeasesDatabase {
       closed_at:
         nextStatus === "closed" ? (current.closed_at ?? nowIso()) : null,
     };
+    const reclass =
+      next.category !== current.category ||
+      next.property_id !== current.property_id ||
+      (payload.ticketTypeId !== undefined &&
+        payload.ticketTypeId !== current.ticket_type_id);
+    const values = {
+      unitId: next.unit_id,
+      category: next.category,
+      description: next.description,
+      equipmentId: next.equipment_id,
+      serviceId: next.service_id,
+      customFields:
+        payload.customFields ?? (reclass ? {} : (current.custom_fields ?? {})),
+      preferredVisit:
+        payload.preferredVisit !== undefined
+          ? payload.preferredVisit
+          : (current.preferred_visit ?? null),
+    };
+    if (reclass) {
+      const actor = payload.updatedBy
+        ? this.getById("users", payload.updatedBy)
+        : null;
+      if (actor && !["admin", "manager"].includes(actor.role))
+        throw Object.assign(new Error("Тип заявки изменяет управляющий"), {
+          status: 403,
+          code: "FORBIDDEN",
+        });
+      const type = resolveNewTicketType(
+        this,
+        { ...values, ticketTypeId: payload.ticketTypeId ?? undefined },
+        { creation: false },
+      );
+      next.ticket_type_id = type.typeId;
+      next.ticket_type_snapshot = type.snapshot;
+      next.custom_fields = type.customFields;
+      next.checklist_items = type.snapshot.checklist.map((label) => ({
+        id: createId(),
+        label,
+        required: true,
+        completed: false,
+        completed_at: null,
+        completed_by: null,
+        completed_by_name: null,
+      }));
+    } else if (current.ticket_type_snapshot) {
+      next.custom_fields = validateTicketTypeValues(
+        current.ticket_type_snapshot,
+        values,
+        { creation: false },
+      );
+    } else if (payload.customFields !== undefined) {
+      next.custom_fields = validateCustomFields([], payload.customFields);
+    }
+    next.preferred_visit = values.preferredVisit;
 
     if (
       nextStatus !== previousStatus &&
@@ -232,6 +310,9 @@ export class TicketsDatabase extends LeasesDatabase {
           : "Завершите обязательные пункты чек-листа",
       );
     this.validateTicketPayload(next);
+    const actor=payload.updatedBy?this.getById("users",payload.updatedBy):null;
+    if(actor&&current.status!==next.status&&["waiting_tenant","deferred"].includes(next.status)&&!payload.reason?.trim())throw Object.assign(new Error("Укажите причину приостановки или переноса"),{status:400,code:"PAUSE_REASON_REQUIRED"});
+    changeTicketDeadline(this,current,next,payload,actor);
     guardTicketTransition(this, current, next, payload);
     Object.assign(current, next);
     if (current.status !== previousStatus) {
@@ -284,6 +365,12 @@ export class TicketsDatabase extends LeasesDatabase {
         `${categories[previous.category]} → ${categories[current.category]}`,
       ],
       [
+        "ticket_type_changed",
+        previous.category === current.category &&
+          previous.ticket_type_id !== current.ticket_type_id,
+        `${previous.ticket_type_snapshot?.title ?? categories[previous.category]} → ${current.ticket_type_snapshot?.title ?? categories[current.category]}`,
+      ],
+      [
         "priority_changed",
         previous.priority !== current.priority,
         `${priorities[previous.priority]} → ${priorities[current.priority]}`,
@@ -303,11 +390,12 @@ export class TicketsDatabase extends LeasesDatabase {
         type,
         from_status: null,
         to_status: null,
-        reason,
+        reason: type==="sla_changed"&&payload.reason ? `${reason} · ${payload.reason}` : reason,
         created_by: payload.updatedBy ?? null,
         created_at: current.updated_at,
       });
     }
+    synchronizeTicketSla(this,current,this.data.ticket_workflows.find(row=>row.ticketId===current.id),{actor,action:current.assigned_to!==previous.assigned_to?"assign":current.status==="in_progress"?"start":current.status==="completed"?"submit":"",reason:payload.reason,at:current.updated_at});
     return clone(current);
   }
 

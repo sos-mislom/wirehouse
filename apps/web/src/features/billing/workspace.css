@@ -317,3 +317,9 @@
   color: var(--danger);
   font-weight: 600;
 }
+.account-statement-month {
+  display: grid;
+  gap: 6px;
+  width: min(240px, 100%);
+  margin: 12px 0;
+}

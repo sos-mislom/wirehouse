@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { runtimeApiBase } from "../../api/client";
+import { authenticatedFetch } from "../../api/client";
 import { deliverFile, isNativeApp } from "../../platform/native";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { useWorkspace } from "../../app/WorkspaceContext";
@@ -33,9 +33,9 @@ async function getTemplate(
     preview && !isNativeApp ? window.open("about:blank", "_blank") : null;
   if (opened) opened.opener = null;
   try {
-    const response = await fetch(
-      `${runtimeApiBase}/api/documents/templates/${encodeURIComponent(item.id)}/${format}`,
-      { headers: { Authorization: `Bearer ${token}` } },
+    const response = await authenticatedFetch(
+      `/api/documents/templates/${encodeURIComponent(item.id)}/${format}`,
+      token,
     );
     if (!response.ok)
       throw new Error("Не удалось открыть шаблон. Повторите загрузку.");
@@ -147,13 +147,9 @@ export function DocumentTemplateLibrary({
                       onClick={() =>
                         void resource
                           .run(async () => {
-                            const response = await fetch(
-                              `${runtimeApiBase}/api/documents/templates/${item.id}/docx`,
-                              {
-                                headers: {
-                                  Authorization: `Bearer ${session.token}`,
-                                },
-                              },
+                            const response = await authenticatedFetch(
+                              `/api/documents/templates/${item.id}/docx`,
+                              session.token,
                             );
                             if (!response.ok)
                               throw new Error("Не удалось получить шаблон");

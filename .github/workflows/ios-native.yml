@@ -1,0 +1,72 @@
+name: iOS native compile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/rental-exchange-20261129]
+    paths:
+      - apps/mobile/**
+      - apps/web/**
+      - packages/**
+      - package-lock.json
+      - .github/workflows/ios-native.yml
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      VITE_WAREHOUSE_API_BASE_URL: https://sklad-kontur.92.118.115.96.nip.io
+      WAREHOUSE_MOBILE_ROLES: tenant,worker,manager,admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.21.0"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Prepare the actual native project and secure bridge
+        run: node apps/mobile/scripts/prepare.mjs ios
+      - name: Compile against the iOS Simulator SDK without signing
+        shell: bash
+        run: |
+          xcodebuild -version > .local/mobile/ios-toolchain.txt
+          xcodebuild \
+            -workspace .local/mobile/app/ios/App/App.xcworkspace \
+            -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath .local/mobile/ios-derived \
+            -resultBundlePath .local/mobile/ios-build.xcresult \
+            CODE_SIGNING_ALLOWED=NO build > .local/mobile/ios-xcodebuild.log 2>&1 || {
+              tail -100 .local/mobile/ios-xcodebuild.log
+              exit 1
+            }
+      - name: Record the exact source and simulator-only result
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const app='.local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app';
+          if(!fs.statSync(app).isDirectory())throw Error('Simulator app was not built');
+          fs.writeFileSync('.local/mobile/ios-compile-proof.json',JSON.stringify({
+            revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+            version:JSON.parse(fs.readFileSync('apps/mobile/package.json','utf8')).version,
+            toolchain:fs.readFileSync('.local/mobile/ios-toolchain.txt','utf8'),
+            nativeCompilePassed:true,platform:'iOS Simulator',signed:false,
+            physicalDeviceTested:false,apnsTested:false,storeRelease:false,
+          },null,2)+'\n');
+          JS
+      - name: Retain build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-native-compile-${{ github.sha }}
+          path: |
+            .local/mobile/ios-toolchain.txt
+            .local/mobile/ios-xcodebuild.log
+            .local/mobile/ios-build.xcresult
+            .local/mobile/ios-compile-proof.json
+            .local/mobile/app/build-manifest.json
+          if-no-files-found: error
+          retention-days: 14

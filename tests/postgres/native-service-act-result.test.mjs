@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { nativeActFixture } from "../native-service-act-fixture.mjs";
+import { rotateSourceToken } from "../../apps/api/src/domain/accounting.js";
+import { startBusinessHttp } from "./http-fixture.mjs";
+
+test("Posted-act ACK uses the source token, commits one immutable receipt and preserves the accepted act on replay", { timeout: 180000 }, async t => {
+  if (!process.env.TEST_POSTGRES_URL) return t.skip("TEST_POSTGRES_URL is required");
+  const f = nativeActFixture(); t.after(f.cleanup);
+  const credential = rotateSourceToken(f.db, f.source.id);
+  const { call, pg } = await startBusinessHttp(t, f);
+  const route = `/api/integrations/accounting/${f.source.id}/outbox/${f.message.id}/ack`;
+  assert.equal((await call(route, f.admin, "POST", { accepted: true, result: f.proof })).status, 401);
+  assert.equal((await call(route, credential.token, "POST", { accepted: true, result: { ...f.proof, contractId: "foreign-contract" } })).status, 409);
+  let state = await pg.readState();
+  assert.equal(state.exchange_outbox.find(row => row.id === f.message.id).status, "pending");
+  assert.equal(state.exchange_outbox.find(row => row.id === f.message.id).result, null);
+  const ack = await call(route, credential.token, "POST", { accepted: true, result: f.proof });
+  assert.equal(ack.status, 200, JSON.stringify(ack.body));
+  assert.deepEqual(ack.body.item.result, f.proof);
+  assert.equal((await call(route, credential.token, "POST", { accepted: true, result: f.proof })).status, 200);
+  assert.equal((await call(route, credential.token, "POST", { accepted: true, result: { ...f.proof, documentId: "changed-native-document" } })).body.code, "NATIVE_ACT_PROOF_CONFLICT");
+  state = await pg.readState();
+  assert.equal(state.service_acts.length, 1);
+  assert.deepEqual(state.service_acts[0], f.act);
+  assert.equal(state.billing_payments.length, 0);
+  assert.equal(state.account_statements.length, 0);
+  assert.equal(state.exchange_outbox.filter(row => row.kind === "service_acts").length, 1);
+  assert.equal(state.exchange_outbox.find(row => row.id === f.message.id).status, "applied");
+});

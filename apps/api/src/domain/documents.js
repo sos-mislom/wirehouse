@@ -2,21 +2,24 @@ import crypto from "node:crypto";
 import { contextCan, entityContext } from "./context-access.js";
 import { businessError, requiredRecord } from "./accounting.js";
 const now = () => new Date().toISOString();
-const publicDocument = ({ storedName, storageKind, ...row }, links) => ({
+const metadata = (row) => ({familyId:row.id, version:1, source:"site", accessLevel:"context", previousVersionId:null, versionReason:null, sha256:null, capturedAt:null, ...row});
+const publicDocument = ({ storedName, storageKind, externalKey, sourcePayloadHash, ...row }, links) => ({
+  ...metadata(row),
   ...row,
+  external:Boolean(externalKey),
   links,
 });
 export function canReadDocument(db, actor, documentId) {
   const document = db.getById("entity_documents", documentId);
   return Boolean(
-    document &&
+    document && !(document.accessLevel === "staff" && actor?.role === "tenant") &&
     db.data.document_links.some(
       (l) => l.documentId === documentId && canReadLink(db, actor, document, l),
     ),
   );
 }
 function canReadLink(db, actor, document, link) {
-  const at = document.createdAt.slice(0, 10);
+  const at = document.issuedOn ?? document.createdAt.slice(0, 10);
   return (
     contextCan(
       db,
@@ -27,7 +30,7 @@ function canReadLink(db, actor, document, link) {
       undefined,
       at,
     ) &&
-    (!["act", "contract", "lease", "invoice", "payment", "receipt"].includes(
+    (!["act", "contract", "lease", "appendix", "invoice", "payment", "receipt"].includes(
       document.category,
     ) ||
       contextCan(
@@ -41,18 +44,21 @@ function canReadLink(db, actor, document, link) {
       ))
   );
 }
-export function listDocuments(db, actor) {
-  return db.data.entity_documents
+export function listDocuments(db, actor, {history = false, query = ""} = {}) {
+  const accessible = db.data.entity_documents
     .filter((d) => canReadDocument(db, actor, d.id))
     .map((d) =>
       publicDocument(
-        d,
+        {...d,authorName:db.getById("users",d.uploadedBy)?.full_name??null},
         db.data.document_links.filter(
           (l) => l.documentId === d.id && canReadLink(db, actor, d, l),
         ),
       ),
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    );
+  const latest = new Map();
+  for(const document of accessible) if(!latest.has(document.familyId) || latest.get(document.familyId).version < document.version)latest.set(document.familyId,document);
+  const search=query.trim().toLocaleLowerCase("ru-RU");
+  return accessible.filter((d)=>(history || latest.get(d.familyId)?.id===d.id) && (!search || [d.name,d.category,d.source,d.version,db.getById("users",d.uploadedBy)?.full_name,...d.links.map((l)=>l.entityType+" "+l.entityId)].join(" ").toLocaleLowerCase("ru-RU").includes(search))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
 export function validateDocumentLinks(db, actor, body) {
   let propertyId = null;
@@ -122,17 +128,32 @@ export function validateDocumentLinks(db, actor, body) {
     },
   };
 }
-export function registerDocument(db, actor, body, storedName, sizeBytes) {
+export function registerDocument(db, actor, body, storedName, sizeBytes, details = {}) {
   const validated = validateDocumentLinks(db, actor, body),
     stamp = now(),
     id = crypto.randomUUID();
   const row = {
     id,
+    familyId:id,
+    version:1,
+    previousVersionId:null,
+    versionReason:null,
+    source:"site",
+    sourceId:null,
+    sourceExternalId:null,
+    sourceVersion:null,
+    accessLevel:body.accessLevel ?? "context",
+    sha256:details.sha256 ?? null,
+    capturedAt:body.capturedAt ?? null,
+    captureLocalTime:body.captureLocalTime ?? null,
+    sourcePayloadHash:null,
+    issuedOn:body.issuedOn??null,
+    externalKey:details.externalKey ?? null,
     propertyId: validated.propertyId,
     name: body.name,
     category: body.category,
     storedName,
-    storageKind: "documents",
+    storageKind: details.externalKey ? "external" : "documents",
     mimeType: body.mimeType,
     url: null,
     uploadedBy: actor.id,
@@ -152,6 +173,49 @@ export function registerDocument(db, actor, body, storedName, sizeBytes) {
     row,
     db.data.document_links.filter((l) => l.documentId === id),
   );
+}
+export function registerDocumentVersion(db, actor, previousId, body, storedName, sizeBytes, details={}) {
+  const previous=requiredRecord(db,"entity_documents",previousId);
+  if(!canReadDocument(db,actor,previous.id))throw businessError("Нет доступа к документу",403);
+  if(previous.source==="one_c" || previous.url)throw businessError("Документ источника изменяют в исходной системе",409,"SOURCE_DOCUMENT_IMMUTABLE");
+  if(previous.updatedAt!==body.updatedAt)throw businessError("Документ уже изменён. Обновите список",409,"VERSION_CONFLICT");
+  const familyId=previous.familyId??previous.id;
+  if(db.data.entity_documents.some((d)=>(d.familyId??d.id)===familyId && (d.version??1)>(previous.version??1)))throw businessError("У документа уже есть новая версия",409,"VERSION_CONFLICT");
+  if(body.category!==previous.category || (body.accessLevel??"context")!==(previous.accessLevel??"context"))throw businessError("Новая версия сохраняет категорию и уровень доступа исходного документа");
+  if(details.sha256 && previous.sha256===details.sha256)throw businessError("Этот файл уже сохранён в текущей версии",409,"DOCUMENT_CONTENT_UNCHANGED");
+  const links=db.data.document_links.filter((l)=>l.documentId===previousId).map(({entityType,entityId,phase})=>({entityType,entityId,phase}));
+  const created=registerDocument(db,actor,{...body,links},storedName,sizeBytes,details);
+  const row=db.getById("entity_documents",created.id);
+  Object.assign(row,{familyId,version:(previous.version??1)+1,previousVersionId:previousId,versionReason:body.reason});
+  return publicDocument(row,db.data.document_links.filter((l)=>l.documentId===row.id));
+}
+export function registerSourceDocument(db,source,body,storedName,sizeBytes,sha256) {
+  const fingerprint=crypto.createHash("sha256").update(JSON.stringify({name:body.name,category:body.category,mimeType:body.mimeType,issuedOn:body.issuedOn,accessLevel:body.accessLevel??"context",capturedAt:body.capturedAt??null,captureLocalTime:body.captureLocalTime??null,links:[...body.links].sort((a,b)=>(a.entityType+":"+a.externalId).localeCompare(b.entityType+":"+b.externalId)),sha256})).digest("hex");
+  const family=db.data.entity_documents.filter((d)=>d.source==="one_c"&&d.sourceId===source.id&&d.sourceExternalId===body.externalId);
+  const existing=family.find((d)=>d.sourceVersion===body.version);
+  if(existing) {
+    if(existing.sourcePayloadHash!==fingerprint)throw businessError("Версия документа источника уже содержит другие данные",409,"SOURCE_DOCUMENT_VERSION_CONFLICT");
+    return {item:publicDocument(existing,db.data.document_links.filter((l)=>l.documentId===existing.id)),duplicate:true};
+  }
+  const previous=family.sort((a,b)=>b.sourceVersion-a.sourceVersion)[0];
+  if(previous&&body.version<=previous.sourceVersion)throw businessError("Получена устаревшая версия документа",409,"SOURCE_DOCUMENT_STALE_VERSION");
+  let propertyId=null;const seen=new Set();
+  const links=body.links.map(({entityType,externalId})=>{
+    const external=db.data.external_links.find((r)=>r.sourceId===source.id&&r.entityType===(entityType==="personal_accounts"?"accounts":entityType)&&r.externalId===externalId);
+    const account=entityType==="personal_accounts"?db.data.personal_accounts.find((r)=>r.sourceId===source.id&&r.externalId===externalId):null;
+    const entityId=account?.id??external?.localId;
+    const context=entityId&&entityContext(db,entityType,entityId);
+    if(!context)throw businessError("Документ ссылается на неизвестную запись источника",409,"SOURCE_DOCUMENT_LINK_MISSING");
+    if(propertyId&&context.propertyId!==propertyId)throw businessError("Связи документа должны относиться к одному объекту");
+    propertyId=context.propertyId;
+    const key=entityType+":"+entityId;if(seen.has(key))throw businessError("Связь документа повторяется");seen.add(key);
+    return {entityType,entityId,phase:"general",revision:null};
+  });
+  const id=crypto.randomUUID(),stamp=now();
+  const row={id,propertyId,name:body.name,category:body.category,storedName,storageKind:"documents",mimeType:body.mimeType,url:null,uploadedBy:null,sizeBytes,createdAt:stamp,updatedAt:stamp,issuedOn:body.issuedOn,familyId:previous?.familyId??id,version:previous?(previous.version??1)+1:1,previousVersionId:previous?.id??null,versionReason:null,source:"one_c",sourceId:source.id,sourceExternalId:body.externalId,sourceVersion:body.version,sourcePayloadHash:fingerprint,accessLevel:body.accessLevel??"context",sha256,capturedAt:body.capturedAt??null,captureLocalTime:body.captureLocalTime??null,externalKey:null};
+  db.data.entity_documents.push(row);
+  for(const link of links)db.data.document_links.push({...link,id:crypto.randomUUID(),documentId:id,createdAt:stamp});
+  return {item:publicDocument(row,db.data.document_links.filter((l)=>l.documentId===id)),duplicate:false};
 }
 export function registerExistingDocument(db, type, record) {
   const isTicket = type === "tickets",
@@ -188,6 +252,8 @@ export function registerExistingDocument(db, type, record) {
   });
 }
 export function removeExistingDocument(db, id) {
+  const existing=db.getById("entity_documents",id);
+  if(existing?.source==="one_c" || db.data.entity_documents.some((d)=>d.previousVersionId===id))throw businessError("Документ сохраняется в истории версий",409,"SOURCE_DOCUMENT_IMMUTABLE");
   if (
     db.data.reading_submissions.some((r) => r.photoDocumentId === id) ||
     db.data.audit_log.some(

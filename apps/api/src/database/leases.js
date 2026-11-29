@@ -3,6 +3,7 @@ import {
   removeExistingDocument,
 } from "../domain/documents.js";
 import { syncLeaseAssignments } from "../domain/context-access.js";
+import { assertSourceContextActive } from "../domain/accounting-lifecycle.js";
 import { TenantsDatabase } from "./tenants.js";
 import {
   activeLeaseStages,
@@ -42,6 +43,7 @@ export class LeasesDatabase extends TenantsDatabase {
   createLease(payload) {
     this.requireTenant(payload.tenantId);
     this.requireUnit(payload.unitId);
+    assertSourceContextActive(this, { tenantId: payload.tenantId, unitId: payload.unitId });
     this.ensureUnique(
       this.data.leases,
       (lease) =>

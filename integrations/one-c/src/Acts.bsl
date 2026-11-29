@@ -1,4 +1,5 @@
 Procedure CreateServiceActDraft(SourceId, Environment, Data)
+    If NativeProfileKey() = "rentestate30" Then CreateRentalServiceAct(SourceId, Environment, Data); Return; EndIf;
     SettingsRow = Record("WH_Finance", SourceId, "AccountExternalId", Data.accountExternalId);
     If Not SettingsRow.Selected() Then Return; EndIf;
     Settings = Decode(SettingsRow.Payload);
@@ -49,6 +50,7 @@ Function GetServiceActDocument(SourceId, Environment, ActId) Export
     SourceRecord(SourceId, Environment);
     Link = Record("WH_ActDocuments", SourceId, "ActId", ActId);
     If Not Link.Selected() Then Return "null"; EndIf;
+    If NativeProfileKey() = "rentestate30" Then Return GetRentalServiceActDocument(SourceId, Environment, ActId); EndIf;
     Doc = Documents["РеализацияТоваровУслуг"].GetRef(New UUID(Link.DocumentId)).GetObject();
     If Doc = Undefined Then Raise "ACT_DOCUMENT_NOT_FOUND"; EndIf;
     Return Encode(New Structure("actId,documentId,number,date,total,posted,ledgerId",

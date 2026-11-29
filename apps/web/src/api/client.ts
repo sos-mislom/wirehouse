@@ -1,9 +1,15 @@
 import type { ApiErrorDto } from "../../../../packages/contracts/src/requests.ts";
+import { runtimeApiBase } from "./base";
+import { accessIdentity, resolveAccessToken } from "./session";
+import { uploadJson, type UploadProgress } from "./upload-transport";
+import { reportClientDiagnostic } from "../platform/client-diagnostics";
 import {
   ApiError,
   normalizeRequestError,
   validationMessage,
+  withErrorCorrelation,
 } from "./read-errors";
+import { errorCorrelation, newRequestTrace, wireApiPath } from "./request-trace";
 import {
   isCacheablePath,
   markServerReachable,
@@ -19,11 +25,27 @@ import {
   isQueueable,
 } from "../platform/outbox";
 export { ApiError } from "./read-errors";
-export const runtimeApiBase =
-  import.meta.env.VITE_WAREHOUSE_API_BASE_URL ||
-  (["localhost", "127.0.0.1"].includes(location.hostname)
-    ? "http://127.0.0.1:3001"
-    : "");
+export { runtimeApiBase } from "./base";
+// File/photo reads share session renewal without interpreting their binary
+// body or persisting it. Capabilities and third-party URLs use their own fetch.
+export async function authenticatedFetch(path: string, token: string, options: RequestInit = {}) {
+  if (!path.startsWith("/api/") || !["GET", "HEAD"].includes(options.method ?? "GET"))
+    throw new ApiError("Недопустимый запрос файла", 0, "INVALID_FILE_REQUEST");
+  let access = await resolveAccessToken(token);
+  const traceId = newRequestTrace();
+  const send = () => {
+    const headers = new Headers(options.headers);
+    headers.set("Authorization", `Bearer ${access}`);
+    headers.set("X-Trace-ID", traceId);
+    return fetch(`${runtimeApiBase}${wireApiPath(path)}`, { ...options, credentials: "omit", headers });
+  };
+  let response = await send();
+  if (response.status === 401) {
+    const renewed = await resolveAccessToken(token, true);
+    if (renewed && renewed !== access) { access = renewed; response = await send(); }
+  }
+  return response;
+}
 // Commands whose outcome is unknown: the connection dropped or timed out
 // before the server answered, so it may or may not have run. Sending the same
 // command again within 15 minutes reuses its Idempotency-Key and the server
@@ -66,9 +88,11 @@ export async function apiRequest<T>(
     // Set by the offline queue when it resends a saved command.
     idempotencyKey?: string;
     fromOutbox?: boolean;
+    onUploadProgress?: (progress: UploadProgress) => void;
   } = {},
 ): Promise<T> {
   const method = options.method ?? "GET";
+  const traceId = newRequestTrace();
   const body =
     options.body === undefined ? undefined : JSON.stringify(options.body);
   const attempt = commandAttempt(method, path, body ?? "");
@@ -92,27 +116,57 @@ export async function apiRequest<T>(
   )
     await queue(null, true);
   try {
-    const response = await fetch(`${runtimeApiBase}${path}`, {
-      method,
-      headers: {
-        Accept: "application/json",
-        ...(options.body !== undefined
-          ? { "Content-Type": "application/json" }
-          : {}),
-        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-        ...(attempt ? { "Idempotency-Key": attempt.key } : {}),
-      },
-      body,
-      signal: options.signal
-        ? AbortSignal.any([options.signal, AbortSignal.timeout(30000)])
-        : AbortSignal.timeout(30000),
-    });
+    let effectiveToken = await resolveAccessToken(options.token);
+    const send = () => {
+      const init: RequestInit = {
+        method,
+        credentials:
+          path.startsWith("/api/auth/") &&
+          !(
+            globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }
+          ).Capacitor?.isNativePlatform?.()
+            ? "include"
+            : "omit",
+        headers: {
+          Accept: "application/json",
+          "X-Trace-ID": traceId,
+          ...(options.body !== undefined
+            ? { "Content-Type": "application/json" }
+            : {}),
+          ...(effectiveToken
+            ? { Authorization: `Bearer ${effectiveToken}` }
+            : {}),
+          ...(attempt ? { "Idempotency-Key": attempt.key } : {}),
+        },
+        body,
+        signal: options.signal
+          ? AbortSignal.any([options.signal, AbortSignal.timeout(30000)])
+          : AbortSignal.timeout(30000),
+      };
+      const url = `${runtimeApiBase}${wireApiPath(path)}`;
+      return options.onUploadProgress
+        ? uploadJson(url, init, options.onUploadProgress)
+        : fetch(url, init);
+    };
+    let response = await send();
+    if (
+      response.status === 401 &&
+      options.token &&
+      !path.startsWith("/api/auth/")
+    ) {
+      const renewed = await resolveAccessToken(options.token, true);
+      if (renewed && renewed !== effectiveToken) {
+        effectiveToken = renewed;
+        response = await send();
+      }
+    }
     // A Wi-Fi login page answers with HTML; the server itself has not replied.
     if (!response.headers.get("content-type")?.includes("application/json"))
       throw new ApiError(
         "Сервер вернул неожиданный ответ. Повторите запрос.",
         response.status,
         "INVALID_RESPONSE",
+        [], undefined, { traceId, ...errorCorrelation(response) },
       );
     const payload = await response.json();
     markServerReachable();
@@ -126,12 +180,13 @@ export async function apiRequest<T>(
         response.status,
         error.code || "REQUEST_ERROR",
         error.fields,
+        undefined, errorCorrelation(response, payload),
       );
     }
     if (method === "GET") saveResponse(path, options.token, payload);
     return payload as T;
   } catch (error) {
-    const failure = normalizeRequestError(error, options.signal);
+    const failure = withErrorCorrelation(normalizeRequestError(error, options.signal), traceId);
     if (
       attempt &&
       failure instanceof ApiError &&
@@ -165,6 +220,9 @@ export async function apiRequest<T>(
         return saved.payload as T;
       }
     }
+    if (failure instanceof ApiError && ["NETWORK_ERROR", "REQUEST_TIMEOUT", "INVALID_RESPONSE"].includes(failure.code)
+      && (typeof navigator === "undefined" || navigator.onLine !== false))
+      reportClientDiagnostic("network_exhausted", options.token ? accessIdentity(options.token) : null);
     throw failure;
   }
 }

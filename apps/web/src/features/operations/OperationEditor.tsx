@@ -11,6 +11,8 @@ import { MeterAccountField } from "./MeterAccountField";
 import { MaintenanceTeamSelect } from "../business/MaintenanceTeamSelect";
 import { SidePanel } from "../../ui/SidePanel";
 import { useId, useState } from "react";
+import { AnnouncementAudience } from './AnnouncementAudience';
+import {EquipmentLocationFields} from './EquipmentLocationFields';
 export function OperationEditor({ model }: { model: OperationsModel }) {
   const formId = useId();
   const [initialDraft] = useState(() => JSON.stringify(model.draft));
@@ -52,6 +54,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
               ? "Сохраняем…"
               : tab === "meters" && !draft.id && draft.takeReading
                 ? "Добавить и передать"
+                : tab==='news' && draft.sendNow ? 'Опубликовать и отправить'
                 : "Сохранить"}
           </Button>
           <Button
@@ -155,6 +158,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                     ...draft,
                     propertyId: event.target.value,
                     unitId: "",
+                    systemId:null,zoneId:null,
                     equipmentId: "",
                     responsibleId: "",
                     ...(tab === "plans" ? { responsibleTeamId: "" } : {}),
@@ -170,7 +174,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
             </label>
             {["equipment", "plans", "meters"].includes(tab) && (
               <>
-                {select(
+                {tab==='equipment'?<EquipmentLocationFields model={model}/>:select(
                   "unitId",
                   tab === "meters" && draft.scope === "common"
                     ? "Помещение установки (необязательно)"
@@ -260,7 +264,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                     data.equipment
                       .filter(
                         (e) =>
-                          e.unitId === draft.unitId && e.status !== "retired",
+                          (e.unitId === draft.unitId||e.servedUnitIds?.includes(draft.unitId)) && e.status !== "retired",
                       )
                       .map((e) => [e.id, e.name || ""]),
                   ),
@@ -318,6 +322,11 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                 {input("serialNumber", "Заводской номер")}
                 {input("tariff", "Тариф за единицу, ₽", "number", true)}
                 {input("initialValue", "Начальное показание", "number", true)}
+                 {input("commissionedOn","Введён в эксплуатацию","date")}
+                 <label>Коэффициент<Input type="number" min="0.0000000001" step="any" value={draft.coefficient??1} disabled={Boolean(draft.sourceId||draft.accountId)} onChange={(e)=>change("coefficient",e.target.value)}/></label>
+                 {input("digits","Цифр до запятой","number",true)}
+                 {input("decimalPlaces","Знаков после запятой","number",true)}
+                 {input("maxConsumption","Порог расхода за период","number")}
                 {check("active", "Принимать показания")}
                 {!draft.id && draft.scope === "individual" && (
                   <MeterAccountField
@@ -362,7 +371,8 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                 )}
                 {input("expiresAt", "Показывать до", "date")}
                 {area("content", "Текст объявления", true)}
-                {check("published", "Опубликовано")}
+                {check("published", "Показывать в объявлениях")}
+                <AnnouncementAudience token={model.token} draft={draft} setDraft={setDraft} busy={busy}/>
               </>
             )}
             {tab === "expenses" && (

@@ -1,6 +1,6 @@
 // Wirehouse exchange boundary. No privileged mode and no changes to BP objects.
 Function AdapterInfo() Export
-    Return "{""adapterVersion"":""0.3.0"",""schemaVersion"":1,""autoExport"":true,""outgoingKinds"":[""properties"",""units"",""tenants"",""leases"",""meters"",""accounts"",""statements""],""incomingKinds"":[""readings"",""work_results"",""work_reopened"",""service_acts""]}";
+    Return Encode(NativeAdapterInfo());
 EndFunction
 
 Function Decode(Text)
@@ -95,12 +95,18 @@ Function SourceRecord(SourceId, Environment, Lock = False)
     If Result.Environment <> Environment Then Raise "ENVIRONMENT_MISMATCH"; EndIf;
     // The source write acquires a native transactional lock before reading
     // receipts. Every mutation uses this same source lock, including settings.
-    If Lock Then Result.Write(); EndIf;
+    If Lock Then
+        Result.Write();
+        If RentalSourceIsRetired(SourceId) Then Raise "SOURCE_RETIRED"; EndIf;
+    EndIf;
     Return Result;
 EndFunction
 
 Procedure ConfigureSource(SourceId, Environment) Export
+    ValidateNativeProfile();
+    If NativeProfileKey() = "rentestate30" Then RentalLifecycleRequireOperator(True); EndIf;
     CheckText(SourceId);
+    If RentalSourceIsRetired(SourceId) Then Raise "SOURCE_RETIRED"; EndIf;
     If Environment <> "test" And Environment <> "production" Then Raise "INVALID_ENVIRONMENT"; EndIf;
     BeginTransaction();
     Try
@@ -109,6 +115,7 @@ Procedure ConfigureSource(SourceId, Environment) Export
         Row.SourceId = SourceId;
         Row.Environment = Environment;
         Row.Write();
+        If RentalSourceIsRetired(SourceId) Then Raise "SOURCE_RETIRED"; EndIf;
         CommitTransaction();
     Except
         RollbackTransaction();
@@ -137,6 +144,8 @@ Procedure VerifyBPContract(ExternalId, RequireActive = False)
         If Item = Undefined Then Raise "BP_CONTRACT_NOT_FOUND"; EndIf;
         If Item.DeletionMark Then Raise "BP_CONTRACT_DELETED"; EndIf;
         If RequireActive And Item["ДоговорЗакрыт"] Then Raise "BP_CONTRACT_CLOSED"; EndIf;
+    Else
+        Raise "ADAPTER_REQUIRED_OBJECT_MISSING";
     EndIf;
 EndProcedure
 
@@ -152,6 +161,9 @@ Procedure PutAccount(SourceId, Environment, JSON) Export
     If TypeOf(Data.version) <> Type("Number") Then Raise "INVALID_VERSION"; EndIf;
     If Data.version < 1 Or Data.version > 9999999999 Or Int(Data.version) <> Data.version Then Raise "INVALID_VERSION"; EndIf;
     VerifyBPContract(Data.leaseExternalId, Data.status = "active");
+    If NativeProfileKey() = "rentestate30" Then
+        RentalSetting(RentalSettings(SourceId, Environment).leases, Data.leaseExternalId);
+    EndIf;
     BeginTransaction();
     Try
         SourceRecord(SourceId, Environment, True);
@@ -182,24 +194,31 @@ Procedure PutMeter(SourceId, Environment, JSON) Export
     Data = Decode(JSON);
     CheckKeys(Data, "externalId,accountExternalId,initialValue,active");
     CheckText(Data.externalId);
-    CheckText(Data.accountExternalId);
+    Common = RentalCommonBinding(SourceId, Environment, Data.externalId);
+    AccountId = Data.accountExternalId;
+    If Common Then
+        If AccountId <> Undefined Then Raise "NATIVE_COMMON_ACCOUNT_FORBIDDEN"; EndIf;
+        AccountId = ""; // Native storage sentinel; never an accounting account.
+    Else CheckText(AccountId); EndIf;
     CheckNumber(Data.initialValue);
     If TypeOf(Data.active) <> Type("Boolean") Then Raise "INVALID_ACTIVE_FLAG"; EndIf;
     BeginTransaction();
     Try
         SourceRecord(SourceId, Environment, True);
-        Account = Record("WH_Accounts", SourceId, "ExternalId", Data.accountExternalId);
-        If Not Account.Selected() Then Raise "ACCOUNT_NOT_FOUND"; EndIf;
+        If Not Common Then
+            Account = Record("WH_Accounts", SourceId, "ExternalId", AccountId);
+            If Not Account.Selected() Then Raise "ACCOUNT_NOT_FOUND"; EndIf;
+        EndIf;
         Row = Record("WH_Meters", SourceId, "ExternalId", Data.externalId);
         If Row.Selected() Then
-            If Row.AccountExternalId <> Data.accountExternalId Or Row.InitialValue <> Data.initialValue Then
+            If Row.AccountExternalId <> AccountId Or Row.InitialValue <> Data.initialValue Then
                 Raise "METER_IDENTITY_IMMUTABLE";
             EndIf;
         EndIf;
         Row.SourceId = SourceId;
         Row.ExternalId = Data.externalId;
         Row.Environment = Environment;
-        Row.AccountExternalId = Data.accountExternalId;
+        Row.AccountExternalId = AccountId;
         Row.InitialValue = Data.initialValue;
         Row.IsActive = Data.active;
         Row.Write();
@@ -257,7 +276,9 @@ Function ClaimOutgoing(SourceId, Environment) Export
     BeginTransaction();
     Try
         SourceRecord(SourceId, Environment, True);
-        Query = New Query("SELECT TOP 1 MessageId FROM InformationRegister.WH_Outbox WHERE SourceId = &SourceId AND Status <> ""applied"" ORDER BY Priority, UpdatedAt, MessageId");
+        // Retry eligibility belongs in the selection: an exhausted/delayed
+        // older kind must not hide every other eligible stream for this source.
+        Query = New Query("SELECT TOP 1 MessageId FROM InformationRegister.WH_Outbox WHERE SourceId = &SourceId AND Status <> ""applied"" AND Attempts < 8 AND NextAttemptAt <= &Now ORDER BY Priority, UpdatedAt, MessageId");
         Query.SetParameter("SourceId", SourceId);
         Query.SetParameter("Now", CurrentDate());
         Rows = Query.Execute().Select();
@@ -320,12 +341,17 @@ Procedure RetryOutgoing(SourceId, Environment, MessageId) Export
     EndTry;
 EndProcedure
 
-Function StoreReading(SourceId, Environment, Data)
+Function StoreReading(SourceId, Environment, Data, AllowNativeCommonCandidate = False)
     CheckKeys(Data, "schemaVersion,submissionId,period,meterExternalId,accountExternalId,value,previous,photoDocumentId");
     If TypeOf(Data.schemaVersion) <> Type("Number") Or Data.schemaVersion <> 1 Then Raise "UNSUPPORTED_SCHEMA"; EndIf;
     CheckText(Data.submissionId);
     CheckText(Data.meterExternalId);
-    CheckText(Data.accountExternalId);
+    Common = RentalCommonBinding(SourceId, Environment, Data.meterExternalId);
+    AccountId = Data.accountExternalId;
+    If Common Then
+        If AccountId <> Undefined Then Raise "NATIVE_COMMON_ACCOUNT_FORBIDDEN"; EndIf;
+        AccountId = "";
+    Else CheckText(AccountId); EndIf;
     CheckText(Data.period, 7);
     BillingDate = ISODate(Data.period + "-01");
     CheckNumber(Data.value);
@@ -334,7 +360,7 @@ Function StoreReading(SourceId, Environment, Data)
     If Data.value < Data.previous Then Raise "DECREASING_READING"; EndIf;
     Existing = Record("WH_Readings", SourceId, "SubmissionId", Data.submissionId);
     If Existing.Selected() Then
-        If Existing.MeterExternalId <> Data.meterExternalId Or Existing.AccountExternalId <> Data.accountExternalId
+        If Existing.MeterExternalId <> Data.meterExternalId Or Existing.AccountExternalId <> AccountId
             Or Existing.BillingPeriod <> Data.period Or Existing.Value <> Data.value Or Existing.Previous <> Data.previous Then
             Raise "SUBMISSION_CONFLICT";
         EndIf;
@@ -342,12 +368,17 @@ Function StoreReading(SourceId, Environment, Data)
     EndIf;
     Meter = Record("WH_Meters", SourceId, "ExternalId", Data.meterExternalId);
     If Not Meter.Selected() Then Raise "METER_NOT_FOUND"; EndIf;
-    If Not Meter.IsActive Or MeterAccountForPeriod(SourceId, Data.meterExternalId, Data.period) <> Data.accountExternalId Then Raise "METER_ACCOUNT_MISMATCH"; EndIf;
-    Account = Record("WH_Accounts", SourceId, "ExternalId", Data.accountExternalId);
-    If Not Account.Selected() Then Raise "ACCOUNT_NOT_FOUND"; EndIf;
-    If Account.Status <> "active" Or ISODate(Account.ValidFrom) > EndOfMonth(BillingDate) Then Raise "ACCOUNT_NOT_ACTIVE"; EndIf;
-    If Account.ValidTo <> "" And ISODate(Account.ValidTo) < BillingDate Then Raise "ACCOUNT_NOT_ACTIVE"; EndIf;
-    VerifyBPContract(Account.LeaseExternalId, True);
+    If Not Meter.IsActive Then Raise "METER_ACCOUNT_MISMATCH"; EndIf;
+    If Common Then
+        If Meter.AccountExternalId <> "" Then Raise "NATIVE_COMMON_ACCOUNT_FORBIDDEN"; EndIf;
+    Else
+        If MeterAccountForPeriod(SourceId, Data.meterExternalId, Data.period) <> AccountId Then Raise "METER_ACCOUNT_MISMATCH"; EndIf;
+        Account = Record("WH_Accounts", SourceId, "ExternalId", AccountId);
+        If Not Account.Selected() Then Raise "ACCOUNT_NOT_FOUND"; EndIf;
+        If Account.Status <> "active" Or ISODate(Account.ValidFrom) > EndOfMonth(BillingDate) Then Raise "ACCOUNT_NOT_ACTIVE"; EndIf;
+        If Account.ValidTo <> "" And ISODate(Account.ValidTo) < BillingDate Then Raise "ACCOUNT_NOT_ACTIVE"; EndIf;
+        VerifyBPContract(Account.LeaseExternalId, True);
+    EndIf;
     Query = New Query("SELECT TOP 1 BillingPeriod, Value FROM InformationRegister.WH_Readings WHERE SourceId = &SourceId AND MeterExternalId = &Meter ORDER BY BillingPeriod DESC");
     Query.SetParameter("SourceId", SourceId);
     Query.SetParameter("Meter", Data.meterExternalId);
@@ -357,22 +388,30 @@ Function StoreReading(SourceId, Environment, Data)
         If Previous.BillingPeriod >= Data.period Then Raise "PERIOD_ALREADY_RECEIVED"; EndIf;
         Expected = Previous.Value;
     EndIf;
-    If Expected <> Data.previous Then Raise "PREVIOUS_READING_CONFLICT"; EndIf;
+    // WH history still rejects duplicate/out-of-order submissions. Rental
+    // physical baseline is the latest posted vendor act, including acts made
+    // directly in 1C before this source ever received a CRM submission.
+    If NativeProfileKey() <> "rentestate30" And Expected <> Data.previous Then Raise "PREVIOUS_READING_CONFLICT"; EndIf;
     Row = InformationRegisters.WH_Readings.CreateRecordManager();
     Row.SourceId = SourceId;
     Row.SubmissionId = Data.submissionId;
     Row.Environment = Environment;
     Row.MeterExternalId = Data.meterExternalId;
-    Row.AccountExternalId = Data.accountExternalId;
+    Row.AccountExternalId = AccountId;
     Row.BillingPeriod = Data.period;
     Row.Value = Data.value;
     Row.Previous = Data.previous;
     Row.ReceivedAt = CurrentDate();
     Row.Write();
+    If NativeProfileKey() = "rentestate30" Then StoreRentalReading(SourceId, Environment, Data, AllowNativeCommonCandidate); EndIf;
     Return False;
 EndFunction
 
 Function ApplyMessage(SourceId, Environment, JSON) Export
+    Return ApplyMessageCore(SourceId, Environment, JSON);
+EndFunction
+
+Function ApplyMessageCore(SourceId, Environment, JSON, AllowNativeCommonCandidate = False)
     Message = Decode(JSON);
     CheckKeys(Message, "messageId,kind,payload");
     CheckText(Message.messageId);
@@ -389,7 +428,7 @@ Function ApplyMessage(SourceId, Environment, JSON) Export
             Return Encode(New Structure("accepted,duplicate", True, True));
         EndIf;
         If Message.kind = "readings" Then
-            Duplicate = StoreReading(SourceId, Environment, Message.payload);
+            Duplicate = StoreReading(SourceId, Environment, Message.payload, AllowNativeCommonCandidate);
         Else
             Duplicate = StoreWorkEvent(SourceId, Environment, Message.kind, Message.payload);
         EndIf;
@@ -411,8 +450,9 @@ EndFunction
 
 Function InspectState(SourceId, Environment) Export
     SourceRecord(SourceId, Environment);
+    If NativeProfileKey() = "rentestate30" Then RentalSettings(SourceId, Environment); EndIf;
     Result = New Structure;
-    For Each Name In StrSplit("WH_Accounts,WH_Meters,WH_Readings,WH_Inbox,WH_Outbox,WH_WorkEvents,WH_Catalog,WH_Finance,WH_ActDocuments,WH_MeterBindings,WH_Snapshots,WH_Streams,WH_Demos", ",") Do
+    For Each Name In StrSplit("WH_Accounts,WH_Meters,WH_Readings,WH_Inbox,WH_Outbox,WH_WorkEvents,WH_Catalog,WH_Finance,WH_ActDocuments,WH_MeterBindings,WH_Snapshots,WH_Streams,WH_Demos,WH_RentalProfiles,WH_NativeReadings", ",") Do
         Rows = QueryRows("SELECT COUNT(*) AS Quantity FROM InformationRegister." + Name + " WHERE SourceId = &SourceId", SourceId);
         Rows.Next();
         Result.Insert(Name, Rows.Quantity);

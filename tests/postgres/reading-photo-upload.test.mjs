@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import fs from "node:fs";
+import path from "node:path";
 import { once } from "node:events";
 import { readingFixture } from "../reading-photo-fixture.mjs";
 import { startBusinessHttp } from "./http-fixture.mjs";
@@ -173,5 +174,42 @@ test(
       401,
     );
     assert.deepEqual(await counts(), after);
+    const evidence = fs.mkdtempSync(path.resolve(".local/reading-photo-pg-"));
+    const document = (
+      await server.pg.pool.query(
+        "SELECT id,sha256,mime_type,size_bytes,capture_local_time FROM warehouse.entity_documents WHERE id=$1",
+        [replay.body.item.photoDocumentId],
+      )
+    ).rows[0];
+    fs.writeFileSync(
+      path.join(evidence, "proof.json"),
+      JSON.stringify(
+        {
+          actualPostgresHttp: true,
+          isolatedFixture: true,
+          physicalNative: false,
+          fixtureImage: true,
+          unauthorizedBeforeFileWrite: true,
+          foreignContextBeforeFileWrite: true,
+          invalidValueBeforeFileWrite: true,
+          deferredCommitRollbackRemovesFile: true,
+          lostReplyCommittedStatus: committedStatus,
+          replayStatus: replay.status,
+          replayed: replay.replayed,
+          submissionId: replay.body.item.id,
+          document,
+          countsBefore: baseline,
+          countsAfter: after,
+          monthlyDuplicateCreatesNoFile: true,
+          revokedActorReplayDenied: true,
+        },
+        null,
+        2,
+      ),
+    );
+    console.log(
+      "Atomic reading photo evidence:",
+      path.relative(process.cwd(), evidence),
+    );
   },
 );

@@ -9,6 +9,7 @@ import { daysUntil, priorityWeight } from "../shared/format";
 import { navSections } from "../shared/navigation";
 import { type ChatThread, type Section, type Unit } from "../shared/types";
 import type { WorkspaceState } from "./useWorkspaceState";
+import {useIndexedSearch} from '../shared/useIndexedSearch';
 export function useWorkspaceView(state: WorkspaceState) {
   const {
     session,
@@ -380,17 +381,15 @@ export function useWorkspaceView(state: WorkspaceState) {
       };
     });
   }, [overview, tickets]);
+  const tenantIndexedSearch=useIndexedSearch(session?.token,'tenants',tenantSearch);
   const propertyScopedTenantRows = useMemo(() => {
-    const query = tenantSearch.trim().toLowerCase();
-
     return tenantTableRows.filter((tenant) => {
       const matchesProperty =
         !selectedPropertyId || tenant.propertyIds.includes(selectedPropertyId);
       const matchesRisk =
         tenantRiskFilter === "all" || tenant.riskLevel === tenantRiskFilter;
       const matchesSearch =
-        !query ||
-        [
+        tenantIndexedSearch.matches(tenant.id,[
           tenant.name,
           tenant.inn,
           tenant.contactName,
@@ -398,13 +397,11 @@ export function useWorkspaceView(state: WorkspaceState) {
           tenant.email,
           tenant.unitLabel,
         ]
-          .join(" ")
-          .toLowerCase()
-          .includes(query);
+          .join(" "));
 
       return matchesProperty && matchesRisk && matchesSearch;
     });
-  }, [selectedPropertyId, tenantRiskFilter, tenantSearch, tenantTableRows]);
+  }, [selectedPropertyId, tenantRiskFilter, tenantIndexedSearch.matches, tenantTableRows]);
   const propertyScopedUnits = useMemo(() => {
     if (!overview) {
       return [];
@@ -680,6 +677,7 @@ export function useWorkspaceView(state: WorkspaceState) {
     criticalNotifications,
     tenantTableRows,
     propertyScopedTenantRows,
+    tenantIndexedSearch,
     propertyScopedUnits,
     filteredPropertyScopedUnits,
     managerLeaseRows,

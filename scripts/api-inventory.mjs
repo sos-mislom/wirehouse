@@ -259,6 +259,9 @@ export const supplementaryOperations = [
   ["system", "GET", "/health", "public"],
   ["index", "GET", "/api/realtime/state"],
   ["system", "GET", "/api/system/readiness"],
+  ["observability", "GET", "/api/system/observability"],
+  ["background-jobs", "GET", "/api/background-jobs"],
+  ["indexed-search", "GET", "/api/search"],
   ["system", "GET", "/api/auth/tenant/onboarding", "public"],
   ["system", "POST", "/api/integrations/telegram/webhook", "telegram"],
   ["system", "POST", "/api/integrations/vk/webhook", "vk"],
@@ -271,6 +274,9 @@ export const supplementaryOperations = [
   ["dashboard", "POST", "/api/notifications/{id}/read"],
   ["notification-settings", "GET", "/api/notifications/preferences"],
   ["notification-settings", "GET", "/api/notifications/deliveries"],
+  ["announcements", "GET", "/api/announcements/options"],
+  ["announcements", "GET", "/api/announcements/{id}"],
+  ["equipment-hierarchy", "GET", "/api/equipment-hierarchy"],
   ["properties", "GET", "/api/properties"],
   ["properties", "DELETE", "/api/properties/{id}"],
   ["units", "GET", "/api/units"],
@@ -326,6 +332,8 @@ export const supplementaryOperations = [
   ["maintenance-import", "GET", "/api/maintenance-import/template"],
   ["accounting", "GET", "/api/accounting"],
   ["accounting", "GET", "/api/accounting/exchange"],
+  ["accounting", "GET", "/api/accounting/operations"],
+  ["accounting", "GET", "/api/accounting/reports/{id}"],
   [
     "accounting",
     "GET",
@@ -355,7 +363,12 @@ export const supplementaryOperations = [
 ];
 
 export function readModelSchemas(root = projectRoot) {
-  const files = ["read-models.ts", "auth-sessions.ts"],
+  const files = [
+      "read-models.ts",
+      "auth-sessions.ts",
+      "background-jobs.ts",
+      "indexed-search.ts",
+    ],
     declarations = new Map(),
     result = {};
   for (const file of files) {

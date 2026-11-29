@@ -14,7 +14,7 @@ import type {
   RenewalStatus,
 } from "../../../packages/contracts/src/agenda";
 import "./agenda.css";
-import { apiRequest, runtimeApiBase } from "./api/client";
+import { apiRequest, authenticatedFetch } from "./api/client";
 import { deliverFile } from "./platform/native";
 import {
   agendaOperationsTarget,
@@ -101,10 +101,10 @@ export function Agenda({
     setExporting(true);
     setError("");
     try {
-      const r = await fetch(
-        `${runtimeApiBase}/api/agenda/export.ics?${query}`,
+      const r = await authenticatedFetch(
+        `/api/agenda/export.ics?${query}`,
+        token,
         {
-          headers: { Authorization: `Bearer ${token}` },
           signal: AbortSignal.timeout(30000),
         },
       );

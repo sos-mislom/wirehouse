@@ -1,4 +1,5 @@
 import { contentHash } from "./identity.mjs";
+import {contextCan,entityContext} from "../../apps/api/src/domain/context-access.js";
 import {
   saveTerms,
   decideTicket,
@@ -109,13 +110,18 @@ export async function initializeTicketConditions(
         updatedAt: workflowFor(db, id).updatedAt,
       }),
     );
-    const applicant = db.getById("users", identity("users", ticket.createdBy));
+    // A dispatcher can file a request for a customer. The person who filed
+    // it is not necessarily authorized to agree that customer's expenditure.
+    const accountContext=terms.accountId ? entityContext(db,"personal_accounts",terms.accountId) : null;
+    const payingTenant=accountContext?.leaseIds.length===1 ? db.getById("leases",accountContext.leaseIds[0])?.tenant_id : null;
+    const applicant=payingTenant ? db.data.users.find(user=>user.is_active===1 && user.tenant_id===payingTenant && contextCan(db,user,"work.approve","personal_accounts",terms.accountId)) : null;
     if (
       ticket.paid &&
       !["awaiting_approval", "rejected", "registered"].includes(
         ticket.workflowState,
       )
     ) {
+      if(!applicant)throw Error("FIXTURE_AUTHORIZED_TENANT_APPROVER_REQUIRED:"+ticket.key);
       command(
         ticket,
         "approve-price",
@@ -131,6 +137,7 @@ export async function initializeTicketConditions(
     }
     if (ticket.workflowState === "rejected") {
       const reason = "Заявка отозвана после уточнения условий";
+      if(ticket.paid&&!applicant)throw Error("FIXTURE_AUTHORIZED_TENANT_APPROVER_REQUIRED:"+ticket.key);
       command(
         ticket,
         "reject-before-work",

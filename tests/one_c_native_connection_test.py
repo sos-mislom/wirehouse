@@ -4,10 +4,16 @@ import sys
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / "integrations/one-c/native_connection.py"
+sys.path.insert(0, str(SOURCE.parent))
 SPEC = importlib.util.spec_from_file_location("native_connection_under_test", SOURCE)
 MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
+
+
+def connect(*args, **kwargs):
+    kwargs.setdefault("legacy_task_probe", lambda: {"exists": False, "enabled": False, "running": False})
+    return MODULE.connect_native(*args, **kwargs)
 
 
 class App:
@@ -49,7 +55,7 @@ class NativeConnectionPolicyTests(unittest.TestCase):
 
     def test_attach_is_only_get_active_object_and_never_quits(self):
         client = Client(App('File="D:/Bases/Arenda";Usr=actual;Pwd=hidden;'))
-        handle = MODULE.connect_native('File="d:\\bases\\arenda\\";', client=client)
+        handle = connect('File="d:\\bases\\arenda\\";', client=client)
         self.assertTrue(handle.attached)
         handle.close()
         self.assertEqual(client.calls, [("attach", "V83.Application")])
@@ -58,7 +64,7 @@ class NativeConnectionPolicyTests(unittest.TestCase):
     def test_unavailable_or_wrong_rot_has_no_fresh_connection_fallback(self):
         for client in [Client(failure=RuntimeError("secret-password")), Client(App("File=D:/Wrong;"))]:
             with self.assertRaises(MODULE.NativeConnectionError) as error:
-                MODULE.connect_native("File=D:/Expected;", client=client)
+                connect("File=D:/Expected;", client=client)
             self.assertNotIn("secret-password", str(error.exception))
             self.assertEqual(client.calls, [("attach", "V83.Application")])
 
@@ -66,31 +72,31 @@ class NativeConnectionPolicyTests(unittest.TestCase):
         for image in ["1cv8.exe", "1cv8c.exe", "1cv8t.exe", "C:\\Program Files\\1cv8.exe"]:
             client = Client(App("File=D:/Expected;"))
             with self.assertRaisesRegex(MODULE.NativeConnectionError, "INTERACTIVE_SESSION_EXISTS"):
-                MODULE.connect_native("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: [{"name": image, "sessionId": 2}])
+                connect("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: [{"name": image, "sessionId": 2}])
             self.assertEqual(client.calls, [])
 
     def test_unknown_native_process_session_and_enumerator_failure_fail_closed(self):
         for processes in [[{"name": "1cv8.exe", "sessionId": None}], None]:
             client = Client()
             with self.assertRaises(MODULE.NativeConnectionError):
-                MODULE.connect_native("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: processes)
+                connect("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: processes)
             self.assertEqual(client.calls, [])
 
     def test_batch_rechecks_before_connect_and_only_uses_connector(self):
         client = Client(App("File=D:/Expected;"))
         lists = iter([[], [{"name": "1cv8.exe", "sessionId": 2}]])
         with self.assertRaises(MODULE.NativeConnectionError):
-            MODULE.connect_native("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: next(lists))
+            connect("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: next(lists))
         self.assertEqual(client.calls, [])
         client = Client(App("File=D:/Expected;"))
-        handle = MODULE.connect_native("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: [{"name": "1cv8.exe", "sessionId": 3}])
+        handle = connect("File=D:/Expected;", mode="batch", client=client, session_id=2, process_list=lambda: [{"name": "1cv8.exe", "sessionId": 3}])
         self.assertFalse(handle.attached)
         self.assertEqual(client.calls, [("dispatch", "V83.COMConnector"), ("connect",)])
 
     def test_batch_connect_failure_is_sanitized(self):
         client = Client(failure=RuntimeError("Pwd=never-log-this"))
         with self.assertRaisesRegex(MODULE.NativeConnectionError, "NATIVE_BATCH_CONNECTION_FAILED") as error:
-            MODULE.connect_native("File=D:/Expected;Pwd=never-log-this;", mode="batch", client=client, session_id=2, process_list=lambda: [])
+            connect("File=D:/Expected;Pwd=never-log-this;", mode="batch", client=client, session_id=2, process_list=lambda: [])
         self.assertNotIn("never-log-this", str(error.exception))
 
 

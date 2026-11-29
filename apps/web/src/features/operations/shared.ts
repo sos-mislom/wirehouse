@@ -62,6 +62,8 @@ export type Overview = {
 };
 
 export type OperationsData = {
+  zones:Row[];
+  systems:Row[];
   equipment: Row[];
   services: Row[];
   plans: Row[];
@@ -75,6 +77,7 @@ export type OperationsData = {
 };
 
 export const emptyData: OperationsData = {
+  zones:[],systems:[],
   equipment: [],
   services: [],
   plans: [],

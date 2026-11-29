@@ -24,7 +24,9 @@ import type {
 } from "../../../../../packages/contracts/src/business-workflows";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { useWorkspace } from "../../app/WorkspaceContext";
-import { apiRequest, runtimeApiBase } from "../../api/client";
+import { apiRequest, authenticatedFetch } from "../../api/client";
+import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
+import { sessionIdentity } from "../../platform/session-identity";
 import {
   Button,
   IconButton,
@@ -39,6 +41,7 @@ import {
   date,
   downloadDocument,
   uploadDocument,
+  prepareDocumentUpload,
   useResource,
 } from "./shared";
 const readingUnits = {
@@ -52,6 +55,8 @@ type Meter = {
   unitId: string | null;
   name: string;
   initialValue: number;
+  scope: "individual" | "common";
+  nativeLastReading?: { period: string; value: number; documentId: string } | null;
   active: boolean;
   responsibleId: string | null;
   integrationStatus?: "local" | "linked" | "pending" | "failed" | "applied";
@@ -302,8 +307,7 @@ function StoredReadingPhoto({
     setPhoto(null);
     setDeliveryError("");
     setError("");
-    void fetch(`${runtimeApiBase}/api/documents/${documentId}/file`, {
-      headers: { Authorization: `Bearer ${token}` },
+    void authenticatedFetch(`/api/documents/${documentId}/file`, token, {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
     })
       .then(async (response) => {
@@ -460,6 +464,7 @@ export function ReadingsWorkspace({
     [reviewDirty, setReviewDirty] = useState(false),
     [photoEditing, setPhotoEditing] = useState(false),
     [photoDirty, setPhotoDirty] = useState(false);
+  const transfer = useFileTransfer(`${sessionIdentity(token)}/reading/${panel ?? selected}/${photoEditing}`);
   useEffect(() => {
     if (!readingNotification) return;
     setSelected(readingNotification.id);
@@ -505,11 +510,14 @@ export function ReadingsWorkspace({
   const meters = data.meters.filter(
     (m) => m.active && (!workerId || m.responsibleId === workerId),
   );
-  const latest = meter
+  const siteLatest = meter
     ? data.readings
         .filter((r) => r.meterId === meter.id)
         .sort((a, b) => b.period.localeCompare(a.period))[0]
     : null;
+  const nativeLatest = meter?.nativeLastReading;
+  const latest = nativeLatest && (!siteLatest || nativeLatest.period > siteLatest.period) ? nativeLatest : siteLatest;
+  const sourceConflict = Boolean(nativeLatest && siteLatest && nativeLatest.period === siteLatest.period && nativeLatest.value !== siteLatest.value);
   const availablePeriods = data.periods.filter(
     (p) =>
       p.propertyId === meter?.propertyId &&
@@ -541,8 +549,8 @@ export function ReadingsWorkspace({
   const monthAlreadyAccepted = Boolean(
     readingMonth && latest && latest.period >= readingMonth,
   );
-  const sendBlocked = Boolean(existingSubmission || monthAlreadyAccepted);
-  const accountRequired = user.role === "tenant" || Boolean(meter?.sourceId);
+  const sendBlocked = Boolean(existingSubmission || monthAlreadyAccepted || sourceConflict);
+  const accountRequired = meter?.scope !== "common" && (user.role === "tenant" || Boolean(meter?.sourceId));
   const measurementUnit = meter?.resource ? readingUnits[meter.resource] : "";
   const availableAccounts = data.accounts.filter(
     (account) =>
@@ -571,27 +579,28 @@ export function ReadingsWorkspace({
     void resource
       .run(async () => {
         const file = v.get("photo");
-        let photoDocumentId = null;
-        if (file instanceof File && file.size)
-          photoDocumentId = (
-            await uploadDocument(
-              token,
-              file,
-              [{ entityType: "meters", entityId: meterId }],
-              "photo",
-            )
-          ).item.id;
-        await apiRequest("/api/readings/submissions", {
-          token,
-          method: "POST",
-          body: {
+        const reading = {
             meterId,
             periodId,
             accountId: v.get("accountId") || null,
             value: Number(v.get("value")),
-            photoDocumentId,
-          },
-        });
+        };
+        try {
+          if (file instanceof File && file.size)
+            await transfer.track(async (onUploadProgress) => apiRequest(
+              "/api/readings/submissions/with-photo", {
+                token, method: "POST", onUploadProgress,
+                body: { ...reading, photo: await prepareDocumentUpload(file) },
+              }));
+          else await apiRequest("/api/readings/submissions", {
+            token, method: "POST", body: { ...reading, photoDocumentId: null },
+          });
+        } catch (error) {
+          if ((error as { code?: string }).code === "QUEUED_OFFLINE") {
+            form.reset(); setDirty(false); setPanel(null);
+          }
+          throw error;
+        }
         form.reset();
       }, "Показание отправлено инженеру на проверку")
       .then((saved) => {
@@ -906,12 +915,13 @@ export function ReadingsWorkspace({
                   if (!(file instanceof File) || !file.size) return;
                   void resource
                     .run(async () => {
-                      const uploaded = await uploadDocument(
+                      const uploaded = await transfer.track((progress) => uploadDocument(
                         token,
                         file,
                         [{ entityType: "meters", entityId: current.meterId }],
                         "photo",
-                      );
+                        progress,
+                      ));
                       await apiRequest(
                         `/api/readings/submissions/${current.id}/photo`,
                         {
@@ -935,6 +945,7 @@ export function ReadingsWorkspace({
                 }}
               >
                 <ReadingPhotoField required />
+                <FileTransferProgress state={transfer.state} />
                 <label className="reading-photo-reason">
                   Причина замены
                   <Textarea
@@ -1280,12 +1291,12 @@ export function ReadingsWorkspace({
               <div className="reading-existing" role="status">
                 <div>
                   <strong>
-                    {existingSubmission?.status === "pending"
+                    {sourceConflict ? "Показания сайта и 1С отличаются" : existingSubmission?.status === "pending"
                       ? "Показание уже на проверке"
                       : "Показание за этот месяц уже принято"}
                   </strong>
                   <p>
-                    {existingSubmission
+                    {sourceConflict ? "Инженеру нужно сверить последнее подтверждённое значение прибора." : existingSubmission
                       ? `${existingSubmission.previous} → ${existingSubmission.value}. Повторно отправлять его не нужно.`
                       : "Выберите другой прибор или следующий открытый месяц."}
                   </p>
@@ -1323,8 +1334,9 @@ export function ReadingsWorkspace({
                   Предыдущее показание: {latest?.value ?? meter.initialValue}
                   {measurementUnit ? ` ${measurementUnit}` : ""}.{" "}
                   {period?.photoRequired ? "Фотография обязательна." : ""}
+                  {nativeLatest && latest === nativeLatest ? ` Подтверждено в 1С: ${readingMonthLabel(nativeLatest.period).toLocaleLowerCase("ru-RU")}.` : ""}
                 </p>
-                <label>
+                {meter.scope === "common" ? <Input name="accountId" type="hidden" value="" /> : <label>
                   Лицевой счет
                   <Select
                     name="accountId"
@@ -1353,7 +1365,7 @@ export function ReadingsWorkspace({
                       Обратитесь к управляющему.
                     </small>
                   )}
-                </label>
+                </label>}
                 <label>
                   <span>
                     Новое показание
@@ -1377,6 +1389,7 @@ export function ReadingsWorkspace({
                   />
                 </label>
                 <ReadingPhotoField required={Boolean(period?.photoRequired)} />
+                <FileTransferProgress state={transfer.state} />
               </Fragment>
             )}
             {!sendBlocked && (
@@ -1391,7 +1404,7 @@ export function ReadingsWorkspace({
                     (accountRequired && !availableAccounts.length)
                   }
                 >
-                  Отправить на проверку
+                  {transfer.state?.stage === "failed" ? "Повторить отправку" : "Отправить на проверку"}
                 </Button>
               </div>
             )}

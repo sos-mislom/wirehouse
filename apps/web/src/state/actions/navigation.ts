@@ -7,6 +7,7 @@ import {
 import type { WorkspaceBase } from "../types";
 import type { useDataActions } from "./data";
 import { ticketOriginForOpen } from "../../shared/ticket-route";
+import { requestBillingView } from "../../features/billing/billing-view";
 export function useNavigationActions(
   deps: Pick<
     WorkspaceBase,
@@ -25,6 +26,9 @@ export function useNavigationActions(
     | "setSelectedTicketId"
     | "setServiceRecordId"
     | "setReadingNotification"
+    | "setAccountingNotification"
+    | "setDocumentNotification"
+    | 'setAnnouncementNotification'
     | "setTicketNotification"
     | "setOperationsRoute"
     | "isManagerShell"
@@ -50,6 +54,9 @@ export function useNavigationActions(
     setSelectedTicketId,
     setServiceRecordId,
     setReadingNotification,
+    setAccountingNotification,
+    setDocumentNotification,
+    setAnnouncementNotification,
     setTicketNotification,
     setOperationsRoute,
     isManagerShell,
@@ -99,6 +106,8 @@ export function useNavigationActions(
 
   const openTicketDetail = (ticketId: string) => {
     setReadingNotification(null);
+    setAccountingNotification(null);
+    setDocumentNotification(null);
     setTicketNotification(null);
     setSelectedTicketId(ticketId);
     if (isManagerShell) {
@@ -115,6 +124,22 @@ export function useNavigationActions(
     item: Pick<NotificationItem, "entityType" | "entityId" | "type"> &
       Partial<Pick<NotificationItem, "message" | "createdAt">>,
   ) => {
+    if (item.entityType === "account_statement" && item.entityId) {
+      setReadingNotification(null);
+      setTicketNotification(null);
+      setDocumentNotification(null);
+      setAccountingNotification({ id: item.entityId, requestId: crypto.randomUUID() });
+      if (isManagerShell) {
+        requestBillingView(session!.user.id, "accounts");
+        setManagerScreen("billing");
+      } else setSelectedSection("leases");
+      return;
+    }
+    if (item.entityType === "document" && item.entityId) {
+      setDocumentNotification({ id: item.entityId, requestId: crypto.randomUUID() });
+      return;
+    }
+    if(item.entityType==='announcement' && item.entityId){setAnnouncementNotification({id:item.entityId,requestId:crypto.randomUUID()});return;}
     if (item.entityType === "ticket" && item.entityId) {
       openTicketDetail(item.entityId);
       setTicketNotification({
@@ -127,6 +152,8 @@ export function useNavigationActions(
       return;
     }
     if (item.entityType === "reading_submission" && item.entityId) {
+      setAccountingNotification(null);
+      setDocumentNotification(null);
       setTicketNotification(null);
       setServiceRecordId("");
       setReadingNotification({

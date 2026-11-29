@@ -1,5 +1,6 @@
 import { contextCan } from "../domain/context-access.js";
 import { parseJsonBody } from "../http/body.js";
+import { publishAnnouncement } from '../domain/announcements.js';
 import {
   addWorkLog,
   getOperations,
@@ -14,6 +15,7 @@ export function createOperationsRoutes({
   created,
   notFound,
   json,
+  notifyAnnouncement = ()=>{},
 }) {
   return async function operationsRoutes(request, response, url) {
     const pathname = url.pathname;
@@ -57,14 +59,21 @@ export function createOperationsRoutes({
           ((method === "POST" && !operation[2]) ||
             (method === "PUT" && operation[2]))
         ) {
-          const item = saveOperation(
+          const item = db.transaction(()=>{const item=saveOperation(
             db,
             user,
             operation[1],
             operation[2],
             body,
           );
+          if(operation[1]==='news' && body.sendNow===true) {
+            const record=db.getById('announcements',item.id);
+            const recipients=publishAnnouncement(db,user,record,body.previewHash);
+            notifyAnnouncement({record,recipients,actor:user});
+            Object.assign(item,record);
+          }
           if (operation[1] === "plans") runMaintenance(db);
+          return item;});
           (method === "POST" ? created : ok)(response, { item });
           return true;
         }

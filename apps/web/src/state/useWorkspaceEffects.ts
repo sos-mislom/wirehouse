@@ -3,7 +3,13 @@ import { useEffect } from "react";
 import { apiRequest } from "../api/client";
 import { useBrowserNavigation } from "../navigation";
 import { brand } from "../projectData";
-import { TOKEN_KEY } from "../shared/navigation";
+import {
+  accessIdentity,
+  getAccessToken,
+  onSessionChange,
+  restoreAuthentication,
+  refreshAuthentication,
+} from "../api/session";
 import {
   parseOperationsRoute,
   serializeOperationsRoute,
@@ -65,6 +71,8 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
     setNotice,
     setBootstrapping,
     hydrateSession,
+    setSession,
+    setError,
     setTenantOnboarding,
     propertyScopedTenantRows,
     setTenantDetail,
@@ -237,17 +245,78 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
   }, [notice]);
 
   useEffect(() => {
-    const token = window.localStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      setBootstrapping(false);
-      return;
-    }
-
-    void hydrateSession(token, { silentAuthFailure: true });
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = getAccessToken() ?? (await restoreAuthentication());
+        if (cancelled) return;
+        if (token) await hydrateSession(token, { silentAuthFailure: true });
+        else setBootstrapping(false);
+      } catch (failure) {
+        if (!cancelled) {
+          setBootstrapping(false);
+          setError(
+            (failure as { code?: string }).code === "SECURE_SESSION_LOCKED"
+              ? "Разблокируйте телефон и повторите вход."
+              : failure instanceof Error
+                ? failure.message
+                : "Не удалось восстановить вход",
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+  useEffect(
+    () =>
+      onSessionChange((change) => {
+        if (!change) {
+          setTicketForm({ unitId: "", category: "maintenance", priority: "medium", title: "", description: "", ticketTypeId: null, customFields: {}, preferredVisit: null, initialComment: "", initialPhotos: [], equipmentId: null, serviceId: null });
+          model.setCommentForm({ content: "", audience: "internal" });
+          model.setChatDraft({ content: "", audience: "internal" });
+        }
+        setSession((current) =>
+          change
+            ? current &&
+              current.user.id === (change.user?.id ?? current.user.id)
+              ? { token: change.token, user: change.user ?? current.user }
+              : current
+            : null,
+        );
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!session) return;
+    const identity = accessIdentity(session.token);
+    if (!identity) return;
+    const refresh = () => {
+      void refreshAuthentication().catch(() => undefined);
+    };
+    const timer = window.setTimeout(
+      refresh,
+      Math.max(1000, Date.parse(identity.expiresAt) - Date.now() - 30000),
+    );
+    const resume = () => {
+      if (
+        document.visibilityState !== "hidden" &&
+        Date.parse(identity.expiresAt) <= Date.now() + 30000
+      )
+        refresh();
+    };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [session?.token]);
   useEffect(() => {
     const retry = () => {
-      const saved = window.localStorage.getItem(TOKEN_KEY);
+      const saved = getAccessToken();
       if (!session && saved && document.visibilityState !== "hidden")
         void hydrateSession(saved, { silentAuthFailure: true });
     };
@@ -397,6 +466,8 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
       setTicketForm((current) => ({
         ...current,
         unitId: ticketUnits[0].id,
+        ticketTypeId: null,
+        customFields: {},
       }));
     }
   }, [ticketForm.unitId, ticketUnits]);

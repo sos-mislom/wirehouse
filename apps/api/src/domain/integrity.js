@@ -23,6 +23,17 @@ export function assertBusinessReferences(data) {
     ]),
   );
   const exists = (table, id) => ids.get(table)?.has(id);
+  for(const zone of data.equipment_zones??[]){
+    if(zone.buildingId&&data.buildings.find((b)=>b.id===zone.buildingId)?.propertyId!==zone.propertyId)throw businessError('Зона и строение относятся к разным объектам',409,'EQUIPMENT_CONTEXT_MISMATCH');
+  }
+  for(const system of data.engineering_systems??[]){
+    const location=system.unitId?data.units.find((u)=>u.id===system.unitId):data.equipment_zones.find((z)=>z.id===system.zoneId);
+    if(Boolean(system.unitId)===Boolean(system.zoneId)||(location?.property_id??location?.propertyId)!==system.propertyId)throw businessError('Место установки системы относится к другому объекту',409,'EQUIPMENT_CONTEXT_MISMATCH');
+  }
+  for(const equipment of data.equipment??[]){
+    const zone=equipment.zoneId&&data.equipment_zones.find((z)=>z.id===equipment.zoneId),system=equipment.systemId&&data.engineering_systems.find((s)=>s.id===equipment.systemId);
+    if(equipment.zoneId&&zone?.propertyId!==equipment.propertyId || equipment.systemId&&(!system||system.propertyId!==equipment.propertyId||(system.unitId??null)!==(equipment.unitId??null)||(system.zoneId??null)!==(equipment.zoneId??null)))throw businessError('Оборудование и система должны иметь общее место установки',409,'EQUIPMENT_CONTEXT_MISMATCH');
+  }
   for (const team of data.service_teams)
     if (team.memberIds.some((id) => !exists("users", id)))
       throw businessError("Участник службы не найден", 409, "LINKED_DISPATCH");
@@ -77,7 +88,7 @@ export function assertBusinessReferences(data) {
       );
   for (const row of data.document_links)
     if (
-      !documentTypes.has(row.entityType) ||
+      !(documentTypes.has(row.entityType) || row.entityType === "maintenance_plans") ||
       !exists(row.entityType, row.entityId)
     )
       throw businessError(

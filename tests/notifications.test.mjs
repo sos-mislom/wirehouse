@@ -194,8 +194,13 @@ test("Reading events reach reviewer, responsible worker and entitled tenant, exc
     f.db
       .listNotificationsForUser(user.id)
       .filter((n) => n.entity_id === submission.id);
-  for (const user of [f.admin, f.manager, f.worker, f.tenantUser])
+  for (const user of [f.admin, f.manager, f.worker])
     assert.equal(eventsFor(user).length, 1, user.role);
+  assert.equal(
+    eventsFor(f.tenantUser).length,
+    0,
+    "The sender does not receive their own submission alert",
+  );
   for (const user of [stranger, noScope, otherUser])
     assert.equal(eventsFor(user).length, 0, user.full_name);
   const target = { entityType: "reading_submission", entityId: submission.id };

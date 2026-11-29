@@ -12,10 +12,12 @@ import {
   formatDate,
 } from "../../shared/format";
 import { Button, Select } from "../../ui";
+import {IndexedSearchNotice} from '../../shared/useIndexedSearch';
 export function ManagerTenants() {
   const {
     managerUi,
     propertyScopedTenantRows,
+    tenantIndexedSearch,
     setTenantSearch,
     locale,
     tenantSearch,
@@ -111,11 +113,13 @@ export function ManagerTenants() {
           </Select>
         </label>
       </FilterBar>
+      <IndexedSearchNotice search={tenantIndexedSearch}/>
 
       <article className="mvp-card">
         <div
           className="mvp-table-wrap selection-stage"
           key={`manager-tenants-${selectedPropertyId}`}
+          aria-busy={tenantIndexedSearch.loading}
         >
           <ResponsiveTable className="mvp-table">
             <thead>

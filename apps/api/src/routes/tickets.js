@@ -1,7 +1,9 @@
 import { contextCan, requireContext } from "../domain/context-access.js";
 import { searchTickets } from "../domain/ticket-search.js";
 import crypto from "node:crypto";
-import { canReadDocument } from "../domain/documents.js";
+import { canReadDocument, registerDocument } from "../domain/documents.js";
+import { decodeDocumentUpload } from "../services/document-upload.js";
+import { validateUploadedFile } from "../services/file-scanner.js";
 import path from "node:path";
 import {
   isOpenTicket,
@@ -10,6 +12,7 @@ import {
 import { parseJsonBody } from "../http/body.js";
 import { validateTicketLinks } from "../operations.js";
 import { resolveCommentAudience } from "../domain/comment-audience.js";
+import {manualTicketSources,ticketSourceLabels} from '../../../../packages/contracts/src/ticket-sources.ts';
 export function createTicketsRoutes({
   requireAuth,
   getScopedTickets,
@@ -62,6 +65,9 @@ export function createTicketsRoutes({
       }
 
       const body = await parseJsonBody(request);
+      if(manualTicketSources.includes(body.sourceChannel)&&!['admin','manager'].includes(user.role)){
+        forbidden(response);return true;
+      }
       const missing = validateRequired(body, [
         "unitId",
         "category",
@@ -133,11 +139,69 @@ export function createTicketsRoutes({
               : (body.assignedTo ?? null),
         status: user.role === "tenant" ? "new" : (body.status ?? "new"),
         sourceChannel: body.sourceChannel ?? "web",
+        ...(manualTicketSources.includes(body.sourceChannel)?{reason:body.reason??`Источник обращения: ${ticketSourceLabels[body.sourceChannel]}`} :{}),
       };
 
+      const before = structuredClone(db.data),
+        newFiles = [];
       try {
         validateTicketLinks(db, user, payload);
+        if(body.slaDueAt!==undefined||body.slaHours!==undefined)throw Object.assign(new Error("Срок новой заявки задаётся типом обращения. Перенести его можно в карточке с указанием причины"),{status:400,code:"TICKET_DEADLINE_POLICY"});
+        const photos = [];
+        let photoBytes = 0;
+        for (const input of body.initialPhotos ?? []) {
+          const content = decodeDocumentUpload({ ...input, category: "photo" });
+          photoBytes += content.length;
+          if (photoBytes > 12 * 1024 * 1024)
+            throw Object.assign(new Error("Общий размер фотографий больше 12 МБ"), { status: 413, code: "PHOTOS_TOO_LARGE" });
+          const scanned = await validateUploadedFile({
+            content,
+            mimeType: input.mimeType,
+            fileName: input.fileName,
+          });
+          photos.push({ input, content, sha256: scanned.sha256 });
+        }
         const createdRecord = db.createTicket(payload);
+        if (body.initialComment?.trim())
+          db.createTicketComment({
+            ticketId: createdRecord.id,
+            authorId: user.id,
+            content: body.initialComment.trim(),
+            audience: resolveCommentAudience(user),
+          });
+        for (const photo of photos) {
+          const storedName =
+              crypto.randomUUID() +
+              path.extname(sanitizeFilename(photo.input.fileName)),
+            key = fileStorage.keyFor("documents", storedName);
+          await fileStorage.put({
+            key,
+            content: photo.content,
+            contentType: photo.input.mimeType,
+          });
+          newFiles.push(key);
+          registerDocument(
+            db,
+            user,
+            {
+              name: photo.input.fileName,
+              category: "photo",
+              mimeType: photo.input.mimeType,
+              links: [
+                {
+                  entityType: "tickets",
+                  entityId: createdRecord.id,
+                  phase: "general",
+                },
+              ],
+              capturedAt: photo.input.capturedAt ?? null,
+              captureLocalTime: photo.input.captureLocalTime ?? null,
+            },
+            storedName,
+            photo.content.length,
+            { sha256: photo.sha256 },
+          );
+        }
         const ticket = getTicketForUser(user, createdRecord.id);
         await notifyTicketEvent({
           ticket,
@@ -152,6 +216,16 @@ export function createTicketsRoutes({
           item: ticket,
         });
       } catch (error) {
+        Object.assign(db.data, before);
+        for (const key of newFiles) {
+          try {
+            await fileStorage.delete({ key });
+          } catch (cleanupError) {
+            console.error("Ticket initial file cleanup failed", {
+              code: cleanupError.code ?? "FILE_CLEANUP_FAILED",
+            });
+          }
+        }
         conflict(response, error);
       }
       return true;
@@ -527,6 +601,7 @@ export function createTicketsRoutes({
 
       if (method === "PUT") {
         const body = await parseJsonBody(request);
+        if(user.role==="worker"&&Object.keys(body).some(key=>!["status","reason","reopenReason","updatedAt"].includes(key))){forbidden(response);return true;}
         if (user.role === "tenant") {
           if (
             body.status !== "rejected" ||

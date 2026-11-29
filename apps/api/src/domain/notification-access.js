@@ -1,4 +1,23 @@
 import { contextCan } from "./context-access.js";
+import { canReadDocument } from "./documents.js";
+import { canReadAnnouncement } from './announcements.js';
+
+export function canReadStatementNotification(db, actor, statement) {
+  const account = db.getById("personal_accounts", statement.accountId);
+  return Boolean(
+    account &&
+    contextCan(db, actor, "finance.read", "personal_accounts", account.id) &&
+    contextCan(
+      db,
+      actor,
+      "finance.read",
+      "personal_accounts",
+      account.id,
+      undefined,
+      `${statement.period}-01`,
+    ),
+  );
+}
 
 // A saved delivery is an event history, not a permanent grant to its object.
 // Recheck the recipient's current scope before exposing its content or target.
@@ -40,6 +59,27 @@ export function canReadReadingNotification(db, actor, submission) {
 }
 
 export function canReadNotification(db, actor, notification) {
+  if (actor.is_active !== 1) return false;
+  if (notification.audience === "internal" && actor.role === "tenant")
+    return false;
+  if (notification.commentId) {
+    const comment = db.getById("ticket_comments", notification.commentId);
+    if (
+      !comment ||
+      comment.ticket_id !== notification.entityId ||
+      (comment.audience === "internal" && actor.role === "tenant")
+    )
+      return false;
+  }
+  if (notification.entityType === "account_statement") {
+    const statement = db.getById("account_statements", notification.entityId);
+    return Boolean(
+      statement && canReadStatementNotification(db, actor, statement),
+    );
+  }
+  if (notification.entityType === "document")
+    return canReadDocument(db, actor, notification.entityId);
+  if(notification.entityType==='announcement')return canReadAnnouncement(db,actor,db.getById('announcements',notification.entityId));
   if (notification.entityType === "ticket")
     return Boolean(
       db.getById("tickets", notification.entityId) &&

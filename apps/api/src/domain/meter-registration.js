@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { parseDto } from "../http/body.js";
 import { meterExchangeInput } from "../../../../packages/contracts/src/accounting.ts";
 import { requireContext } from "./context-access.js";
+import { nativeConfirmedReading } from "./meter-baseline.js";
 import {
   businessError,
   requiredRecord,
@@ -39,6 +40,7 @@ export function meterIntegration(db, meter) {
     registrationId: registration?.id ?? null,
     sourceId:
       registration?.sourceId ?? (links.length === 1 ? links[0].sourceId : null),
+    nativeLastReading: nativeConfirmedReading(db, meter.id),
   };
 }
 
@@ -51,6 +53,7 @@ export function registerCreatedMeter(db, actor, meter, accountId) {
     throw businessError("Лицевой счёт или источник учёта отключён", 409);
   if (!meter.unitId || lease.unit_id !== meter.unitId)
     throw businessError("Лицевой счёт не относится к помещению прибора");
+  if((meter.coefficient??1)!==1)throw businessError("Для этого лицевого счёта коэффициент счётчика сначала настраивают в 1С",409,"METER_NATIVE_SPECIFICATION_REQUIRED");
   if (Number(meter.initialValue.toFixed(10)) !== meter.initialValue)
     throw businessError(
       "Начальное показание для 1С должно содержать не более 10 знаков после точки",

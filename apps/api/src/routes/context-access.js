@@ -4,6 +4,19 @@ import { parseJsonBody } from "../http/body.js";
 import { saveAssignment, revokeAssignment } from "../domain/context-access.js";
 import { businessError } from "../domain/accounting.js";
 import { hasPermission } from "../../../../packages/contracts/src/permissions.ts";
+// Public legacy participant DTO. Never spread credential or future user fields.
+export const sanitizeParticipant = (user) => ({
+  id: user.id,
+  full_name: user.full_name,
+  role: user.role,
+  email: user.email,
+  phone: user.phone,
+  property_id: user.property_id,
+  tenant_id: user.tenant_id,
+  is_active: user.is_active,
+  created_at: user.created_at,
+  last_login_at: user.last_login_at,
+});
 export function createContextAccessRoutes({ db, requireAuth, ok, json }) {
   return async (request, response, url) => {
     if (!url.pathname.startsWith("/api/access/")) return false;
@@ -52,8 +65,7 @@ export function createContextAccessRoutes({ db, requireAuth, ok, json }) {
           };
         db.validateUserPayload(row);
         db.data.users.push(row);
-        const { password_hash, ...item } = row;
-        ok(response, { item });
+        ok(response, { item: sanitizeParticipant(row) });
         return true;
       }
       if (
@@ -63,7 +75,7 @@ export function createContextAccessRoutes({ db, requireAuth, ok, json }) {
         ok(response, {
           items: db.data.users
             .filter((u) => u.role === "tenant")
-            .map(({ password_hash, ...u }) => u),
+            .map(sanitizeParticipant),
         });
         return true;
       }

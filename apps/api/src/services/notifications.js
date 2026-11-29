@@ -1,7 +1,33 @@
 import { contextCan, canSeeProperty } from "../domain/context-access.js";
 import { config } from "../config.js";
-import { canReadReadingNotification } from "../domain/notification-access.js";
-export function createNotificationsService({ db, sendEmail, push = null }) {
+import {
+  canReadNotification,
+  canReadReadingNotification,
+  canReadStatementNotification,
+} from "../domain/notification-access.js";
+import { canReadDocument } from "../domain/documents.js";
+import { callWithIntegrationCircuit } from "../domain/integration-circuit.js";
+
+export const notificationCategory = (type) => {
+  const kind = typeof type === "string" ? type : "";
+  return kind === "ticket_comment_added"
+    ? "messages"
+    : kind.startsWith("reading_")
+      ? "readings"
+      : kind.startsWith("statement_")
+        ? "billing"
+        : kind.startsWith("document_")
+          ? "documents"
+          : kind==='announcement_published' ? 'announcements' : "tickets";
+};
+
+export function createNotificationsService({
+  db,
+  sendEmail,
+  push = null,
+  deliveryConfig = config,
+  backgroundJobs=null,
+}) {
   const getNotificationRecipientUsers = ({
     propertyId = null,
     tenantId = null,
@@ -26,7 +52,7 @@ export function createNotificationsService({ db, sendEmail, push = null }) {
   };
   const getNotificationEmailForUser = (user) => user.email ?? null;
 
-  const dispatchNotification = async ({
+  const storeNotification = ({
     type,
     title,
     message,
@@ -37,34 +63,57 @@ export function createNotificationsService({ db, sendEmail, push = null }) {
     tenantId = null,
     recipients = [],
     createdBy = null,
-    channels = config.notificationChannels,
+    dedupeKey = null,
+    audience = "client",
+    commentId = null,
+    channels = deliveryConfig.notificationChannels,
   }) => {
     const uniqueRecipients = [
-      ...new Map(recipients.map((user) => [user.id, user])).values(),
+      ...new Map(
+        recipients
+          .filter((user) => user.is_active === 1 && user.id !== createdBy)
+          .map((user) => [user.id, user]),
+      ).values(),
     ];
     const deliveryRows = [];
     for (const recipient of uniqueRecipients) {
-      if (channels.includes("in_app")) {
-        deliveryRows.push({
-          channel: "in_app",
-          userId: recipient.id,
-          status: "delivered",
-        });
-      }
+      // Every recipient retains an inbox receipt, independently of optional
+      // transport configuration, phone permission or personal mute controls.
+      deliveryRows.push({
+        channel: "in_app",
+        userId: recipient.id,
+        status: "delivered",
+      });
+      const preferences = db.getNotificationPreferences(recipient.id)
+        .categories[notificationCategory(type)]??{push:true,email:true};
+      deliveryRows.push({
+        channel: "push",
+        userId: recipient.id,
+        status: !preferences.push || !push?.enabled ? "skipped" : "pending",
+        error: !preferences.push
+          ? "PREFERENCE_DISABLED"
+          : !push?.enabled
+            ? "PROVIDER_UNAVAILABLE"
+            : null,
+      });
       if (channels.includes("email")) {
         deliveryRows.push({
           channel: "email",
           userId: recipient.id,
           email: getNotificationEmailForUser(recipient, tenantId),
           status:
-            config.smtpHost && getNotificationEmailForUser(recipient)
+            preferences.email &&
+            deliveryConfig.smtpHost &&
+            getNotificationEmailForUser(recipient)
               ? "pending"
               : "skipped",
-          error: !getNotificationEmailForUser(recipient)
-            ? "Email пользователя не указан"
-            : config.smtpHost
-              ? null
-              : "SMTP is not configured",
+          error: !preferences.email
+            ? "PREFERENCE_DISABLED"
+            : !getNotificationEmailForUser(recipient)
+              ? "RECIPIENT_UNAVAILABLE"
+              : deliveryConfig.smtpHost
+                ? null
+                : "PROVIDER_UNAVAILABLE",
         });
       }
     }
@@ -79,71 +128,191 @@ export function createNotificationsService({ db, sendEmail, push = null }) {
       propertyId,
       tenantId,
       createdBy,
+      dedupeKey,
+      audience,
+      commentId,
       deliveries: deliveryRows,
     });
 
-    // Push mirrors the in-app notification on the recipients' phones. It is
-    // sent only after the transaction commits, so a rolled-back change never
-    // produces a notification; delivery problems never fail the request.
-    if (
-      push?.enabled &&
-      channels.includes("in_app") &&
-      uniqueRecipients.length &&
-      typeof db.afterCommit === "function"
-    )
-      // Not awaited: the HTTP answer must not wait for FCM/APNs.
+    if (!created.duplicate && typeof db.afterCommit === "function")
       db.afterCommit(() => {
-        void push
-          .send({
-            userIds: uniqueRecipients
-              .filter((user) => user.id !== createdBy)
-              .map((user) => user.id),
-            title,
-            body: message,
-            data: { type, entityType, entityId },
-          })
-          .catch((error) =>
-            console.error("Push notification failed", {
-              message: error.message,
-            }),
-          );
+        void drainNotificationDeliveries().catch(() =>
+          console.error("Notification delivery journal unavailable"),
+        );
       });
-
-    await Promise.all(
-      created.deliveries
-        .filter(
-          (delivery) =>
-            delivery.channel === "email" &&
-            delivery.status === "pending" &&
-            delivery.recipient_email,
-        )
-        .map(async (delivery) => {
-          try {
-            const result = await sendEmail({
-              to: delivery.recipient_email,
-              subject: title,
-              text: message,
-            });
-            db.updateNotificationDelivery(delivery.id, {
-              status: "delivered",
-              attempts: Number(delivery.attempts ?? 0) + 1,
-              externalMessageId: result.messageId,
-            });
-          } catch (error) {
-            db.updateNotificationDelivery(delivery.id, {
-              status: "failed",
-              attempts: Number(delivery.attempts ?? 0) + 1,
-              error:
-                error instanceof Error
-                  ? error.message
-                  : "Email delivery failed",
-            });
-          }
-        }),
-    );
-
     return created;
   };
+
+  // Existing callers retain their promise contract. Explicit broadcast uses the
+  // synchronous journal writer within its domain transaction; transports remain
+  // deferred until the enclosing PostgreSQL commit succeeds.
+  const dispatchNotification = async (input) => storeNotification(input);
+  let draining;
+  // Claim once before external IO. A crash/timeout never causes an automatic
+  // repeat of a send whose provider acceptance is unknown.
+  const drainNotificationDeliveries = () => {
+    if (draining) return draining;
+    const scope = (fn) =>
+      typeof db.requestScope === "function"
+        ? db.requestScope(
+            { readOnly: false, source: "notification-delivery" },
+            fn,
+          )
+        : fn();
+    const execute = async () => {
+      await scope(() => db.recoverNotificationDeliveryAttempts());
+      for (let count = 0; count < 100; count++) {
+        const job = await scope(() => {
+          const next = db.data.notification_deliveries.find(
+            (r) =>
+              ["email", "push"].includes(r.channel) && r.status === "pending",
+          );
+          if (!next) return null;
+          const claimed = db.claimNotificationDelivery(next.id);
+          const actor = db.getById("users", next.recipient_user_id);
+          const event = claimed.event;
+          const allowed =
+            actor &&
+            canReadNotification(db, actor, {
+              entityType: event.entity_type,
+              entityId: event.entity_id,
+              audience: event.audience,
+              commentId: event.comment_id,
+            });
+          const enabled =
+            actor &&
+            db.getNotificationPreferences(actor.id).categories[
+              notificationCategory(event.type)
+            ][next.channel];
+          const available =
+            next.channel === "push"
+              ? push?.enabled
+              : deliveryConfig.smtpHost && actor?.email;
+          if (!allowed || !enabled || !available) {
+            db.finishNotificationDelivery(claimed.attemptId, {
+              status: "skipped",
+              errorCode: !allowed
+                ? "ACCESS_REVOKED"
+                : !enabled
+                  ? "PREFERENCE_DISABLED"
+                  : "PROVIDER_UNAVAILABLE",
+            });
+            return { skipped: true };
+          }
+          return { ...claimed, email: actor.email };
+        });
+        if (!job) break;
+        if (job.skipped) continue;
+        let result;
+        try {
+          if (job.delivery.channel === "push") {
+            const send = () => push.send({
+              userIds: [job.delivery.recipient_user_id],
+              data: {
+                type: job.event.type,
+                entityType: job.event.entity_type,
+                entityId: job.event.entity_id,
+              },
+              report: true,
+            });
+            const report = await callWithIntegrationCircuit(db,'push','default',send,{
+              classifyOutcome: report => {
+                const outcomes=report.results??[];
+                if(!outcomes.length||outcomes.every(item=>item.status==='skipped'&&['PROVIDER_UNAVAILABLE','SESSION_INACTIVE'].includes(item.code)))return 'skip';
+                return outcomes.some(item=>['failed','unknown'].includes(item.status)&&/(?:TIMEOUT|NETWORK|TRANSPORT|HTTP_[45]\d\d)/.test(item.code??''))?'NETWORK_ERROR':null;
+              },
+            });
+            const outcomes = report.results ?? [];
+            const failure = outcomes.find((r) =>
+              ["failed", "unknown"].includes(r.status),
+            );
+            result = {
+              status: failure?.status ?? (report.sent ? "accepted" : "skipped"),
+              errorCode:
+                failure?.code ?? (report.sent ? null : "NO_ACTIVE_DEVICE"),
+              outcomes,
+            };
+          } else {
+            await sendEmail({
+              to: job.email,
+              subject: job.event.title,
+              text: job.event.message,
+            });
+            result = {
+              status: "accepted",
+              outcomes: [{ provider: "smtp", status: "accepted" }],
+            };
+          }
+        } catch {
+          // Free-form provider errors can contain recipient addresses or tokens.
+          result = {
+            status: "unknown",
+            errorCode: "TRANSPORT_OUTCOME_UNKNOWN",
+            outcomes: [],
+          };
+        }
+        await scope(() => db.finishNotificationDelivery(job.attemptId, result));
+      }
+    };
+    draining = (backgroundJobs?backgroundJobs.run('notification_delivery',execute):execute()).finally(() => {
+      draining = null;
+    });
+    return draining;
+  };
+
+  const notifyStatementChanges = async ({ changes = [], actorId = null }) => {
+    for (const change of changes) {
+      const statement = db.getById("account_statements", change.statementId);
+      if (!statement || statement.version !== change.version) continue;
+      const account = db.getById("personal_accounts", statement.accountId);
+      const lease = db.getById("leases", account.leaseId);
+      await dispatchNotification({
+        type: "statement_updated",
+        title: "Обновлён лицевой счёт",
+        message: `ЛС ${account.number} · ${statement.period}`,
+        entityType: "account_statement",
+        entityId: statement.id,
+        propertyId: account.propertyId,
+        tenantId: lease?.tenant_id,
+        createdBy: actorId,
+        dedupeKey: `statement:${statement.sourceId}:${statement.id}:${statement.version}`,
+        recipients: db
+          .listUsers()
+          .filter((user) => canReadStatementNotification(db, user, statement)),
+      });
+    }
+  };
+
+  const notifyDocumentChanges = async ({
+    documentId,
+    version = 1,
+    actorId = null,
+  }) => {
+    const document = db.getById("entity_documents", documentId);
+    if (!document || document.category === "photo") return;
+    return dispatchNotification({
+      type: "document_added",
+      title: "Новый документ",
+      message: document.name,
+      entityType: "document",
+      entityId: document.id,
+      propertyId: document.propertyId,
+      createdBy: actorId,
+      dedupeKey: `document:${document.id}:${version}`,
+      recipients: db
+        .listUsers()
+        .filter(
+          (user) =>
+            user.is_active === 1 && canReadDocument(db, user, document.id),
+        ),
+    });
+  };
+  const notifyAnnouncement = ({record,recipients,actor}) => storeNotification({
+    type:'announcement_published',title:record.name,message:record.content,tone:record.tone,
+    entityType:'announcement',entityId:record.id,propertyId:record.propertyId,
+    createdBy:actor.id,dedupeKey:`announcement:${record.id}:${record.publicationRevision}`,
+    recipients,
+  });
 
   const notifyTicketEvent = async ({
     ticket,
@@ -153,6 +322,8 @@ export function createNotificationsService({ db, sendEmail, push = null }) {
     tone = "info",
     actor = null,
     includeTenant = true,
+    audience,
+    commentId = null,
   }) =>
     dispatchNotification({
       type,
@@ -164,10 +335,12 @@ export function createNotificationsService({ db, sendEmail, push = null }) {
       propertyId: ticket.propertyId ?? ticket.property_id,
       tenantId: ticket.tenantId ?? ticket.tenant_id,
       createdBy: actor?.id ?? null,
+      audience: audience ?? (includeTenant ? "client" : "internal"),
+      commentId,
       recipients: getNotificationRecipientUsers({
         propertyId: ticket.propertyId ?? ticket.property_id,
         tenantId: ticket.tenantId ?? ticket.tenant_id,
-        includeTenant,
+        includeTenant: includeTenant && audience !== "internal",
         ticketId: ticket.id,
       }),
     });
@@ -224,5 +397,9 @@ export function createNotificationsService({ db, sendEmail, push = null }) {
     dispatchNotification,
     notifyTicketEvent,
     notifyReadingEvent,
+    notifyStatementChanges,
+    notifyDocumentChanges,
+    notifyAnnouncement,
+    drainNotificationDeliveries,
   };
 }

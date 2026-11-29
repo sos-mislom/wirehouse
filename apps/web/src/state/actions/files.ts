@@ -1,4 +1,4 @@
-import { runtimeApiBase } from "../../api/client";
+import { authenticatedFetch } from "../../api/client";
 import { deliverFile } from "../../platform/native";
 import {
   type BillingInvoice,
@@ -33,11 +33,7 @@ export function useFilesActions(
     setError("");
 
     try {
-      const response = await fetch(`${runtimeApiBase}${path}`, {
-        headers: {
-          Authorization: `Bearer ${session.token}`,
-        },
-      });
+      const response = await authenticatedFetch(path, session.token);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -66,11 +62,7 @@ export function useFilesActions(
     setError("");
 
     try {
-      const response = await fetch(`${runtimeApiBase}${path}`, {
-        headers: {
-          Authorization: `Bearer ${session.token}`,
-        },
-      });
+      const response = await authenticatedFetch(path, session.token);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }

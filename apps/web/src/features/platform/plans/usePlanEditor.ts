@@ -1,4 +1,5 @@
 import { useLiveQuery } from "../../../realtime/RealtimeContext";
+import { sessionIdentity } from "../../../platform/session-identity";
 import {
   useCallback,
   useEffect,
@@ -48,7 +49,10 @@ type DraftSnapshot = {
 const planDrafts = new Map<string, DraftSnapshot>();
 let nextEditStamp = 0;
 export function usePlanEditor(props: PlanEditorProps) {
-  const scopeKey = JSON.stringify([props.token, props.propertyId]);
+  const scopeKey = JSON.stringify([
+    sessionIdentity(props.token),
+    props.propertyId,
+  ]);
   const initialCache = useRef(planDrafts.get(scopeKey));
   const activeScope = useRef(scopeKey);
   const scopeEpoch = useRef(0);

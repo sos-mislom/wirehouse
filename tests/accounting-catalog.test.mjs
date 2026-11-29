@@ -234,7 +234,7 @@ test("Identical external IDs in two bases stay independent and foreign parents a
   }
 });
 
-test("Explicit mappings bootstrap existing records but ambiguous ownership and parent changes fail atomically", () => {
+test("Explicit mappings bootstrap existing records; parent moves and competing writers are rejected", () => {
   const f = fixture();
   try {
     const s = source(f);
@@ -275,12 +275,24 @@ test("Explicit mappings bootstrap existing records but ambiguous ownership and p
       "failed",
     );
     const other = source(f);
+    assert.throws(
+      () =>
+        saveExternalLink(f.db, {
+          sourceId: other.id,
+          entityType: "properties",
+          externalId: "shared",
+          localId: f.property.id,
+          version: 0,
+        }),
+      (error) => error.code === "MASTER_SOURCE_CONFLICT",
+    );
     saveExternalLink(f.db, {
       sourceId: other.id,
       entityType: "properties",
       externalId: "shared",
       localId: f.property.id,
       version: 0,
+      syncMode: "reference",
     });
     assert.equal(
       processExchange(
@@ -289,7 +301,7 @@ test("Explicit mappings bootstrap existing records but ambiguous ownership and p
         catalogMessage("properties", [propertyItem(2)]),
         "test",
       ).status,
-      "failed",
+      "applied",
     );
   } finally {
     f.cleanup();

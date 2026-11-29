@@ -1,6 +1,7 @@
 import type { OperationKind } from "../../../../packages/contracts/src/requests.ts";
 const fields: Record<OperationKind | "users", readonly string[]> = {
   equipment: [
+    'zoneId','systemId',
     "propertyId",
     "name",
     "updatedAt",
@@ -62,8 +63,10 @@ const fields: Record<OperationKind | "users", readonly string[]> = {
     "initialValue",
     "responsibleId",
     "active",
+    "commissionedOn","coefficient","digits","decimalPlaces","maxConsumption",
   ],
   news: [
+    'filters','sendNow','previewHash',
     "propertyId",
     "name",
     "updatedAt",
@@ -99,17 +102,20 @@ const numericFields = new Set([
   "tariff",
   "initialValue",
   "amount",
+  "coefficient","digits","decimalPlaces","maxConsumption",
 ]);
 const nullableFields = new Set([
   "responsibleTeamId",
   "templateId",
   "endDate",
   "unitId",
+  'zoneId','systemId',
   "responsibleId",
   "equipmentId",
   "warrantyUntil",
   "expiresAt",
   "propertyId",
+  "commissionedOn","maxConsumption",
 ]);
 /** Convert the editable form to its write DTO; server-owned fields never leave the UI. */
 export function operationFormDto(kind: string, draft: Record<string, unknown>) {
@@ -124,7 +130,8 @@ export function operationFormDto(kind: string, draft: Record<string, unknown>) {
     )
       continue;
     if (value === undefined || (key === "password" && value === "")) continue;
-    if (numericFields.has(key))
+    if (nullableFields.has(key) && (value === "" || value === null)) value=null;
+    else if (numericFields.has(key))
       value = value === "" ? undefined : Number(value);
     if (nullableFields.has(key) && value === "") value = null;
     if (key === "checklist" && typeof value === "string")

@@ -24,6 +24,9 @@ const lockScreenTitles = new Map([
   ["reading_submitted", "Новое показание"],
   ["reading_accepted", "Показание принято"],
   ["reading_rejected", "Показание отклонено"],
+  ["statement_updated", "Обновлён лицевой счёт"],
+  ["document_added", "Новый документ"],
+  ['announcement_published','Новое объявление'],
 ]);
 
 // The authenticated inbox retains the full notification. Providers and lock
@@ -36,7 +39,13 @@ export function privatePushMessage(data = {}) {
   if (
     knownType &&
     data.entityType ===
-      (type.startsWith("reading_") ? "reading_submission" : "ticket") &&
+      (type.startsWith("reading_")
+        ? "reading_submission"
+        : type === "statement_updated"
+          ? "account_statement"
+          : type === "document_added"
+            ? "document"
+            : type==='announcement_published' ? 'announcement' : "ticket") &&
     typeof data.entityId === "string" &&
     /^[a-zA-Z0-9-]{1,100}$/.test(data.entityId)
   ) {
@@ -95,6 +104,7 @@ export function readPushConfig(env = process.env) {
 export function createPushService({
   config,
   listDevices,
+  isDeviceActive = async () => false,
   deleteDevices,
   fetch = globalThis.fetch,
   log = console,
@@ -127,7 +137,9 @@ export function createPushService({
     });
     const body = await response.json();
     if (!response.ok || !body.access_token)
-      throw new Error(`FCM authorization failed (${response.status})`);
+      throw Object.assign(new Error("FCM authorization failed"), {
+        notificationCode: `FCM_AUTH_HTTP_${response.status}`,
+      });
     fcmAccess = {
       token: body.access_token,
       expires: Date.now() + Number(body.expires_in ?? 3600) * 1000,
@@ -136,18 +148,21 @@ export function createPushService({
   }
 
   // Returns true when the device token is permanently invalid.
-  async function sendFcm(token, message) {
+  async function sendFcm(device, message) {
+    if (!(await isDeviceActive(device))) return "session_inactive";
+    const access = await fcmToken();
+    if (!(await isDeviceActive(device))) return "session_inactive";
     const response = await fetch(
       `${config.fcm.origin}/v1/projects/${config.fcm.projectId}/messages:send`,
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${await fcmToken()}`,
+          Authorization: `Bearer ${access}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           message: {
-            token,
+            token: device.token,
             notification: { title: message.title, body: message.body },
             data: message.data,
             android: { priority: "high" },
@@ -160,7 +175,9 @@ export function createPushService({
     const body = await response.json().catch(() => ({}));
     const code = body.error?.details?.find((d) => d.errorCode)?.errorCode;
     if (code === "UNREGISTERED" || code === "INVALID_ARGUMENT") return true;
-    throw new Error(`FCM send failed (${response.status} ${code ?? ""})`);
+    throw Object.assign(new Error("FCM send failed"), {
+      notificationCode: `FCM_HTTP_${response.status}`,
+    });
   }
 
   function apnsToken() {
@@ -189,11 +206,12 @@ export function createPushService({
     return apnsSession;
   }
 
-  function sendApns(token, message) {
+  async function sendApns(device, message) {
+    if (!(await isDeviceActive(device))) return "session_inactive";
     return new Promise((resolve, reject) => {
       const request = apnsConnection().request({
         ":method": "POST",
-        ":path": `/3/device/${token}`,
+        ":path": `/3/device/${device.token}`,
         authorization: `bearer ${apnsToken()}`,
         "apns-topic": config.apns.topic,
         "apns-push-type": "alert",
@@ -227,7 +245,11 @@ export function createPushService({
           return resolve(true);
         if (status === 0)
           return reject(new Error("APNs request was cancelled"));
-        reject(new Error(`APNs send failed (${status} ${reason})`));
+        reject(
+          Object.assign(new Error("APNs send failed"), {
+            notificationCode: `APNS_HTTP_${status}`,
+          }),
+        );
       });
       request.end(
         JSON.stringify({
@@ -245,12 +267,14 @@ export function createPushService({
 
   // Delivers one notification to every registered device of the recipients.
   // Failures are logged and never affect the business operation.
-  async function send({ userIds, data = {} }) {
-    if (!enabled || !userIds.length) return { sent: 0, removed: 0 };
+  async function send({ userIds, data = {}, report = false }) {
+    if (!enabled || !userIds.length)
+      return { sent: 0, removed: 0, ...(report ? { results: [] } : {}) };
     const devices = await listDevices(userIds);
     const message = privatePushMessage(data);
     const invalid = [];
     let sent = 0;
+    const results = [];
     await Promise.all(
       devices.map(async (device) => {
         const sender =
@@ -259,20 +283,54 @@ export function createPushService({
             : device.platform === "ios" && config.apns
               ? sendApns
               : null;
-        if (!sender) return;
+        const provider = device.platform === "android" ? "fcm" : "apns";
+        if (!sender) {
+          results.push({
+            provider,
+            status: "skipped",
+            code: "PROVIDER_UNAVAILABLE",
+          });
+          return;
+        }
         try {
-          if (await sender(device.token, message)) invalid.push(device.token);
-          else sent++;
+          const outcome = await sender(device, message);
+          if (outcome === "session_inactive") {
+            results.push({
+              provider,
+              status: "skipped",
+              code: "SESSION_INACTIVE",
+            });
+          } else if (outcome) {
+            invalid.push(device.token);
+            results.push({
+              provider,
+              status: "skipped",
+              code: "DEVICE_UNREGISTERED",
+            });
+          } else {
+            sent++;
+            results.push({ provider, status: "accepted" });
+          }
         } catch (error) {
+          const code = /^(FCM|APNS)_(AUTH_)?HTTP_\d{3}$/.test(
+            error.notificationCode ?? "",
+          )
+            ? error.notificationCode
+            : "TRANSPORT_OUTCOME_UNKNOWN";
+          results.push({
+            provider,
+            status: code === "TRANSPORT_OUTCOME_UNKNOWN" ? "unknown" : "failed",
+            code,
+          });
           log.error("Push delivery failed", {
             platform: device.platform,
-            message: error.message,
+            code,
           });
         }
       }),
     );
     if (invalid.length) await deleteDevices(invalid);
-    return { sent, removed: invalid.length };
+    return { sent, removed: invalid.length, ...(report ? { results } : {}) };
   }
 
   return {

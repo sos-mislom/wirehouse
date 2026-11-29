@@ -1,0 +1,72 @@
+.ticket-catalog-workspace {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ticket-catalog-property {
+  width: min(100%, 440px);
+}
+.ticket-type-editor fieldset {
+  margin: 0;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.ticket-type-editor legend {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  padding-inline: 4px;
+}
+.ticket-type-flags {
+  display: grid;
+  gap: 12px;
+}
+.ticket-sla-policy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 92px));
+  gap: 8px;
+  align-items: center;
+}
+.ticket-sla-policy > span {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.ticket-sla-policy-row {
+  display: contents;
+}
+.ticket-sla-policy-row > span {
+  font-size: 12px;
+  line-height: 18px;
+}
+.ticket-sla-policy input {
+  width: 100%;
+  min-width: 0;
+}
+.ticket-custom-fields {
+  display: grid;
+  gap: 16px;
+}
+.ticket-custom-fields .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ticket-custom-fields .section-heading h3 {
+  margin: 0;
+}
+.ticket-custom-fields fieldset {
+  display: grid;
+  gap: 12px;
+}
+@media (max-width: 480px) {
+  .ticket-type-editor .split-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ticket-sla-policy {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 76px));
+  }
+}

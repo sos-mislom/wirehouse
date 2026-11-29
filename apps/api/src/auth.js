@@ -101,22 +101,23 @@ const createTotpCode = (secret, counter) => {
   return String(binary % 1000000).padStart(6, "0");
 };
 
-export const verifyTotp = (secret, code, window = 1) => {
+export const verifyTotpCounter = (secret, code, window = 1) => {
   const normalized = String(code ?? "").replace(/\s+/g, "");
   if (!/^\d{6}$/.test(normalized) || !secret) {
-    return false;
+    return null;
   }
 
   const counter = Math.floor(Date.now() / 30000);
   for (let offset = -window; offset <= window; offset += 1) {
     const expected = createTotpCode(secret, counter + offset);
     if (crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(normalized))) {
-      return true;
+      return counter + offset;
     }
   }
 
-  return false;
+  return null;
 };
+export const verifyTotp = (secret,code,window=1) => verifyTotpCounter(secret,code,window) !== null;
 
 export const createTotpUri = ({ issuer, accountName, secret }) => {
   const label = encodeURIComponent(`${issuer}:${accountName}`);

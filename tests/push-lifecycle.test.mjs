@@ -23,6 +23,35 @@ const deferred = () => {
 const bind = (lifecycle, token, opened, received = () => {}) =>
   lifecycle.bind({ token, open: (target) => opened.push(target), received });
 
+test("Access rotation preserves pending native tap for the same session only", async () => {
+  const credential = (sid, generation) =>
+    `x.${Buffer.from(JSON.stringify({ sub: "worker-a", sid, generation })).toString("base64url")}.x`;
+  const opened = [];
+  let online = false;
+  const lifecycle = createPushLifecycle(async () => {
+    if (!online) throw Error("offline");
+    return true;
+  });
+  bind(lifecycle, credential("session-a", 1), opened);
+  lifecycle.tap("rotation-pending", ticket);
+  await tick();
+  online = true;
+  bind(lifecycle, credential("session-a", 2), opened);
+  await tick();
+  assert.deepEqual(opened, [ticket]);
+  online = false;
+  lifecycle.tap("another-pending", reading);
+  await tick();
+  online = true;
+  bind(lifecycle, credential("session-b", 1), opened);
+  await tick();
+  assert.deepEqual(
+    opened,
+    [ticket],
+    "New login family cannot consume an old family tap",
+  );
+});
+
 test("Cold tap waits for authentication and recipient authorization; duplicate opens once", async () => {
   const calls = [],
     opened = [];
@@ -150,4 +179,34 @@ test("Payload accepts only opaque supported references and discards URLs/free-fo
     { entityId: ticket.entityId },
   ])
     assert.equal(parseNativeNotificationTarget(value), undefined);
+});
+
+test("Statement and document taps retain opaque exact references without changing authentication or recipient checks", async () => {
+  for (const [entityType, type] of [
+    ["account_statement", "statement_updated"],
+    ["document", "document_added"],
+  ]) {
+    const target = { entityType, entityId: ticket.entityId, type };
+    assert.deepEqual(
+      parseNativeNotificationTarget({
+        ...target,
+        amount: 999,
+        url: "https://private.invalid",
+      }),
+      target,
+    );
+    const opened = [];
+    const lifecycle = createPushLifecycle(async (_, candidate) => {
+      assert.deepEqual(candidate, target);
+      return false;
+    });
+    lifecycle.tap(entityType, target);
+    bind(lifecycle, "scoped-user", opened);
+    await tick();
+    assert.deepEqual(
+      opened,
+      [],
+      "A syntactically valid finance/document reference is never sufficient authorization",
+    );
+  }
 });

@@ -1,0 +1,33 @@
+.equipment-hierarchy {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.equipment-hierarchy > .workspace-toolbar-row {
+  display:grid;
+  grid-template-columns:minmax(0,440px) 44px 44px;
+  align-items:center;
+  gap:8px;
+}
+.equipment-hierarchy .workspace-toolbar-row > select {
+  width:100%;
+  min-width:0;
+  max-width:none;
+}
+.equipment-hierarchy__members {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.equipment-hierarchy__members h3,
+.equipment-hierarchy__members p {
+  margin: 0;
+}
+.equipment-hierarchy__members > button {
+  justify-self: start;
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+}

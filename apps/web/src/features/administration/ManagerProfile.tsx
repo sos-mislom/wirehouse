@@ -8,7 +8,11 @@ import {
   Permission,
 } from "../../../../../packages/contracts/src/permissions";
 import "./management-mobile.css";
+import { useState } from "react";
+import { SessionManager } from "../auth/SessionManager";
+import { OperationalMonitoring } from "./OperationalMonitoring";
 export function ManagerProfile() {
+  const [setupPassword, setSetupPassword] = useState("");
   const {
     managerUi,
     session,
@@ -26,7 +30,9 @@ export function ManagerProfile() {
   const [view, setView] = useWorkspaceViewState(
     `wirehouse.profile.view:${session.user.id}`,
     "profile",
-    ["profile", "access", "security", "messengers"] as const,
+    session.user.role === "admin"
+      ? ["profile", "access", "security", "messengers", "monitoring"] as const
+      : ["profile", "access", "security", "messengers"] as const,
   );
   return (
     <section className="mvp-page manager-profile-page">
@@ -42,7 +48,7 @@ export function ManagerProfile() {
         value={view}
         onChange={(next) =>
           setView(
-            next === "security" || next === "messengers" || next === "access"
+            next === "security" || next === "messengers" || next === "access" || (next === "monitoring" && session.user.role === "admin")
               ? next
               : "profile",
           )
@@ -52,8 +58,10 @@ export function ManagerProfile() {
           { id: "access", label: "Доступ" },
           { id: "security", label: "Безопасность" },
           { id: "messengers", label: "Мессенджеры" },
+          ...(session.user.role === "admin" ? [{ id: "monitoring", label: "Мониторинг" }] : []),
         ]}
       />
+      {view === "monitoring" && session.user.role === "admin" && <article className="mvp-card" role="tabpanel" id="profile-views-panel-monitoring" aria-labelledby="profile-views-tab-monitoring"><OperationalMonitoring token={session.token} /></article>}
       <article
         className="mvp-card"
         hidden={view !== "messengers"}
@@ -145,16 +153,35 @@ export function ManagerProfile() {
           </div>
         </div>
 
+        <SessionManager />
         {!session.user.totpEnabled && !totpSetup ? (
-          <Button
-            variant="primary"
-            className="primary-button"
-            disabled={busyAction === "totp-setup"}
-            onClick={handleTotpSetup}
-            type="button"
+          <form
+            className="auth-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleTotpSetup(setupPassword);
+              setSetupPassword("");
+            }}
           >
-            {managerUi.totpSetup}
-          </Button>
+            <label>
+              <span>{t.auth.password}</span>
+              <Input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={setupPassword}
+                onChange={(event) => setSetupPassword(event.target.value)}
+              />
+            </label>
+            <Button
+              variant="primary"
+              className="primary-button"
+              disabled={busyAction === "totp-setup"}
+              type="submit"
+            >
+              {managerUi.totpSetup}
+            </Button>
+          </form>
         ) : null}
 
         {!session.user.totpEnabled && totpSetup ? (
@@ -191,7 +218,7 @@ export function ManagerProfile() {
           </form>
         ) : null}
 
-        {session.user.totpEnabled ? (
+        {session.user.totpEnabled && session.user.role !== "admin" ? (
           <form className="auth-form" onSubmit={handleTotpDisable}>
             <p className="auth-inline-copy">{managerUi.totpDisableHint}</p>
             <label>

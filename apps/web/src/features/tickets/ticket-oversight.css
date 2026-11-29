@@ -1,0 +1,25 @@
+.ticket-oversight {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ticket-oversight-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.ticket-oversight-filters label {
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .ticket-oversight-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .ticket-oversight-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}

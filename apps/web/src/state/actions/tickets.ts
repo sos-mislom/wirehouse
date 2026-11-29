@@ -8,6 +8,10 @@ import {
   MAX_ATTACHMENT_BYTES,
 } from "../../../../../packages/contracts/src/domain";
 import { apiRequest } from "../../api/client";
+import type { UploadProgress } from "../../api/upload-transport";
+import { QUEUED_MESSAGE } from "../../platform/outbox";
+import { sessionIdentity } from "../../platform/session-identity";
+import { useFileTransfer } from "../../ui/FileTransferProgress";
 import { arrayBufferToBase64, formatDeliveryNotice } from "../../shared/format";
 import { prepareUpload } from "../../platform/photo";
 import {
@@ -28,6 +32,7 @@ export function useTicketsActions(
     | "setBusyAction"
     | "setError"
     | "ticketForm"
+    | "ticketPhotoPending"
     | "setTicketForm"
     | "setNotice"
     | "t"
@@ -67,6 +72,7 @@ export function useTicketsActions(
     setBusyAction,
     setError,
     ticketForm,
+    ticketPhotoPending,
     setTicketForm,
     setNotice,
     t,
@@ -100,12 +106,20 @@ export function useTicketsActions(
     busyAction,
   } = deps;
   const currentCommentScope = useRef("");
-  currentCommentScope.current = `${session?.token ?? ""}/${selectedTicket?.id ?? ""}`;
+  currentCommentScope.current = `${session ? sessionIdentity(session.token) : ""}/${selectedTicket?.id ?? ""}`;
   const currentChatScope = useRef("");
-  currentChatScope.current = `${session?.token ?? ""}/${selectedChatTargetTicket?.id ?? ""}`;
+  currentChatScope.current = `${session ? sessionIdentity(session.token) : ""}/${selectedChatTargetTicket?.id ?? ""}`;
+  const createScope = `${session ? sessionIdentity(session.token) : ""}/${ticketForm.unitId}`;
+  const currentCreateScope = useRef(createScope);
+  currentCreateScope.current = createScope;
+  const ticketTransfer = useFileTransfer(createScope);
   const handleCreateTicket = async (event: FormEvent) => {
     event.preventDefault();
     if (!session || !overview) {
+      return;
+    }
+    if (ticketPhotoPending) {
+      setError("Дождитесь обработки фотографии");
       return;
     }
 
@@ -116,11 +130,18 @@ export function useTicketsActions(
       (lease) =>
         lease.unitId === ticketForm.unitId && lease.stage !== "terminated",
     );
+    const clearCreatedDraft = () => setTicketForm((current) => ({
+      ...current, title: "", description: "", category: "maintenance", priority: "medium",
+      ticketTypeId: null, customFields: {}, preferredVisit: null, initialComment: "",
+      initialPhotos: [], equipmentId: null, serviceId: null,
+      sourceChannel:'web',
+    }));
 
     try {
-      const result = await apiRequest<{ item: Ticket }>("/api/tickets", {
+      const submit = (onUploadProgress?: (value: UploadProgress) => void) => apiRequest<{ item: Ticket }>("/api/tickets", {
         method: "POST",
         token: session.token,
+        onUploadProgress,
         body: {
           ...ticketForm,
           tenantId:
@@ -129,13 +150,9 @@ export function useTicketsActions(
               : (relatedLease?.tenantId ?? null),
         },
       });
-      setTicketForm((current) => ({
-        ...current,
-        title: "",
-        description: "",
-        category: "maintenance",
-        priority: "medium",
-      }));
+      const result = await (ticketForm.initialPhotos.length ? ticketTransfer.track(submit) : submit());
+      if (currentCreateScope.current !== createScope) return;
+      clearCreatedDraft();
       setNotice(t.messages.ticketCreated);
       if (isManagerShell) {
         setTicketFrom("tickets");
@@ -146,6 +163,16 @@ export function useTicketsActions(
       }
       await refreshWorkspace(result.item.id);
     } catch (caughtError) {
+      if (currentCreateScope.current !== createScope) return;
+      if ((caughtError as { code?: string }).code === "QUEUED_OFFLINE") {
+        clearCreatedDraft();
+        setNotice(QUEUED_MESSAGE);
+        // A queued creation has no server id yet. Return to the register;
+        // the ordinary outbox refresh adds its real record after acceptance.
+        if (isManagerShell) setManagerScreen("tickets");
+        else { setServiceRecordId(""); setSelectedSection("service"); }
+        return;
+      }
       setError(
         caughtError instanceof Error
           ? caughtError.message
@@ -423,14 +450,15 @@ export function useTicketsActions(
   const handleTicketAttachmentUpload = async (
     ticketId: string,
     original: File | null,
+    onUploadProgress?: (progress: UploadProgress) => void,
   ) => {
     if (!session || !original) {
-      return;
+      return false;
     }
 
     if (original.size > MAX_ATTACHMENT_BYTES) {
       setError("Максимальный размер файла — 100 МБ");
-      return;
+      return false;
     }
     setBusyAction(`ticket-attachment-upload-${ticketId}`);
     setError("");
@@ -441,6 +469,7 @@ export function useTicketsActions(
       await apiRequest(`/api/tickets/${ticketId}/attachments`, {
         method: "POST",
         token: session.token,
+        onUploadProgress,
         body: {
           fileName: file.name,
           mimeType: file.type || "application/octet-stream",
@@ -450,12 +479,18 @@ export function useTicketsActions(
       await reloadTicketAttachments(ticketId);
       await refreshWorkspace(ticketId);
       setNotice(locale === "ru" ? "Файл прикреплён" : "File attached");
+      return true;
     } catch (caughtError) {
+      if ((caughtError as { code?: string }).code === "QUEUED_OFFLINE") {
+        setNotice(QUEUED_MESSAGE);
+        return true;
+      }
       setError(
         caughtError instanceof Error
           ? caughtError.message
           : "Attachment upload failed",
       );
+      return false;
     } finally {
       setBusyAction("");
     }
@@ -579,6 +614,7 @@ export function useTicketsActions(
     }
   };
   return {
+    ticketUploadProgress: ticketTransfer.state,
     handleCreateTicket,
     handlePaymentProofSubmit,
     updateSelectedTicket,

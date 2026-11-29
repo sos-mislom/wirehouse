@@ -7,6 +7,7 @@ import {
 import { nextVersionTime } from "./version-time.js";
 import { contextCan, requireContext } from "./context-access.js";
 import { changeWorkPayment } from "./work-payment.js";
+import {synchronizeTicketSla} from "./ticket-sla.js";
 import {
   businessError,
   requiredRecord,
@@ -17,7 +18,8 @@ export function createTicketWorkflow(db, ticket) {
   const service = ticket.service_id
     ? db.getById("service_catalog", ticket.service_id)
     : null;
-  const paid = Boolean(service?.paid),
+  const policy = ticket.ticket_type_snapshot;
+  const paid = Boolean(service?.paid || policy?.paid),
     technical =
       !["billing", "lease", "other"].includes(ticket.category) &&
       !ticket.maintenance_plan_id;
@@ -28,9 +30,13 @@ export function createTicketWorkflow(db, ticket) {
     accountId: null,
     estimateId: null,
     paid,
-    amount: paid ? service.basePrice : 0,
-    requireBeforePhoto: technical,
-    requireAfterPhoto: technical,
+    amount: paid ? (service?.basePrice ?? 0) : 0,
+    requireBeforePhoto: ticket.maintenance_plan_id
+      ? technical
+      : (policy?.requireBeforePhoto ?? technical),
+    requireAfterPhoto: ticket.maintenance_plan_id
+      ? technical
+      : (policy?.requireAfterPhoto ?? technical),
     termsVersion: 1,
     approvedVersion: null,
     resultVersion: 1,
@@ -104,6 +110,7 @@ function decision(db, w, actor, action, reason = "", manualPayment = null) {
     createdAt: now(),
   });
   w.updatedAt = nextVersionTime(w.updatedAt);
+  synchronizeTicketSla(db,requiredRecord(db,"tickets",w.ticketId),w,{actor,action,reason});
 }
 function canExecute(db, actor, ticket) {
   requireContext(db, actor, "tickets.write", "tickets", ticket.id);
@@ -172,7 +179,8 @@ export function guardTicketTransition(db, current, next, payload) {
   const w = workflowFor(db, current.id);
   if (
     next.category !== current.category ||
-    next.property_id !== current.property_id
+    next.property_id !== current.property_id ||
+    next.ticket_type_id !== current.ticket_type_id
   ) {
     if (
       !["registered", "assigned", "awaiting_approval", "refused"].includes(
@@ -181,6 +189,39 @@ export function guardTicketTransition(db, current, next, payload) {
     )
       throw businessError("Маршрут начатой работы изменять нельзя", 409);
     routeTicket(db, next, w);
+    if (
+      next.ticket_type_id !== current.ticket_type_id &&
+      next.ticket_type_snapshot
+    ) {
+      if (
+        db.data.estimates.some(
+          (row) =>
+            row.ticketId === current.id &&
+            ["submitted", "approved", "acted"].includes(row.status),
+        )
+      )
+        throw businessError("Сначала пересмотрите опубликованную смету", 409);
+      const service = next.service_id
+          ? db.getById("service_catalog", next.service_id)
+          : null,
+        policy = next.ticket_type_snapshot,
+        paid = Boolean(policy.paid || service?.paid);
+      Object.assign(w, {
+        paid,
+        amount: paid ? (service?.basePrice ?? 0) : 0,
+        requireBeforePhoto: policy.requireBeforePhoto,
+        requireAfterPhoto: policy.requireAfterPhoto,
+        termsVersion: w.termsVersion + 1,
+        approvedVersion: null,
+        approvalBy: null,
+        state: paid
+          ? "awaiting_approval"
+          : next.assigned_to
+            ? "assigned"
+            : "registered",
+        updatedAt: nextVersionTime(w.updatedAt),
+      });
+    }
   }
   if (next.assigned_to !== current.assigned_to)
     validateDispatchAssignment(db, next, w);
@@ -207,13 +248,14 @@ export function guardTicketTransition(db, current, next, payload) {
     const service = next.service_id
       ? db.getById("service_catalog", next.service_id)
       : null;
+    const paid = Boolean(service?.paid || next.ticket_type_snapshot?.paid);
     Object.assign(w, {
-      paid: Boolean(service?.paid),
-      amount: service?.paid ? service.basePrice : 0,
+      paid,
+      amount: paid ? (service?.basePrice ?? 0) : 0,
       termsVersion: w.termsVersion + 1,
       approvedVersion: null,
       approvalBy: null,
-      state: service?.paid
+      state: paid
         ? "awaiting_approval"
         : next.assigned_to
           ? "assigned"
@@ -317,7 +359,7 @@ export function guardTicketTransition(db, current, next, payload) {
     w.state = "awaiting_acceptance";
   else if (next.status === "closed") w.state = "closed";
   else if (next.status === "rejected") w.state = "rejected";
-  else if (next.status === "waiting_tenant") {
+  else if (["waiting_tenant","deferred"].includes(next.status)) {
     w.state = "paused";
     w.pauseReason = payload.reason ?? "Ожидание ответа";
   } else
@@ -408,7 +450,9 @@ export function decideTicket(db, actor, ticketId, body) {
     }
   } else {
     canExecute(db, actor, ticket);
-    if (action === "refuse") {
+    if(action==="acknowledge") {
+      if(["closed","rejected"].includes(w.state))throw businessError("Заявка уже завершена",409);
+    } else if (action === "refuse") {
       if (
         !["registered", "assigned", "awaiting_approval"].includes(w.state) ||
         ticket.assigned_to !== actor.id ||
@@ -444,6 +488,7 @@ export function decideTicket(db, actor, ticketId, body) {
       w.state = "in_progress";
       w.pauseReason = null;
     } else if (action === "pause") {
+      if(!body.reason?.trim())throw businessError("Укажите причину приостановки",400,"PAUSE_REASON_REQUIRED");
       if (w.state !== "in_progress")
         throw businessError("Приостановить можно работу в исполнении", 409);
       w.state = "paused";

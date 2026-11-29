@@ -3,6 +3,7 @@ import { workflowFor } from "./ticket-workflow.js";
 import { canReviewRoutedTicket } from "./dispatch.js";
 import { workPaymentFor, canConfirmWorkPayment } from "./work-payment.js";
 import { ticketExecutionFor, ticketContactsFor } from "./ticket-details.js";
+import {ticketSlaView} from "./ticket-sla.js";
 export function presentTicket(db, actor, ticket) {
   const financialAccess = contextCan(
     db,
@@ -13,6 +14,7 @@ export function presentTicket(db, actor, ticket) {
   );
   return {
     ...ticket,
+    slaDueAt:ticketSlaView(db,db.getById("tickets",ticket.id)).completion.dueAt,
     commentCount: db.listTicketComments(ticket.id, actor).length,
     ...ticketExecutionFor(db, ticket.id),
     financialAccess,

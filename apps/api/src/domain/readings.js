@@ -8,6 +8,9 @@ import {
 } from "./accounting.js";
 import { postAcceptedReading } from "../operations.js";
 import { meterIntegration, meterRegistration } from "./meter-registration.js";
+import {validateMeterValue,meterSpecification,meterConsumption} from "./meter-specifications.js";
+import { meterReadingBaseline } from "./meter-baseline.js";
+import { assertSourceContextActive } from "./accounting-lifecycle.js";
 const now = () => new Date().toISOString();
 function photoCorrectionHistory(db, submissionId) {
   return db.data.audit_log
@@ -90,20 +93,25 @@ export function saveReadingPeriod(db, actor, body) {
   db.data.reading_periods.push(row);
   return row;
 }
-function latest(db, meterId) {
-  return db.data.resource_readings
-    .filter((r) => r.meterId === meterId)
-    .sort((a, b) => b.period.localeCompare(a.period));
+function authoritativeMeterLink(db, meterId) {
+  const links = db.data.external_links.filter(link => link.entityType === "meters" && link.localId === meterId);
+  const masters = links.filter(link => (link.syncMode ?? "master") === "master");
+  if (links.length && masters.length !== 1)
+    throw businessError("Выберите основной источник учёта прибора", 409, "METER_SOURCE_AMBIGUOUS");
+  return masters[0] ?? null;
 }
 export function submitReading(db, actor, body) {
   const meter = requiredRecord(db, "meters", body.meterId),
     period = requiredRecord(db, "reading_periods", body.periodId),
     day = now().slice(0, 10);
   requireContext(db, actor, "readings.submit", "meters", meter.id);
+  assertSourceContextActive(db, { meterId: meter.id, propertyId: meter.propertyId, unitId: meter.unitId });
   if (actor.role === "worker" && meter.responsibleId !== actor.id)
     throw businessError("Прибор закреплен за другим сотрудником", 403);
   if (!meter.active || meter.propertyId !== period.propertyId)
     throw businessError("Прибор не относится к периоду или отключен");
+  const spec=validateMeterValue(meter,body.value);
+  if(spec.commissionedOn&&(spec.commissionedOn>day||spec.commissionedOn>period.endsOn))throw businessError("Прибор ещё не введён в эксплуатацию в этом периоде",409,"METER_NOT_COMMISSIONED");
   if (day < period.startsOn || day > period.endsOn)
     throw businessError("Период ввода закрыт", 409);
   if (
@@ -115,9 +123,9 @@ export function submitReading(db, actor, body) {
     )
   )
     throw businessError("Показание уже отправлено", 409);
-  const readings = latest(db, meter.id),
-    previous = readings[0]?.value ?? meter.initialValue;
-  if (readings[0]?.period >= period.startsOn.slice(0, 7))
+  const baseline = meterReadingBaseline(db, meter),
+    previous = baseline.value;
+  if (baseline.period >= period.startsOn.slice(0, 7))
     throw businessError("Этот или более поздний месяц уже принят", 409);
   if (body.value < previous)
     throw businessError(
@@ -139,8 +147,11 @@ export function submitReading(db, actor, body) {
     )
       throw businessError("Нужна ваша фотография этого прибора");
   }
+  const meterLink = authoritativeMeterLink(db, meter.id);
   let sourceId = null;
   if (body.accountId) {
+    if (meter.scope === "common")
+      throw businessError("Общий прибор относится к объекту целиком. Лицевой счёт не требуется", 409, "COMMON_METER_ACCOUNT_FORBIDDEN");
     const account = requiredRecord(db, "personal_accounts", body.accountId),
       lease = requiredRecord(db, "leases", account.leaseId);
     if (account.status !== "active" || lease.unit_id !== meter.unitId)
@@ -152,12 +163,22 @@ export function submitReading(db, actor, body) {
       "personal_accounts",
       account.id,
     );
+    assertSourceContextActive(db, { meterId: meter.id, leaseId: lease.id });
     sourceId = account.sourceId;
+    if (meterLink && meterLink.sourceId !== sourceId)
+      throw businessError("Лицевой счёт относится к другому источнику учёта прибора", 409, "METER_ACCOUNT_SOURCE_MISMATCH");
   } else if (actor.role === "tenant")
     throw businessError("Выберите лицевой счет");
+  else if (meterLink) {
+    if (meter.scope !== "common" || meter.unitId !== null)
+      throw businessError("Выберите лицевой счёт прибора", 409, "METER_ACCOUNT_REQUIRED");
+    sourceId = meterLink.sourceId;
+  }
+  if (sourceId && !requiredRecord(db, "accounting_sources", sourceId).active)
+    throw businessError("Источник учёта отключён", 409, "SOURCE_INACTIVE");
   const delta = body.value - previous,
-    lastDelta = readings[0]?.consumption;
-  const anomaly =
+    lastDelta = baseline.consumption;
+  const anomaly = (spec.maxConsumption!==null&&meterConsumption(meter,body.value,previous)>spec.maxConsumption) ||
     lastDelta !== undefined &&
     (lastDelta === 0
       ? delta > 0
@@ -174,6 +195,7 @@ export function submitReading(db, actor, body) {
     status: "pending",
     reason: null,
     previous,
+    meterSpecification:spec,
     anomaly,
     createdAt: now(),
     updatedAt: now(),
@@ -191,25 +213,26 @@ export function reviewReading(db, actor, id, body) {
   if (body.accepted) {
     const meter = requiredRecord(db, "meters", row.meterId),
       period = requiredRecord(db, "reading_periods", row.periodId),
-      readings = latest(db, meter.id),
-      previous = readings[0]?.value ?? meter.initialValue;
+      baseline = meterReadingBaseline(db, meter),
+      previous = baseline.value;
+    validateMeterValue(meter,row.value);
+    // PostgreSQL JSONB does not preserve key order. Compare the same typed
+    // projection on both sides, not the serialized storage representation.
+    if(row.meterSpecification&&JSON.stringify(meterSpecification(row.meterSpecification))!==JSON.stringify(meterSpecification(meter)))throw businessError("Параметры прибора изменились. Отклоните показание и запросите новое",409,"METER_SPECIFICATION_CHANGED");
     if (previous !== row.previous)
       throw businessError(
         "Предыдущее показание изменилось. Отклоните и запросите новое",
         409,
       );
+    if (baseline.period >= period.startsOn.slice(0, 7))
+      throw businessError("Этот или более поздний месяц уже принят в 1С", 409, "PERIOD_ALREADY_RECEIVED");
     let mapping = null,
       account = null;
     if (row.sourceId) {
       const source = requiredRecord(db, "accounting_sources", row.sourceId);
       if (!source.active) throw businessError("Источник учета отключен", 409);
-      mapping = db.data.external_links.find(
-        (l) =>
-          l.sourceId === row.sourceId &&
-          l.entityType === "meters" &&
-          l.localId === meter.id,
-      );
-      if (!mapping)
+      mapping = authoritativeMeterLink(db, meter.id);
+      if (!mapping || mapping.sourceId !== row.sourceId)
         throw businessError(
           "Сначала сопоставьте прибор с источником учета",
           422,
@@ -221,7 +244,15 @@ export function reviewReading(db, actor, id, body) {
           422,
           "METER_REGISTRATION_PENDING",
         );
-      account = requiredRecord(db, "personal_accounts", row.accountId);
+      if (meter.scope === "common") {
+        if (row.accountId || meter.unitId !== null)
+          throw businessError("Общий прибор относится к объекту без лицевого счёта", 409, "COMMON_METER_ACCOUNT_FORBIDDEN");
+      } else {
+        account = requiredRecord(db, "personal_accounts", row.accountId);
+        const lease = requiredRecord(db, "leases", account.leaseId);
+        if (account.sourceId !== row.sourceId || account.status !== "active" || lease.unit_id !== meter.unitId)
+          throw businessError("Лицевой счёт прибора изменился. Запросите новое показание", 409, "METER_ACCOUNT_CHANGED");
+      }
     }
     row.status = "accepted";
     postAcceptedReading(db, actor, row.id);
@@ -236,7 +267,7 @@ export function reviewReading(db, actor, id, body) {
           submissionId: row.id,
           period: period.startsOn.slice(0, 7),
           meterExternalId: mapping.externalId,
-          accountExternalId: account.externalId,
+          accountExternalId: account?.externalId ?? null,
           value: row.value,
           previous: row.previous,
           photoDocumentId: row.photoDocumentId,

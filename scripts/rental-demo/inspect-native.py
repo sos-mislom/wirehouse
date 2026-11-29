@@ -21,17 +21,22 @@ def inspect(metadata_root, plan):
             continue
         xml = ET.parse(source)
         obj = xml.getroot().find("m:" + kind, NS)
-        attributes = {a.findtext("m:Properties/m:Name", namespaces=NS) for a in obj.findall("m:ChildObjects/m:Attribute", NS)}
+        attribute_uses = {a.findtext("m:Properties/m:Name", namespaces=NS): a.findtext("m:Properties/m:Use", default="", namespaces=NS) for a in obj.findall("m:ChildObjects/m:Attribute", NS)}
+        attributes = set(attribute_uses)
         sections = {t.findtext("m:Properties/m:Name", namespaces=NS): {a.findtext("m:Properties/m:Name", namespaces=NS) for a in t.findall("m:ChildObjects/m:Attribute", NS)} for t in obj.findall("m:ChildObjects/m:TabularSection", NS)}
         for field in row["fields"]:
             if field not in attributes | STANDARD:
                 problems.append("UNKNOWN_FIELD:" + row["metadata"] + "." + field)
+            if row.get("method") == "CreateFolder" and attribute_uses.get(field) == "ForItem":
+                problems.append("FOLDER_ITEM_ONLY_FIELD:" + row["metadata"] + "." + field)
+            if row.get("method") == "CreateItem" and attribute_uses.get(field) == "ForFolder":
+                problems.append("ITEM_FOLDER_ONLY_FIELD:" + row["metadata"] + "." + field)
         for section, items in row.get("tabularSections", {}).items():
             for item in items:
                 for field in item:
                     if field not in sections.get(section, set()):
                         problems.append("UNKNOWN_TABLE_FIELD:" + row["metadata"] + "." + section + "." + field)
-        facts[str(relative).replace("\\", "/")] = {"sha256": hashlib.sha256(source.read_bytes()).hexdigest(), "attributes": sorted(attributes), "sections": {k: sorted(v) for k, v in sections.items()}}
+        facts[str(relative).replace("\\", "/")] = {"sha256": hashlib.sha256(source.read_bytes()).hexdigest(), "attributes": sorted(attributes), "attributeUses": attribute_uses, "sections": {k: sorted(v) for k, v in sections.items()}}
 
     def check_enum(value):
         if isinstance(value, list):

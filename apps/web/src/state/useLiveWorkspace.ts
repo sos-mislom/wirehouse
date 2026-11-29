@@ -7,6 +7,7 @@ import {
 } from "../realtime/RealtimeContext";
 import type { WorkspaceModel } from "./useWorkspaceModel";
 import type { OperationsData } from "../features/operations/shared";
+import { refreshAuthentication } from "../api/session";
 import type {
   Overview,
   Ticket,
@@ -45,7 +46,9 @@ function useResult<T>(
 export function useLiveWorkspace(m: WorkspaceModel) {
   const token = m.session?.token,
     client = useQueryClient();
-  useRealtimeSession(token, m.handleLogout);
+  // A remote revoke ends authentication without discarding unsent work. A
+  // routine access expiry can renew the same family and reconnect normally.
+  useRealtimeSession(token, () => { void refreshAuthentication().catch(() => undefined); });
   useResult<{ user: SessionUser }>(
     token,
     "/api/auth/me",

@@ -1,5 +1,6 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ExchangeJournal } from "./ExchangeJournal";
+import { IntegrationOperations } from "./IntegrationOperations";
 import type {
   AccountingWorkspace as Data,
   AccountingSource,
@@ -7,6 +8,7 @@ import type {
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { apiRequest } from "../../api/client";
+import { isRequestCancelled } from "../../api/read-errors";
 import { Badge, Button, IconButton, Input, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
@@ -39,7 +41,7 @@ export function AccountingWorkspace({
 }: {
   view?: AccountingView;
 }) {
-  const { session, overview, operations, locale } = useWorkspace();
+  const { session, overview, operations, locale, accountingNotification, setAccountingNotification } = useWorkspace();
   const { token, user } = session;
   const resource = useResource(token, "/api/accounting", initial);
   const { data, busy, run } = resource;
@@ -49,8 +51,51 @@ export function AccountingWorkspace({
   const [secret, setSecret] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
   const [accountView, setAccountView] = useState("details");
+  const [statementPeriod, setStatementPeriod] = useState("");
   const [dirty, setDirty] = useState(false);
   const [keySource, setKeySource] = useState("");
+  const [mappingKind, setMappingKind] = useState("properties");
+  const [mappingMode, setMappingMode] = useState("reference");
+  const [sourceView, setSourceView] = useState("sources");
+  const handledAccountRequest = useRef<string | null>(null);
+  const pendingAccountRead = useRef(resource.refreshing);
+  pendingAccountRead.current = resource.refreshing;
+  const loadAccounting = resource.load;
+  const setAccountingError = resource.setError;
+  useEffect(() => {
+    const intent = accountingNotification;
+    if (!intent || handledAccountRequest.current === intent.requestId) return;
+    let active = true;
+    const joinedEarlierRead = pendingAccountRead.current;
+    void (async () => {
+      try {
+        let fresh = await loadAccounting();
+        // A read already in flight may have started before the notified commit.
+        if (active && joinedEarlierRead) fresh = await loadAccounting();
+        if (!active) return;
+        handledAccountRequest.current = intent.requestId;
+        setAccountingNotification((current) => current?.requestId === intent.requestId ? null : current);
+        const statement = fresh.statements.find((item) => item.id === intent.id);
+        const target = statement && fresh.accounts.find((item) => item.id === statement.accountId);
+        if (!statement || !target) {
+          setAccountingError("Выписка недоступна. Возможно, изменились права доступа.");
+          return;
+        }
+        setSelected(target.id);
+        setStatementPeriod(statement.period);
+        setAccountView("details");
+        setDirty(false);
+        setPanel("account");
+        setAccountingError("");
+      } catch (error) {
+        if (!active || isRequestCancelled(error)) return;
+        handledAccountRequest.current = intent.requestId;
+        setAccountingNotification((current) => current?.requestId === intent.requestId ? null : current);
+        setAccountingError(error instanceof Error ? error.message : "Не удалось открыть выписку");
+      }
+    })();
+    return () => { active = false; };
+  }, [accountingNotification, token, loadAccounting, setAccountingNotification, setAccountingError]);
   const formId = useId();
   const canManage = hasPermission(user, "accounting.manage");
   const canJournal =
@@ -58,6 +103,14 @@ export function AccountingWorkspace({
     user.role === "admin" &&
     hasPermission(user, "exchange.manage");
   const account = data.accounts.find((a) => a.id === selected);
+  const recordsByKind: Record<string, Array<{ id: string }>> = {
+    properties: overview.properties,
+    units: overview.units,
+    tenants: overview.tenants,
+    leases: overview.leases,
+    meters: operations?.meters ?? [],
+    personal_accounts: data.accounts,
+  };
   const contractNumber = (item: Data["accounts"][number]) =>
     item.contractNumber ??
     overview.leases.find((lease) => lease.id === item.leaseId)
@@ -77,6 +130,7 @@ export function AccountingWorkspace({
   };
   const closePanel = () => {
     setPanel(null);
+    setStatementPeriod("");
     setDirty(false);
     setSecret("");
     resource.setError("");
@@ -151,6 +205,8 @@ export function AccountingWorkspace({
           externalId: v.get("externalId"),
           localId: v.get("localId"),
           version: 0,
+          syncMode:
+            mappingKind === "personal_accounts" ? "master" : mappingMode,
         },
       }),
     );
@@ -210,6 +266,7 @@ export function AccountingWorkspace({
           selectedId={selected}
           onSelect={(a) => {
             setSelected(a.id);
+            setStatementPeriod("");
             openPanel("account");
           }}
           searchText={(a) =>
@@ -283,7 +340,9 @@ export function AccountingWorkspace({
           }
         />
       )}
-      {view === "sources" && (
+      {view === "sources" && canJournal && <WorkspaceTabs label="Источники учёта" value={sourceView} onChange={setSourceView} items={[{id:"sources",label:"Источники"},{id:"control",label:"Контроль обмена"}]} />}
+      {view === "sources" && sourceView === "control" && canJournal && <IntegrationOperations token={token} sources={data.sources} />}
+      {view === "sources" && (sourceView === "sources" || !canJournal) && (
         <Register
           title="Источники учёта"
           rows={data.sources}
@@ -421,6 +480,51 @@ export function AccountingWorkspace({
               label: "Внешний ID",
               render: (link) => link.externalId,
             },
+            {
+              key: "authority",
+              label: "Обновление данных",
+              render: (link) => (
+                <Badge
+                  tone={link.syncMode === "reference" ? "neutral" : "success"}
+                >
+                  {link.syncMode === "reference"
+                    ? "Только связь"
+                    : "Основной источник"}
+                </Badge>
+              ),
+            },
+            {
+              key: "actions",
+              label: "",
+              render: (link) =>
+                link.syncMode === "reference" && user.role === "admin" ? (
+                  <IconButton
+                    label={`Сделать ${sourceName(link.sourceId)} основным источником`}
+                    disabled={
+                      busy ||
+                      !data.sources.find(
+                        (source) => source.id === link.sourceId,
+                      )?.active
+                    }
+                    onClick={() =>
+                      void run(
+                        () =>
+                          apiRequest(
+                            `/api/accounting/links/${link.id}/authority`,
+                            {
+                              token,
+                              method: "POST",
+                              body: { updatedAt: link.updatedAt },
+                            },
+                          ),
+                        "Основной источник выбран",
+                      )
+                    }
+                  >
+                    <ActionIcon name="check" />
+                  </IconButton>
+                ) : null,
+            },
           ]}
           empty="Сопоставлений пока нет."
         />
@@ -476,9 +580,13 @@ export function AccountingWorkspace({
                   </dd>
                 </div>
               </dl>
+              <label className="account-statement-month">
+                Месяц выписки
+                <Input type="month" value={statementPeriod} onChange={(event) => setStatementPeriod(event.target.value)} />
+              </label>
               <Register
                 title="Начисления и оплаты"
-                rows={data.statements.filter((s) => s.accountId === account.id)}
+                rows={data.statements.filter((s) => s.accountId === account.id && (!statementPeriod || s.period === statementPeriod))}
                 searchText={(statement) => statement.period}
                 columns={[
                   { key: "period", label: "Месяц", render: (s) => s.period },
@@ -520,6 +628,7 @@ export function AccountingWorkspace({
                 .filter(
                   (statement) =>
                     statement.accountId === account.id &&
+                    (!statementPeriod || statement.period === statementPeriod) &&
                     statement.lines.length > 0,
                 )
                 .map((statement) => (
@@ -687,7 +796,18 @@ export function AccountingWorkspace({
             </label>
             <label>
               Тип записи
-              <Select name="entityType">
+              <Select
+                name="entityType"
+                value={mappingKind}
+                onChange={(event) => {
+                  setMappingKind(event.target.value);
+                  setMappingMode(
+                    event.target.value === "personal_accounts"
+                      ? "master"
+                      : "reference",
+                  );
+                }}
+              >
                 {Object.entries(entityNames).map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
@@ -697,21 +817,30 @@ export function AccountingWorkspace({
             </label>
             <label>
               Внешний ID
-              <Input
-                name="externalId"
-                required
-                maxLength={100}
-                pattern="[a-zA-Z0-9-]+"
-              />
+              <Input name="externalId" required maxLength={300} />
             </label>
             <label>
-              ID записи на сайте
-              <Input
-                name="localId"
-                required
-                maxLength={100}
-                pattern="[a-zA-Z0-9-]+"
-              />
+              Запись на сайте
+              <Select key={mappingKind} name="localId" required defaultValue="">
+                <option value="">Выберите запись</option>
+                {(recordsByKind[mappingKind] ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {localLabel(mappingKind, row.id)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label>
+              Обновление данных
+              <Select
+                name="syncMode"
+                value={mappingMode}
+                disabled={mappingKind === "personal_accounts"}
+                onChange={(event) => setMappingMode(event.target.value)}
+              >
+                <option value="reference">Только связь</option>
+                <option value="master">Основной источник</option>
+              </Select>
             </label>
           </form>
         </SidePanel>

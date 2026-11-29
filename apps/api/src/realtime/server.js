@@ -1,9 +1,10 @@
 import { WebSocketServer, WebSocket } from "ws";
-import { verifyToken } from "../auth.js";
+import { readAccessClaims,requiresMfa } from "../services/auth-sessions.js";
 import { realtimeResources } from "../../../../packages/contracts/src/realtime.ts";
 import { realtimeClientMessageSchema } from "../../../../packages/contracts/src/realtime-schema.ts";
 import { allowedResources } from "./topics.js";
 import { listenForChanges } from "./pg-listener.js";
+import { canonicalizeApiUrl, traceForRequest, validTraceId } from "../http/request-trace.js";
 
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const mobileOrigins = new Set([
@@ -45,6 +46,7 @@ export function attachRealtime(
     heartbeatMs = 25000,
     batchMs = 200,
     authTimeoutMs = 5000,
+    traceLogger = value => console.info(JSON.stringify(value)),
   },
 ) {
   const wss = new WebSocketServer({
@@ -61,7 +63,7 @@ export function attachRealtime(
   const identity = async (token) => {
     let claims;
     try {
-      claims = verifyToken(token, jwtSecret);
+      claims = readAccessClaims(token, jwtSecret);
     } catch {
       return null;
     }
@@ -71,8 +73,8 @@ export function attachRealtime(
       claims.exp <= Date.now() / 1000
     )
       return null;
-    const user = await db.realtimeIdentity(claims.sub);
-    return user?.is_active ? user : null;
+    const found = await db.authFindSession({userId:claims.sub,sessionId:claims.sid});
+    return found&&(!requiresMfa(found.user)||found.session.mfa_verified_at)?found.user:null;
   };
   const send = (ws, message) => {
     if (ws.readyState !== WebSocket.OPEN) return;
@@ -86,12 +88,12 @@ export function attachRealtime(
     if (!cache.has(peer.token)) cache.set(peer.token, identity(peer.token));
     const user = await cache.get(peer.token);
     if (!user) {
-      ws.close(4401, "Authentication required");
+      ws.close(4401, `Authentication required [${peer.trace.requestId}]`);
       return false;
     }
     peer.resources = allowedResources(user);
     if (!peer.resources.length) {
-      ws.close(4403, "Workspace access denied");
+      ws.close(4403, `Workspace access denied [${peer.trace.requestId}]`);
       return false;
     }
     return true;
@@ -145,31 +147,41 @@ export function attachRealtime(
     let url;
     try {
       url = new URL(request.url, "http://localhost");
+      canonicalizeApiUrl(request, url);
     } catch {
       socket.destroy();
       return;
     }
+    const query = [...url.searchParams], queryTrace = query.length === 1 && query[0][0] === "trace_id" ? query[0][1] : undefined;
+    const validQuery = !query.length || (validTraceId(queryTrace) && (!request.headers["x-trace-id"] || request.headers["x-trace-id"] === queryTrace));
+    const trace = traceForRequest(request, queryTrace);
     const ip = request.headers["x-real-ip"] ?? request.socket.remoteAddress;
     const count = [...peers.values()].filter((p) => p.ip === ip).length;
     if (
       closed ||
       url.pathname !== "/api/realtime" ||
-      url.search ||
+      !validQuery ||
       !allowedOrigin(request) ||
       count >= 128 ||
       peers.size >= 2048
     ) {
-      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      socket.end(`HTTP/1.1 403 Forbidden\r\nX-Request-ID: ${trace.requestId}\r\nX-Trace-ID: ${trace.traceId}\r\nConnection: close\r\n\r\n`);
       return;
     }
     wss.handleUpgrade(request, socket, head, (ws) =>
-      wss.emit("connection", ws, ip),
+      wss.emit("connection", ws, ip, trace),
     );
   };
   server.on("upgrade", upgrade);
-  wss.on("connection", (ws, ip) => {
+  wss.on("headers", (headers, request) => {
+    const trace = traceForRequest(request);
+    headers.push(`X-Request-ID: ${trace.requestId}`, `X-Trace-ID: ${trace.traceId}`);
+  });
+  wss.on("connection", (ws, ip, trace) => {
+    const started = performance.now();
     const peer = {
       ip,
+      trace,
       token: "",
       resources: [],
       ready: false,
@@ -183,8 +195,8 @@ export function attachRealtime(
         ws.close(
           peer.token ? 1013 : 4401,
           peer.token
-            ? "Authentication storage timeout"
-            : "Authentication required",
+            ? `Authentication storage timeout [${trace.requestId}]`
+            : `Authentication required [${trace.requestId}]`,
         ),
       authTimeoutMs,
     );
@@ -192,13 +204,14 @@ export function attachRealtime(
     ws.on("pong", () => {
       peer.alive = true;
     });
-    ws.on("close", () => {
+    ws.on("close", (code) => {
       clearTimeout(timeout);
       peers.delete(ws);
+      try { traceLogger({ event: "websocket_connection", requestId: trace.requestId, trace_id: trace.traceId, closeCode: code, durationMs: Math.round(performance.now() - started) }); } catch { /* No logging failure may affect a connection. */ }
     });
     ws.on("message", async (data, binary) => {
       if (peer.processing) {
-        ws.close(1008, "Concurrent messages");
+        ws.close(1008, `Concurrent messages [${trace.requestId}]`);
         return;
       }
       peer.processing = true;
@@ -231,7 +244,7 @@ export function attachRealtime(
       } catch (error) {
         ws.close(
           error?.code ? 1013 : 1008,
-          "Invalid request or unavailable storage",
+          `Invalid request or unavailable storage [${trace.requestId}]`,
         );
       } finally {
         peer.processing = false;
@@ -249,7 +262,7 @@ export function attachRealtime(
       ws.ping();
       if (peer.ready)
         void authorize(ws, peer, cache).catch(() =>
-          ws.close(1013, "Storage unavailable"),
+          ws.close(1013, `Storage unavailable [${peer.trace.requestId}]`),
         );
     }
   }, heartbeatMs);

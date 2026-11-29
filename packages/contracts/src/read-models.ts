@@ -1,3 +1,4 @@
+import type { TicketFieldDefinition } from "./ticket-catalog.ts";
 export type SessionUser = {
   permissions: string[];
   id: string;
@@ -87,6 +88,12 @@ export type LeaseDocument = {
 };
 
 export type Ticket = {
+  ticketTypeId?: string | null;
+  ticketTypeTitle?: string | null;
+  ticketTypeVersion?: number | null;
+  customFields?: Record<string, string | number | boolean | null>;
+  fieldDefinitions?: TicketFieldDefinition[];
+  preferredVisit?: { from: string; to: string } | null;
   startedAt?: string | null;
   completedAt?: string | null;
   financialAccess: boolean;
@@ -157,6 +164,7 @@ export type TicketComment = {
   authorName: string | null;
   authorRole: string | null;
   sourceChannel: string;
+  audience: "internal" | "client";
   content: string;
   createdAt: string;
 };
@@ -211,6 +219,8 @@ export type FinanceSummary = {
 export type NotificationItem = {
   id: string;
   type?: string;
+  audience?: "internal" | "client";
+  commentId?: string | null;
   tone: "critical" | "warning" | "info" | "success";
   title: string;
   message: string;

@@ -21,6 +21,8 @@ import {
 } from "./shared";
 import { TicketWorkTerms } from "./TicketWorkTerms";
 import { TicketWorkPhotos } from "./TicketWorkPhotos";
+import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
+import { sessionIdentity } from "../../platform/session-identity";
 import { TicketWorkPayment, workDateTime } from "./TicketWorkPayment";
 const states: Record<string, string> = {
   registered: "Зарегистрирована",
@@ -35,6 +37,7 @@ const states: Record<string, string> = {
   refused: "Исполнитель отказался — требуется переназначение",
 };
 const actions: Record<string, string> = {
+  acknowledge:"Получение подтверждено",
   terms: "Условия изменены",
   estimate_submitted: "Смета передана на согласование",
   approve: "Стоимость согласована",
@@ -57,6 +60,9 @@ export function useTicketWorkflowModel(ticketId: string) {
   const { session, tickets, refreshWorkspace } = useWorkspace(),
     { token, user } = session,
     ticket = tickets.find((t) => t.id === ticketId);
+  const uploadScope = `${sessionIdentity(token)}/${ticketId}`;
+  const photoTransfer = useFileTransfer(uploadScope);
+  const [retryPhoto, setRetryPhoto] = useState<{scope:string;file:File;phase:string}|null>(null);
   const resource = useResource<{
     item: (Omit<TicketWorkflow, "amount"> & { amount: number | null }) | null;
     payment: WorkPayment | null;
@@ -134,16 +140,20 @@ export function useTicketWorkflowModel(ticketId: string) {
     }, "Условия сохранены. Предыдущее согласование больше не действует.");
     if (saved) setTermsRevision((v) => v + 1);
   };
-  const upload = (file: File, phase: string) =>
+  const upload = (file: File, phase: string) => {
+    setRetryPhoto({scope:uploadScope,file,phase});
     void resource.run(async () => {
-      await uploadDocument(
+      await photoTransfer.track((progress) => uploadDocument(
         token,
         file,
         [{ entityType: "tickets", entityId: ticketId, phase }],
         "photo",
-      );
+        progress,
+      ));
+      setRetryPhoto(null);
       await docs.load();
     }, "Фотография прикреплена");
+  };
   const worker = resource.data.capabilities.execute,
     review = resource.data.capabilities.accept;
   return {
@@ -161,6 +171,8 @@ export function useTicketWorkflowModel(ticketId: string) {
     execute,
     terms,
     upload,
+    photoTransfer,
+    retryUpload: () => { if(retryPhoto?.scope===uploadScope)upload(retryPhoto.file,retryPhoto.phase); },
     worker,
     review,
     refreshWorkspace,
@@ -206,6 +218,8 @@ export function TicketWorkflowView({
     execute,
     terms,
     upload,
+    photoTransfer,
+    retryUpload,
     worker,
     review,
     refreshWorkspace,
@@ -461,6 +475,7 @@ export function TicketWorkflowView({
                   )
                 }
               />
+              <FileTransferProgress state={photoTransfer.state} onRetry={retryUpload} />
             </>
           )}
           {shows("conditions") && (

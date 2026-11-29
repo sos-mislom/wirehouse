@@ -1,6 +1,8 @@
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { useState } from "react";
 import { DispatchWorkspace } from "../business/DispatchWorkspace";
+import {TicketOversightWorkspace} from "./TicketOversightWorkspace";
+import {hasPermission} from "../../../../../packages/contracts/src/permissions";
 import { filterTickets } from "../../../../../packages/contracts/src/ticket-search";
 import { ticketCategoryOptions } from "../../projectData";
 import { ticketStatusOptions } from "../../projectData";
@@ -19,6 +21,8 @@ import { SidePanel } from "../../ui/SidePanel";
 import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
 import { ActiveFilters, FilterBar, FilterSearch } from "../business/FilterBar";
 import "./workspace.css";
+import {useIndexedSearch,IndexedSearchNotice} from '../../shared/useIndexedSearch';
+import {ticketSourceLabels,ticketSources} from '../../../../../packages/contracts/src/ticket-sources';
 export function ManagerTickets() {
   const [query, setQuery] = useState(""),
     [from, setFrom] = useState(""),
@@ -26,6 +30,13 @@ export function ManagerTickets() {
     [category, setCategory] = useState(""),
     [unitId, setUnitId] = useState(""),
     [applicant, setApplicant] = useState(""),
+    [propertyId,setPropertyId]=useState(''),
+    [tenantId,setTenantId]=useState(''),
+    [serviceId,setServiceId]=useState(''),
+    [priority,setPriority]=useState(''),
+    [assignedTo,setAssignedTo]=useState(''),
+    [sourceChannel,setSourceChannel]=useState(''),
+    [overdue,setOverdue]=useState(false),
     [archive, setArchive] = useState(false),
     [filtersOpen, setFiltersOpen] = useState(false);
   const {
@@ -42,25 +53,39 @@ export function ManagerTickets() {
     openTicketDetail,
     busyAction,
     session,
+    operations,
   } = useWorkspace();
   const [workspaceMode, setWorkspaceMode] = useWorkspaceViewState(
     `wirehouse.ticket-list.view:${session.user.id}`,
     "tickets",
-    ["tickets", "dispatch"] as const,
+    ["tickets", "dispatch", "control"] as const,
   );
+  const canConfigure=hasPermission(session.user,"services.write");
+  const indexedSearch=useIndexedSearch(session.token,'tickets',query);
+  const currentMode=workspaceMode==="dispatch"&&!canConfigure?"tickets":workspaceMode;
   const filteredTickets = filterTickets(
-    availableTickets,
+    availableTickets.filter((ticket)=>indexedSearch.matches(ticket.id,[ticket.number,ticket.title,ticket.description,ticket.category,ticket.unitNumber,ticket.propertyName,ticket.createdByName,ticket.assignedToName,ticket.tenantName].join(' '))),
     new URLSearchParams({
-      q: query,
+      q: '',
       from,
       to,
       category,
       unitId,
       createdBy: applicant,
       archive: String(archive),
+      propertyId,tenantId,serviceId,priority,assignedTo,sourceChannel,overdue:String(overdue),
     }),
   );
   const activeFilters = [
+    ...[
+      {key:'property',value:propertyId,label:availableTickets.find(t=>t.propertyId===propertyId)?.propertyName??'Объект',clear:()=>setPropertyId('')},
+      {key:'tenant',value:tenantId,label:availableTickets.find(t=>t.tenantId===tenantId)?.tenantName??'Контрагент',clear:()=>setTenantId('')},
+      {key:'service',value:serviceId,label:operations?.services.find(s=>s.id===serviceId)?.name??'Услуга',clear:()=>setServiceId('')},
+      {key:'priority',value:priority,label:t.ticketPriorities[priority as keyof typeof t.ticketPriorities]??'Приоритет',clear:()=>setPriority('')},
+      {key:'assignee',value:assignedTo,label:assignedTo==='unassigned'?'Не назначен':availableTickets.find(t=>t.assignedTo===assignedTo)?.assignedToName??'Исполнитель',clear:()=>setAssignedTo('')},
+      {key:'source',value:sourceChannel,label:ticketSourceLabels[sourceChannel]??'Источник',clear:()=>setSourceChannel('')},
+    ].filter(f=>f.value).map(f=>({key:f.key,label:f.label,onClear:f.clear})),
+    ...(overdue?[{key:'overdue',label:'Просроченные',onClear:()=>setOverdue(false)}]:[]),
     ...(from
       ? [
           {
@@ -128,6 +153,7 @@ export function ManagerTickets() {
     setUnitId("");
     setApplicant("");
     setArchive(false);
+    setPropertyId('');setTenantId('');setServiceId('');setPriority('');setAssignedTo('');setSourceChannel('');setOverdue(false);
   };
   return (
     <section className="mvp-page ticket-list-page">
@@ -150,21 +176,23 @@ export function ManagerTickets() {
       <WorkspaceTabs
         label="Работа с заявками"
         idPrefix="ticket-list"
-        value={workspaceMode}
+        value={currentMode}
         onChange={(value) =>
-          setWorkspaceMode(value === "dispatch" ? "dispatch" : "tickets")
+          setWorkspaceMode(value === "dispatch" ? "dispatch" : value === "control" ? "control" : "tickets")
         }
         items={[
           { id: "tickets", label: "Заявки", count: availableTickets.length },
-          { id: "dispatch", label: "Службы и маршруты" },
+          ...(canConfigure ? [{ id: "dispatch", label: "Типы и службы" }] : []),
+          { id: "control", label: "Контроль" },
         ]}
       />
       <div
-        hidden={workspaceMode !== "tickets"}
+        hidden={currentMode !== "tickets"}
         role="tabpanel"
         id="ticket-list-panel-tickets"
         aria-labelledby="ticket-list-tab-tickets"
         className="workspace-pane"
+        aria-busy={indexedSearch.loading}
       >
         <FilterBar
           className="ticket-filter-bar"
@@ -244,7 +272,7 @@ export function ManagerTickets() {
               value={ticketFilter}
             >
               <option value="all">
-                {locale === "ru" ? "Все статусы" : "All"}
+                {locale === "ru" ? "Все" : "All"}
               </option>
               {ticketStatusOptions.map((status) => (
                 <option key={status} value={status}>
@@ -254,6 +282,7 @@ export function ManagerTickets() {
             </Select>
           </label>
         </FilterBar>
+        <IndexedSearchNotice search={indexedSearch}/>
         <SidePanel
           title="Фильтры заявок"
           open={filtersOpen}
@@ -265,6 +294,12 @@ export function ManagerTickets() {
           }
         >
           <div className="form-grid ticket-advanced-filters">
+            <label>Объект<Select aria-label='Объект' value={propertyId} onChange={e=>setPropertyId(e.target.value)}><option value=''>Все объекты</option>{[...new Map(availableTickets.map(t=>[t.propertyId,{id:t.propertyId,name:t.propertyName}])).values()].map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</Select></label>
+            <label>Контрагент<Select aria-label='Контрагент' value={tenantId} onChange={e=>setTenantId(e.target.value)}><option value=''>Все контрагенты</option>{[...new Map(availableTickets.filter(t=>t.tenantId).map(t=>[t.tenantId,{id:t.tenantId!,name:t.tenantName}])).values()].map(p=><option key={p.id} value={p.id}>{p.name??'Контрагент'}</option>)}</Select></label>
+            <label>Услуга<Select aria-label='Услуга' value={serviceId} onChange={e=>setServiceId(e.target.value)}><option value=''>Все услуги</option>{(operations?.services??[]).filter(s=>availableTickets.some(t=>t.serviceId===s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select></label>
+            <label>Приоритет<Select aria-label='Приоритет' value={priority} onChange={e=>setPriority(e.target.value)}><option value=''>Все приоритеты</option>{Object.entries(t.ticketPriorities).map(([id,title])=><option key={id} value={id}>{title}</option>)}</Select></label>
+            <label>Исполнитель<Select aria-label='Исполнитель' value={assignedTo} onChange={e=>setAssignedTo(e.target.value)}><option value=''>Все исполнители</option><option value='unassigned'>Не назначен</option>{[...new Map(availableTickets.filter(t=>t.assignedTo).map(t=>[t.assignedTo,{id:t.assignedTo!,name:t.assignedToName}])).values()].map(u=><option key={u.id} value={u.id}>{u.name??'Исполнитель'}</option>)}</Select></label>
+            <label>Источник<Select aria-label='Источник' value={sourceChannel} onChange={e=>setSourceChannel(e.target.value)}><option value=''>Все источники</option>{ticketSources.map(source=><option key={source} value={source}>{ticketSourceLabels[source]}</option>)}</Select></label>
             <label>
               Создана с
               <Input
@@ -286,6 +321,7 @@ export function ManagerTickets() {
             <label>
               Категория
               <Select
+                aria-label="Категория"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
@@ -300,6 +336,7 @@ export function ManagerTickets() {
             <label>
               Помещение
               <Select
+                aria-label="Помещение"
                 value={unitId}
                 onChange={(e) => setUnitId(e.target.value)}
               >
@@ -324,6 +361,7 @@ export function ManagerTickets() {
             <label>
               Заявитель
               <Select
+                aria-label="Заявитель"
                 value={applicant}
                 onChange={(e) => setApplicant(e.target.value)}
               >
@@ -342,6 +380,10 @@ export function ManagerTickets() {
                 ))}
               </Select>
             </label>
+            <Checkbox
+              checked={overdue}
+              onChange={e=>setOverdue(e.target.checked)}
+            >Только просроченные</Checkbox>
             <Checkbox
               checked={archive}
               onChange={(e) => setArchive(e.target.checked)}
@@ -513,13 +555,14 @@ export function ManagerTickets() {
         )}
       </div>
       <div
-        hidden={workspaceMode !== "dispatch"}
+        hidden={currentMode !== "dispatch"}
         role="tabpanel"
         id="ticket-list-panel-dispatch"
         aria-labelledby="ticket-list-tab-dispatch"
       >
-        <DispatchWorkspace />
+        {canConfigure&&<DispatchWorkspace />}
       </div>
+      <div hidden={workspaceMode!=="control"} role="tabpanel" id="ticket-list-panel-control" aria-labelledby="ticket-list-tab-control">{workspaceMode==="control"&&<TicketOversightWorkspace/>}</div>
     </section>
   );
 }

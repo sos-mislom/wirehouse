@@ -23,6 +23,7 @@ import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { TicketAttachmentBlock } from "./TicketAttachmentBlock";
 import { TicketOperationsBlock } from "./TicketOperationsBlock";
 import { TicketPath } from "./TicketPath";
+import {TicketControl} from "./TicketControl";
 import "./workspace.css";
 import "./mobile-service.css";
 import "./ticket-conversation.css";
@@ -391,6 +392,7 @@ export function TicketRecord({
                 </div>
               )}
             </dl>
+            <TicketControl ticket={ticket} mode="timing" canAcknowledge={model.resource.data.capabilities.execute} onAcknowledge={()=>model.execute("acknowledge")} />
             {canUpdateTickets && canAssignTickets && (
               <label className="ticket-assignee-field">
                 <span>{locale === "ru" ? "Исполнитель" : "Assignee"}</span>
@@ -565,6 +567,8 @@ export function TicketRecord({
                             locale === "ru"
                               ? "Изменение категории"
                               : "Category changed",
+                          ticket_type_changed:locale==="ru"?"Изменение типа обращения":"Ticket type changed",
+                          relationship_changed:locale==="ru"?"Связь с заявкой":"Ticket relationship changed",
                           priority_changed:
                             locale === "ru"
                               ? "Изменение приоритета"
@@ -600,6 +604,7 @@ export function TicketRecord({
         {...panel("context")}
         className="workspace-surface ticket-links-panel"
       >
+        <TicketControl ticket={ticket} mode="context" />
         <TicketOperations
           token={session.token}
           ticket={ticket}

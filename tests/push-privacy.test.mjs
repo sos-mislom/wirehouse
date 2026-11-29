@@ -125,6 +125,7 @@ test("Actual FCM request uses the private envelope while its caller's complete n
   const input = { ...structuredClone(sensitive), userIds: ["recipient"] };
   const before = structuredClone(input);
   const service = createPushService({
+    isDeviceActive: async () => true,
     config: {
       fcm: {
         projectId: "local-test",
@@ -174,4 +175,169 @@ test("Actual FCM request uses the private envelope while its caller's complete n
     "The authenticated inbox and other channels retain the original content",
   );
   service.close();
+});
+test("Missing or revoked session binding fails closed; revocation during OAuth prevents the provider send", async () => {
+  const keys = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  for (const binding of ["missing", "revoked-during-oauth"]) {
+    let active = true,
+      calls = 0;
+    const service = createPushService({
+      config: {
+        fcm: {
+          projectId: "local-test",
+          clientEmail: "local@test.invalid",
+          privateKey: keys.privateKey.export({ type: "pkcs8", format: "pem" }),
+          tokenUri: "https://mock.invalid/token",
+          origin: "https://mock.invalid",
+        },
+        apns: null,
+      },
+      listDevices: async () => [
+        { token: "fixture-device-token", platform: "android" },
+      ],
+      ...(binding === "missing" ? {} : { isDeviceActive: async () => active }),
+      deleteDevices: async () =>
+        assert.fail("Revocation is not provider-token invalidity"),
+      fetch: async (url) => {
+        calls++;
+        assert.ok(
+          url.endsWith("/token"),
+          "No notification request after the session gate closes",
+        );
+        active = false;
+        return {
+          ok: true,
+          json: async () => ({
+            access_token: "fixture-oauth",
+            expires_in: 3600,
+          }),
+        };
+      },
+      log: { error: () => assert.fail("A normal revoke is a skip") },
+    });
+    const result = await service.send({
+      userIds: ["fixture-user"],
+      report: true,
+      data: { type: "ticket_updated" },
+    });
+    assert.equal(result.sent, 0);
+    assert.equal(result.results[0].code, "SESSION_INACTIVE");
+    assert.equal(calls, binding === "missing" ? 0 : 1);
+  }
+});
+
+test("Financial/document push never includes account amounts, titles, filenames or caller links", () => {
+  for (const [type, entityType] of [
+    ["statement_updated", "account_statement"],
+    ["document_added", "document"],
+  ]) {
+    const actual = privatePushMessage({
+      ...sensitive.data,
+      type,
+      entityType,
+      filename: "Иван-долг-50000.pdf",
+    });
+    assert.deepEqual(actual.data, {
+      type,
+      entityType,
+      entityId: sensitive.data.entityId,
+    });
+    assert.equal(JSON.stringify(actual).includes("50000"), false);
+    assert.equal(JSON.stringify(actual).includes("Иван"), false);
+    assert.deepEqual(
+      privatePushMessage({ ...sensitive.data, type, entityType: "ticket" })
+        .data,
+      { type },
+    );
+  }
+});
+
+test("Provider reports distinguish rejection, unknown transport and stale token without copying provider text", async () => {
+  const keys = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  for (const mode of ["rejected", "unknown", "unregistered"]) {
+    const logs = [],
+      removed = [];
+    const service = createPushService({
+      isDeviceActive: async () => true,
+      config: {
+        fcm: {
+          projectId: "local-test",
+          clientEmail: "local@test.invalid",
+          privateKey: keys.privateKey.export({ type: "pkcs8", format: "pem" }),
+          tokenUri: "https://mock.invalid/token",
+          origin: "https://mock.invalid",
+        },
+        apns: null,
+      },
+      listDevices: async () => [
+        { platform: "android", token: "PRIVATE_DEVICE_TOKEN" },
+      ],
+      deleteDevices: async (tokens) => removed.push(...tokens),
+      fetch: async (url) => {
+        if (url.endsWith("/token"))
+          return {
+            ok: true,
+            json: async () => ({
+              access_token: "LOCAL_OAUTH",
+              expires_in: 3600,
+            }),
+          };
+        if (mode === "unknown")
+          throw new Error("PRIVATE_DEVICE_TOKEN private@example.com");
+        return {
+          ok: false,
+          status: mode === "rejected" ? 403 : 404,
+          json: async () => ({
+            error: {
+              message: "PRIVATE_DEVICE_TOKEN private@example.com",
+              details: [
+                {
+                  errorCode:
+                    mode === "unregistered"
+                      ? "UNREGISTERED"
+                      : "PERMISSION_DENIED",
+                },
+              ],
+            },
+          }),
+        };
+      },
+      log: { error: (...args) => logs.push(args) },
+    });
+    const result = await service.send({
+      userIds: ["scoped-user"],
+      data: sensitive.data,
+      report: true,
+    });
+    assert.deepEqual(result.results, [
+      {
+        provider: "fcm",
+        status:
+          mode === "rejected"
+            ? "failed"
+            : mode === "unknown"
+              ? "unknown"
+              : "skipped",
+        code:
+          mode === "rejected"
+            ? "FCM_HTTP_403"
+            : mode === "unknown"
+              ? "TRANSPORT_OUTCOME_UNKNOWN"
+              : "DEVICE_UNREGISTERED",
+      },
+    ]);
+    assert.equal(
+      JSON.stringify([result, logs]).includes("PRIVATE_DEVICE_TOKEN"),
+      false,
+    );
+    assert.equal(
+      JSON.stringify([result, logs]).includes("private@example.com"),
+      false,
+    );
+    assert.deepEqual(
+      removed,
+      mode === "unregistered" ? ["PRIVATE_DEVICE_TOKEN"] : [],
+    );
+    service.close();
+  }
 });

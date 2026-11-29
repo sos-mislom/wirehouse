@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { once } from "node:events";
+import { fixture } from "../fixtures.mjs";
+import { startBusinessHttp } from "./http-fixture.mjs";
+import { createFixtureAccessToken, fixtureSessionId } from "../session-fixtures.mjs";
+import { openDatabase } from "../../apps/api/src/persistence/database.js";
+import { createOperationalMetrics } from "../../apps/api/src/services/operational-metrics.js";
+import { createOperationalMonitor } from "../../apps/api/src/services/operational-monitor.js";
+
+test("Live authenticated diagnostics, bounded SQL storage and durable alert recovery work without changing business data", { timeout: 240000 }, async t => {
+  if (!process.env.TEST_POSTGRES_URL) return t.skip("TEST_POSTGRES_URL is required");
+  const f = fixture(); t.after(f.cleanup);
+  const { pg, call, base, secret, child } = await startBusinessHttp(t, f);
+  const business = () => pg.pool.query(`SELECT (SELECT count(*) FROM warehouse.users)::int users,(SELECT count(*) FROM warehouse.resource_readings)::int readings,(SELECT count(*) FROM warehouse.entity_documents)::int documents,(SELECT count(*) FROM warehouse.audit_log)::int audit`);
+  const before = (await business()).rows;
+  assert.equal((await call("/api/system/observability", null)).status, 401);
+  assert.equal((await call("/api/system/observability", f.worker)).status, 403);
+  assert.equal((await call("/api/system/observability", f.manager)).status, 403);
+  const status = await call("/api/v1/system/observability", f.admin);
+  assert.equal(status.status, 200, JSON.stringify(status.body));
+  assert.equal(status.body.metrics.database.ok, true);
+  assert.ok(status.body.metrics.requests.length > 0);
+  assert.ok(status.body.process.rssBytes > 0);
+  assert.equal(status.body.queues.length, 3);
+  const serialized = JSON.stringify(status.body);
+  for (const value of [f.admin.email, f.worker.id, f.property.id]) assert.equal(serialized.includes(value), false);
+  const token = createFixtureAccessToken({ sub: f.worker.id, role: f.worker.role }, secret);
+  const input = { kind: "runtime", platform: "android", releaseVersion: "0.5.2" };
+  const diagnostic = (body, authorization = token) => fetch(base + "/api/v1/diagnostics", { method: "POST", headers: { "Content-Type": "application/json", ...(authorization ? { Authorization: `Bearer ${authorization}` } : {}), "X-Trace-ID": "c".repeat(32) }, body: JSON.stringify(body) });
+  assert.equal((await diagnostic(input, null)).status, 401);
+  const rejected = await diagnostic({ ...input, message: "secret phone token URL" });
+  assert.equal(rejected.status, 400);
+  const accepted = await diagnostic(input);
+  assert.equal(accepted.status, 204);
+  assert.equal(accepted.headers.get("x-trace-id"), "c".repeat(32));
+  let rows = (await pg.pool.query("SELECT * FROM warehouse.client_diagnostics")).rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].user_id, f.worker.id);
+  assert.equal(rows[0].auth_session_id, fixtureSessionId(f.worker.id));
+  assert.equal(rows[0].trace_id, "c".repeat(32));
+  assert.equal(Object.hasOwn(rows[0], "message"), false);
+  // A concurrent burst is bounded by the per-actor transaction lock. Seed the
+  // other accepted events directly to test the boundary without timing races.
+  await pg.pool.query(`INSERT INTO warehouse.client_diagnostics(id,user_id,auth_session_id,kind,platform,release_version,request_id,trace_id) SELECT 'fixture-'||n,$1,$2,'runtime','android','0.5.2','bounded-fixture',$3 FROM generate_series(1,29) n`, [f.worker.id, fixtureSessionId(f.worker.id), "c".repeat(32)]);
+  assert.equal((await diagnostic(input)).status, 429);
+  await pg.pool.query("UPDATE warehouse.auth_sessions SET revoked_at=now() WHERE id=$1", [fixtureSessionId(f.worker.id)]);
+  assert.equal((await diagnostic(input)).status, 401);
+  assert.equal((await pg.pool.query("SELECT count(*)::int total FROM warehouse.client_diagnostics")).rows[0].total, 30);
+  assert.deepEqual((await business()).rows, before);
+  child.kill(); await once(child, "exit");
+
+  let database = await openDatabase({ databaseUrl: pg.url });
+  t.after(async () => { if (database) await database.close(); });
+  const trace = { userId: f.admin.id, sessionId: fixtureSessionId(f.admin.id), ...input, requestId: crypto.randomUUID(), traceId: "d".repeat(32) };
+  await assert.rejects(database.operationalScope({}, async () => { await database.operationalDiagnostic(trace); throw Error("rollback coded diagnostics"); }), /rollback coded/);
+  assert.equal((await pg.pool.query("SELECT count(*)::int total FROM warehouse.client_diagnostics")).rows[0].total, 30);
+  let clock = Date.now();
+  const metrics = createOperationalMetrics({ clock: () => clock });
+  for (let n = 0; n < 10; n++) metrics.beginRequest()({ method: "GET", path: "/api/tickets/private?token=secret", status: n < 5 ? 503 : 200, durationMs: 8 });
+  const events = [];
+  const monitor = createOperationalMonitor({ db: database, metrics, logger: event => events.push(event) });
+  t.after(() => monitor.close());
+  assert.deepEqual(await monitor.cycle(), { ok: true });
+  assert.deepEqual(await monitor.cycle(), { ok: true });
+  rows = (await pg.pool.query("SELECT incident_key,state,occurrences FROM warehouse.operational_incidents ORDER BY incident_key")).rows;
+  assert.deepEqual(rows.map(row => row.incident_key), ["api.errors", "clients.errors"]);
+  assert.ok(rows.every(row => row.state === "open" && row.occurrences === 1));
+  await database.close(); database = await openDatabase({ databaseUrl: pg.url });
+  assert.equal((await database.operationalState()).incidents.length, 2);
+  // A later successful observation closes the same incidents, preserving their
+  // IDs and occurrence count across a repository restart.
+  clock += 6 * 60000;
+  await pg.pool.query("UPDATE warehouse.client_diagnostics SET created_at=now()-interval '6 minutes'");
+  const recovered = createOperationalMonitor({ db: database, metrics, logger: event => events.push(event) });
+  t.after(() => recovered.close());
+  assert.deepEqual(await recovered.cycle(), { ok: true });
+  rows = (await pg.pool.query("SELECT incident_key,state,occurrences,resolved_at FROM warehouse.operational_incidents ORDER BY incident_key")).rows;
+  assert.ok(rows.every(row => row.state === "resolved" && row.occurrences === 1 && row.resolved_at));
+  assert.equal(events.filter(event => event.state === "open").length, 2);
+  assert.equal(events.filter(event => event.state === "resolved").length, 2);
+  for (const value of [f.worker.id, "private", "secret"]) assert.equal(JSON.stringify(events).includes(value), false);
+  await monitor.close(); await recovered.close();
+  await database.close(); database = null;
+});

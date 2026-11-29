@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
 import { resolveHttpApiPath } from "../../../../packages/contracts/src/api-version.ts";
+import { operationalMetrics } from "../services/operational-metrics.js";
 
 const context = new AsyncLocalStorage();
 const requests = new WeakMap();
@@ -163,7 +164,11 @@ export function withRequestTrace(
     const trace = traceForRequest(request),
       started = performance.now(),
       wrapped = traceResponse(response, trace);
+    const finishMetric = operationalMetrics.beginRequest();
+    const metric = (status) => finishMetric({ method: request.method, path: request.url, status, durationMs: performance.now() - started });
+    response.once("close", () => metric(response.writableFinished ? response.statusCode : 499));
     response.once("finish", () => {
+      metric(response.statusCode);
       try {
         logger({
           event: "http_request",

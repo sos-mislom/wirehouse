@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fixture } from "./fixtures.mjs";
 import { postgresFixture } from "./postgres/helpers.mjs";
-import { createToken } from "../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "./session-fixtures.mjs";
 import {
   saveSource,
   rotateSourceToken,

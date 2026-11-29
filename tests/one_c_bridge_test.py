@@ -205,12 +205,17 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(code,1 if count else 0)
             self.assertEqual(json.loads(output.getvalue())['status'],'failed' if count else 'ok')
     def test_server_connection_and_mutually_exclusive_database_modes(self):
-        config=Config("https://crm.example.invalid","source-1","production","x"*43,"",server="one-c.internal:1541",infobase='Accounting "A"',user='integration',password='local-test-only')
+        config=Config("https://crm.example.invalid","source-1","production","x"*43,"",server="one-c.internal:1541",infobase='Accounting "A"',user='integration',password='local-test-only',connection_mode="batch")
         config.validate()
         from types import SimpleNamespace
         calls=[]
-        connector=SimpleNamespace(Connect=lambda value:(calls.append(value) or SimpleNamespace(WH_Exchange=object())))
-        with patch('win32com.client.dynamic.Dispatch',return_value=connector): Native(config)
+        application=SimpleNamespace(WH_Exchange=object())
+        handle=SimpleNamespace(application=application,close=lambda:None)
+        def connect(value,mode):
+            self.assertEqual(mode,"batch")
+            calls.append(value)
+            return handle
+        with patch.object(bridge_module,'connect_native',side_effect=connect): Native(config)
         self.assertEqual(calls,['Srvr="one-c.internal:1541";Ref="Accounting ""A""";Usr="integration";Pwd="local-test-only";'])
         with self.assertRaisesRegex(BridgeError,"INVALID_SERVER_DATABASE"):
             Config("https://crm.example.invalid","source-1","production","x"*43,"C:/database",server="one-c.internal",infobase="Accounting").validate()

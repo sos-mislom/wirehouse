@@ -3,6 +3,7 @@ import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
 import { config } from "../config.js";
+import { callWithIntegrationCircuit } from "../domain/integration-circuit.js";
 export function createDeliveryService({
   mfaChallengeStore,
   normalizeWhatsAppPhone,
@@ -19,27 +20,28 @@ export function createDeliveryService({
     };
   };
 
-  const fetchJson = async (url, options) => {
+  const fetchJsonRaw = async (url, options, externalSignal) => {
     const { signal, cancel } = timeoutSignal();
     try {
       const response = await fetch(url, {
         ...options,
-        signal,
+        signal: externalSignal ?? signal,
       });
       const text = await response.text();
       const payload = text ? JSON.parse(text) : {};
       if (!response.ok) {
-        throw new Error(
-          payload?.description ??
-            payload?.error?.message ??
-            payload?.error_msg ??
-            `HTTP ${response.status}`,
-        );
+        throw Object.assign(new Error('Сервис доставки не принял запрос'),{code:response.status>=500?'PROVIDER_5XX':'PROVIDER_4XX'});
       }
       return payload;
     } finally {
       cancel();
     }
+  };
+  const fetchJson = (url,options) => {
+    const host=new URL(url).hostname;
+    const service=({'api.telegram.org':'telegram','api.vk.com':'vk','graph.facebook.com':'whatsapp'})[host];
+    if(!service)return fetchJsonRaw(url,options);
+    return callWithIntegrationCircuit(db,service,'default',signal=>fetchJsonRaw(url,options,signal));
   };
 
   const buildOtpMessage = (code) =>
@@ -103,17 +105,20 @@ export function createDeliveryService({
         : net.connect(config.smtpPort, config.smtpHost);
       socket.setTimeout(10000);
       socket.once("error", reject);
-      socket.once("timeout", () => reject(new Error("SMTP timeout")));
+      socket.once("timeout", () => { socket.destroy(); reject(new Error("SMTP timeout")); });
       socket.once("connect", () => resolve(socket));
     });
 
-  const sendEmail = async ({ to, subject, text }) => {
+  const sendEmailRaw = async ({ to, subject, text }, signal) => {
     if (!config.smtpHost || !to) {
       throw new Error("SMTP is not configured");
     }
 
     let socket = await createSmtpSocket();
+    const aborted=()=>socket.destroy(new Error('SMTP timeout'));
+    signal?.addEventListener('abort',aborted,{once:true});
     try {
+      if(signal?.aborted)throw Object.assign(new Error('SMTP timeout'),{code:'REQUEST_TIMEOUT'});
       await smtpRead(socket);
       await smtpCommand(socket, `EHLO ${config.smtpHost}`, ["250"]);
       if (!config.smtpSecure) {
@@ -157,9 +162,11 @@ export function createDeliveryService({
       await smtpCommand(socket, "QUIT", ["221"]);
       return { messageId: crypto.randomUUID() };
     } finally {
+      signal?.removeEventListener('abort',aborted);
       socket.destroy();
     }
   };
+  const sendEmail=input=>callWithIntegrationCircuit(db,'smtp','default',signal=>sendEmailRaw(input,signal));
 
   const createMfaChallenge = (user) => {
     const challenge = crypto.randomUUID();

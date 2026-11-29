@@ -66,7 +66,7 @@ test("OpenAPI covers every actual strict DTO and preserves input validation rath
           .every((p) => p.required === true),
       );
       assert.ok(
-        Object.keys(op.responses).some((k) => k === "200" || k === "2XX"),
+        Object.keys(op.responses).some((k) => /^2(?:\d{2}|XX)$/.test(k)),
       );
     }
   const walk = (value) => {
@@ -84,6 +84,49 @@ test("OpenAPI covers every actual strict DTO and preserves input validation rath
     for (const child of Object.values(value)) walk(child);
   };
   walk(spec);
+});
+
+test("Current operational and source-document routes have their real methods, query DTOs and empty diagnostic response", () => {
+  const spec = generateOpenApi();
+  for (const path of [
+    "/api/system/observability",
+    "/api/background-jobs",
+    "/api/search",
+    "/api/announcements/options",
+    "/api/announcements/{id}",
+    "/api/equipment-hierarchy",
+    "/api/accounting/operations",
+    "/api/accounting/reports/{id}",
+  ]) {
+    assert.ok(spec.paths[path]?.get, path);
+    assert.ok(spec.paths[path.replace("/api/", "/api/v1/")]?.get, path);
+  }
+  assert.deepEqual(
+    spec.paths["/api/diagnostics"].post.responses["204"].content,
+    undefined,
+  );
+  assert.equal(spec.paths["/api/diagnostics"].post.responses["2XX"], undefined);
+  assert.equal(
+    spec.paths["/api/openapi.json"].head.responses["200"].content,
+    undefined,
+  );
+  const query = spec.paths["/api/search"].get.parameters.filter(
+    (p) => p.in === "query",
+  );
+  assert.deepEqual(query.find((p) => p.name === "kind").schema.enum, [
+    "tickets",
+    "tenants",
+    "properties",
+  ]);
+  assert.equal(query.find((p) => p.name === "kind").required, true);
+  assert.equal(query.find((p) => p.name === "q").schema.maxLength, 300);
+  assert.equal(
+    spec.paths["/api/search"].get.responses["200"].content["application/json"]
+      .schema.$ref,
+    "#/components/schemas/IndexedSearchResult",
+  );
+  assert.ok(spec.components.schemas.BackgroundJob.properties.lastSuccessAt);
+  assert.ok(spec.components.schemas.BackgroundJobRun.properties.finishedAt);
 });
 
 test("Authentication, source exchange, signed links and idempotency describe distinct current security boundaries", () => {

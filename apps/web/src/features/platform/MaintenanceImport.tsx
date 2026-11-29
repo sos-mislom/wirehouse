@@ -3,7 +3,7 @@ import { ActionIcon } from "../business/ActionIcon";
 import { useState } from "react";
 import { Button, IconButton, Input } from "../../ui";
 import { ResponsiveTable } from "../../ResponsiveTable";
-import { apiRequest, runtimeApiBase } from "../../api/client";
+import { apiRequest, authenticatedFetch } from "../../api/client";
 import { deliverFile } from "../../platform/native";
 import { normalizeRequestError } from "../../api/read-errors";
 import type {
@@ -88,10 +88,10 @@ export function MaintenanceImport({
     });
   const template = () =>
     run(async () => {
-      const response = await fetch(
-        `${runtimeApiBase}/api/maintenance-import/template`,
+      const response = await authenticatedFetch(
+        `/api/maintenance-import/template`,
+        token,
         {
-          headers: { Authorization: `Bearer ${token}` },
           signal: AbortSignal.timeout(30000),
         },
       );

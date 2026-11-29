@@ -6,6 +6,7 @@ import { operationSchemas } from "../../../../packages/contracts/src/requests.ts
 import { parseDto } from "../http/body.js";
 import { readMaintenanceSheet } from "./maintenance-sheet.js";
 import { maintenanceImportColumns } from "../../../../packages/contracts/src/maintenance-import.ts";
+import {equipmentCoversUnit} from '../domain/equipment-hierarchy.js';
 const fieldColumn = {
   propertyId: "property",
   unitId: "unit",
@@ -142,7 +143,7 @@ export async function prepareMaintenanceImport(db, actor, input) {
               db.data.equipment.filter(
                 (e) =>
                   e.propertyId === property.id &&
-                  e.unitId === unit.id &&
+                  equipmentCoversUnit(db,e,unit) &&
                   e.status !== "retired",
               ),
               v.equipment,

@@ -11,6 +11,32 @@ import {
 } from "../apps/web/src/api/read-errors.ts";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+test('Search failure metadata distinguishes offline from denied access and clears after a successful read',async(t)=>{
+  let failure=Object.assign(new Error('Нет сети'),{status:0});
+  const client=new QueryClient(async()=>{if(failure)throw failure;return {ids:['own']};});
+  t.after(()=>client.dispose());
+  const path='/api/search?kind=tickets&q=лампа';
+  assert.equal(client.errorStatus('a',path),undefined);
+  await assert.rejects(client.request('a',path));
+  assert.equal(client.errorStatus('a',path),0);
+  failure=Object.assign(new Error('Нет доступа'),{status:403});
+  await assert.rejects(client.request('a',path,true));
+  assert.equal(client.errorStatus('a',path),403);
+  assert.equal(client.snapshot('a',path).data,undefined);
+  assert.equal(client.errorStatus('b',path),undefined);
+  failure=null;
+  assert.deepEqual(await client.request('a',path,true),{ids:['own']});
+  assert.equal(client.errorStatus('a',path),undefined);
+});
+test('Cancelled obsolete search is not converted into an offline fallback',async(t)=>{
+  const client=new QueryClient((_token,_path,signal)=>new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('Aborted')),{once:true})));
+  t.after(()=>client.dispose());
+  const path='/api/search?kind=tickets&q=old',stop=client.subscribe('a',path,()=>{});
+  await sleep(10);stop();await sleep(10);
+  assert.equal(client.errorStatus('a',path),undefined);
+  assert.equal(client.snapshot('a',path).error,'');
+  assert.equal(client.snapshot('a',path).loading,false);
+});
 test("Validation errors use visible field names and keep internal DTO paths out of user messages", () => {
   assert.equal(
     validationMessage([

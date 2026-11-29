@@ -12,6 +12,7 @@ import {
   exchangePageQuery,
 } from "../packages/contracts/src/registry.ts";
 import { tables } from "../apps/api/src/persistence/schema.js";
+import { indexedSearchQuery } from "../packages/contracts/src/indexed-search.ts";
 import {
   HTTP_API_VERSION,
   versionedApiPath,
@@ -63,6 +64,11 @@ const knownResponses = {
   },
   "GET /api/auth/me": object({ user: ref("SessionUser"), sessionId: string }),
   "GET /api/auth/sessions": items("AuthSessionView"),
+  "GET /api/background-jobs": object({
+    items: { type: "array", items: ref("BackgroundJob") },
+    history: { type: "array", items: ref("BackgroundJobRun") },
+  }),
+  "GET /api/search": ref("IndexedSearchResult"),
   "GET /api/auth/tenant/onboarding": ref("TenantOnboarding"),
   "GET /api/system/readiness": ref("SystemReadiness"),
   "GET /api/dashboard/overview": ref("Overview"),
@@ -317,6 +323,18 @@ export function generateOpenApi(root = projectRoot) {
     if (route.template.endsWith("/comments"))
       operation.description =
         "Internal and client audiences are distinct. Staff default internal, tenant default client; tenants cannot create or read internal comments. Current ACL also applies to list, count, notification and idempotent replay.";
+    if (key === "POST /api/diagnostics" || method === "HEAD") {
+      delete operation.responses["2XX"];
+      delete operation.responses["200"];
+      operation.responses[key === "POST /api/diagnostics" ? "204" : "200"] = {
+        description:
+          key === "POST /api/diagnostics"
+            ? "Accepted coded diagnostic metadata; no response body."
+            : "Headers for the generated specification; no response body.",
+      };
+      operation["x-response-schema-status"] =
+        "empty: handler returns no response body";
+    }
     operations.set(key, { method, route, operation });
   };
   for (const contract of requestContracts)
@@ -341,6 +359,58 @@ export function generateOpenApi(root = projectRoot) {
   }
   for (const p of ["/api/agenda", "/api/agenda/export.ics"])
     addQuery(operations.get(`GET ${p}`).operation, contractSchema(agendaQuery));
+  addQuery(
+    operations.get("GET /api/search").operation,
+    contractSchema(indexedSearchQuery),
+  );
+  operations.get("GET /api/background-jobs").operation.parameters.push({
+    in: "query",
+    name: "name",
+    required: false,
+    schema: {
+      type: "string",
+      enum: ["maintenance", "notification_delivery", "observability"],
+    },
+    description:
+      "Optional validated job name; includes its persisted run history. This handler ignores other query keys.",
+  });
+  for (const p of ["/api/announcements/options", "/api/equipment-hierarchy"])
+    operations
+      .get(`GET ${p}`)
+      .operation.parameters.push({
+        in: "query",
+        name: "propertyId",
+        required: false,
+        schema: string,
+        description:
+          "Optional property selection; current role/context access remains authoritative.",
+      });
+  operations
+    .get("GET /api/accounting/operations")
+    .operation.parameters.push({
+      in: "query",
+      name: "sourceId",
+      required: false,
+      schema: string,
+      description:
+        "Optional source selection; requires administrator and accounting.manage.",
+    });
+  operations
+    .get("GET /api/accounting/reports/{id}")
+    .operation.parameters.push(
+      {
+        in: "query",
+        name: "offset",
+        required: false,
+        schema: { type: "integer", minimum: 0, default: 0 },
+      },
+      {
+        in: "query",
+        name: "limit",
+        required: false,
+        schema: { type: "integer", minimum: 1, maximum: 200, default: 100 },
+      },
+    );
   addQuery(
     operations.get("GET /api/accounting/exchange").operation,
     contractSchema(exchangePageQuery),
@@ -887,7 +957,7 @@ export function generatedArtifacts(root = projectRoot) {
         : operation["x-signed-document-capability"]
           ? "подписанная URL"
           : "публичный / provider envelope";
-      return `| ${method.toUpperCase()} | \`${url}\` | ${authentication} | ${operation["x-request-contract"] ? "strict Zod" : operation["x-request-schema-status"] === "provider-owned" ? "provider JSON" : "без DTO тела"} | ${operation["x-response-schema-status"].startsWith("static") ? "TS/handler-проекция" : operation["x-response-schema-status"].startsWith("open") ? "открытый JSON" : "файл"} | [${operation["x-handler"].file.split("/").at(-1)}](../../${operation["x-handler"].file}) |`;
+      return `| ${method.toUpperCase()} | \`${url}\` | ${authentication} | ${operation["x-request-contract"] ? "strict Zod" : operation["x-request-schema-status"] === "provider-owned" ? "provider JSON" : "без DTO тела"} | ${operation["x-response-schema-status"].startsWith("static") ? "TS/handler-проекция" : operation["x-response-schema-status"].startsWith("open") ? "открытый JSON" : operation["x-response-schema-status"].startsWith("empty") ? "без тела" : "файл"} | [${operation["x-handler"].file.split("/").at(-1)}](../../${operation["x-handler"].file}) |`;
     }),
   );
   const routes = `# HTTP routes and DTO inventory\n\nGenerated with [OpenAPI](openapi.json): ${spec["x-inventory"].operations} operations, ${spec["x-inventory"].paths} paths, ${spec["x-inventory"].canonicalOperations} canonical operations and ${spec["x-inventory"].requestContractPatterns} strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.\n\nVersioned \`/api/v1/...\` and preserved \`/api/...\` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).\n\nRequest schemas are in \`components.schemas.Input_*\`; the exact source pattern is in \`x-request-contract\`. TS/handler response projections are not runtime validators. Open JSON does not promise a closed response shape. Security schemes describe credential transport and do not replace live session/role/context checks.\n\n| Method | Path | Authentication | Body | Response | Handler |\n|---|---|---|---|---|---|\n${rows.join("\n")}\n\nWebSocket \`/api/realtime\` and \`/api/v1/realtime\` are described separately in \`x-realtime\`; they are not REST GET operations.\n`;

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { apiRequest, runtimeApiBase } from "../api/client";
+import { apiRequest, authenticatedFetch } from "../api/client";
 import { isNativeApp } from "./native";
 import type { NotificationItem } from "../shared/types";
 import {
@@ -32,8 +32,8 @@ const nativePlatform = () => {
 const lifecycle = createPushLifecycle(async (token, target) => {
   // Push payloads and previous cached responses do not grant entity access.
   // This endpoint recomputes the current recipient's ACL for the exact session.
-  const response = await fetch(`${runtimeApiBase}/api/notifications`, {
-    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+  const response = await authenticatedFetch("/api/notifications", token, {
+    headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(15000),
     cache: "no-store",
   });

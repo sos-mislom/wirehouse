@@ -1,4 +1,5 @@
 import ExcelJS from "./exceljs.js";
+import {validateUploadedFile} from "./file-scanner.js";
 import { maintenanceImportColumns } from "../../../../packages/contracts/src/maintenance-import.ts";
 const maxRows = 2000;
 const normalize = (v) =>
@@ -91,6 +92,7 @@ export async function readMaintenanceSheet({ fileName, contentBase64 }) {
   const buffer = Buffer.from(contentBase64, "base64");
   if (!buffer.length || buffer.length > 2 * 1024 * 1024)
     throw new Error("Файл должен быть от 1 байта до 2 МБ");
+  await validateUploadedFile({content:buffer,fileName});
   let rows;
   if (/\.csv$/i.test(fileName)) {
     let text;

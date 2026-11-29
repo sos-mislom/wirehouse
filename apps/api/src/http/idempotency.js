@@ -4,21 +4,27 @@ import { contextCan, requireContext } from "../domain/context-access.js";
 import { requiredRecord } from "../domain/accounting.js";
 import { canReviewRoutedTicket } from "../domain/dispatch.js";
 import { canReadCommentAudience } from "../domain/comment-audience.js";
+import { canReadDocument } from "../domain/documents.js";
+import {requireAnnouncementAuthor} from '../domain/announcements.js';
 
 const keyPattern = /^[A-Za-z0-9_-]{16,128}$/;
 /** @type {[string, RegExp][]} */
 const supportedCommands = [
+  ['POST',/^\/api\/operations\/news$/],
+  ['PUT',/^\/api\/operations\/news\/[^/]+$/],
   ["POST", /^\/api\/tickets$/],
+  ["POST", /^\/api\/readings\/submissions(?:\/with-photo)?$/],
   ["POST", /^\/api\/tickets\/[^/]+\/comments$/],
   ["POST", /^\/api\/tickets\/[^/]+\/attachments$/],
   ["PUT", /^\/api\/tickets\/[^/]+\/checklist\/[^/]+$/],
   ["POST", /^\/api\/tickets\/[^/]+\/workflow\/decision$/],
   ["POST", /^\/api\/documents$/],
+  ["POST", /^\/api\/documents\/[^/]+\/versions$/],
 ];
 const sha256 = (value) =>
   crypto.createHash("sha256").update(value).digest("hex");
 
-// Only the explicitly supported mobile-queue commands participate. Every
+// Only the explicitly supported commands participate. Every
 // supported replay has an entity permission guard below. Other routes keep
 // their normal authorization/execution path, even if a client sends this
 // header; in particular never cache a sign-in, OTP or integration response.
@@ -72,6 +78,26 @@ export function authorizeIdempotentReplay(
   receiptBody,
 ) {
   const receipt = JSON.parse(receiptBody);
+  if (/^\/api\/readings\/submissions(?:\/with-photo)?$/.test(url.pathname)) {
+    const body = JSON.parse(preloadedBody(request));
+    const submission = requiredRecord(db, "reading_submissions", receipt.item.id);
+    const meter = requiredRecord(db, "meters", submission.meterId);
+    requireContext(db, actor, "readings.submit", "meters", meter.id);
+    if (submission.submittedBy !== actor.id || body.meterId !== meter.id ||
+        body.periodId !== submission.periodId || body.accountId !== submission.accountId ||
+        receipt.item.submittedBy !== actor.id ||
+        (actor.role === "worker" && meter.responsibleId !== actor.id))
+      throw new RequestError("Показание больше недоступно", 403, "CONTEXT_PERMISSION_DENIED");
+    if (submission.accountId)
+      requireContext(db, actor, "readings.submit", "personal_accounts", submission.accountId);
+    if (receipt.item.photoDocumentId && !canReadDocument(db, actor, receipt.item.photoDocumentId))
+      throw new RequestError("Фотография больше недоступна", 403, "CONTEXT_PERMISSION_DENIED");
+  }
+  if(/^\/api\/operations\/news(?:\/[^/]+)?$/.test(url.pathname)){
+    const record=requiredRecord(db,'announcements',receipt.item.id);
+    requireAnnouncementAuthor(db,actor,record.propertyId);
+    requireAnnouncementAuthor(db,actor,receipt.item.propertyId);
+  }
   if (url.pathname === "/api/tickets" && request.method === "POST") {
     const body = JSON.parse(preloadedBody(request));
     requireContext(db, actor, "tickets.write", "units", body.unitId);
@@ -182,5 +208,11 @@ export function authorizeIdempotentReplay(
             : "documents.write";
       requireContext(db, actor, permission, link.entityType, link.entityId);
     }
+  }
+  const documentVersion=url.pathname.match(/^\/api\/documents\/([^/]+)\/versions$/);
+  if(documentVersion&&request.method==="POST") {
+    const document=requiredRecord(db,"entity_documents",documentVersion[1]);
+    if(document.source==="one_c")throw new RequestError("Документ источника недоступен для замены",403,"CONTEXT_PERMISSION_DENIED");
+    for(const link of db.data.document_links.filter((l)=>l.documentId===document.id))requireContext(db,actor,"documents.write",link.entityType,link.entityId);
   }
 }

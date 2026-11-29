@@ -7,6 +7,7 @@ export function routePermission(method, path) {
   if (/^\/api\/maintenance\/tickets\/[^/]+\/change$/.test(path))
     return "workspace.read";
   if (/^\/api\/maintenance-import\//.test(path)) return "maintenance.write";
+  if (/^\/api\/ticket-types(?:\/|$)/.test(path)) return "services.write";
   if (/^\/api\/documents/.test(path)) return "workspace.read";
   if (/^\/api\/leases\/[^/]+\/documents(?:\/[^/]+)?$/.test(path))
     return "documents.write";
@@ -16,7 +17,7 @@ export function routePermission(method, path) {
     return "readings.review";
   if (/^\/api\/readings\/submissions/.test(path)) return "readings.submit";
   if (/^\/api\/access\//.test(path)) return "permissions.manage";
-  if (/^\/api\/accounting\/(sources|links)/.test(path))
+  if (/^\/api\/accounting\/(sources|links|circuits)/.test(path))
     return "accounting.manage";
   if (/^\/api\/accounting\/(inbox|outbox)/.test(path)) return "exchange.manage";
   if (/^\/api\/accounting\/accounts/.test(path)) return "leases.write";
@@ -31,9 +32,11 @@ export function routePermission(method, path) {
   if (/^\/api\/operations\/plans|^\/api\/maintenance/.test(path))
     return "maintenance.write";
   if (/^\/api\/operations\/equipment/.test(path)) return "equipment.write";
+  if (/^\/api\/equipment-hierarchy\//.test(path)) return 'equipment.write';
   if (/^\/api\/operations\/services|^\/api\/(materials|contractors)/.test(path))
     return "services.write";
   if (/^\/api\/operations\/news/.test(path)) return "news.write";
+  if (/^\/api\/announcements\//.test(path)) return 'news.write';
   if (/^\/api\/operations\/expenses/.test(path)) return "expenses.write";
   if (/^\/api\/(operations\/meters|meter-readings)/.test(path))
     return "meters.write";
@@ -46,6 +49,7 @@ export function routePermission(method, path) {
   if (/^\/api\/(properties|units|tenants|tenant-notes)/.test(path))
     return "portfolio.write";
   if (/^\/api\/notifications/.test(path)) return "workspace.read";
+  if (path === "/api/diagnostics") return "workspace.read";
   // Registering one's own phone for push needs no permission beyond sign-in.
   if (/^\/api\/push\/devices(\/remove)?$/.test(path)) return "workspace.read";
   return "permissions.manage";

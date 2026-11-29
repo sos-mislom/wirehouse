@@ -56,6 +56,7 @@ export const documentEntity = z.enum([
   "personal_accounts",
   "tickets",
   "meters",
+  "maintenance_plans",
 ]);
 export const documentLink = z.strictObject({
   entityType: documentEntity,
@@ -69,6 +70,26 @@ export const documentInput = z.strictObject({
   fileName: label,
   mimeType: label,
   contentBase64: z.string().min(4).max(17_000_000),
+  accessLevel: z.enum(["context", "staff"]).default("context"),
+  capturedAt: timestamp.nullable().default(null),
+  captureLocalTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/).nullable().default(null),
+  issuedOn:z.iso.date().nullable().default(null),
+});
+export const documentVersionInput = documentInput.omit({ links: true }).extend({
+  updatedAt: timestamp,
+  reason,
+});
+export const documentAccessInput = z.strictObject({});
+export const externalDocumentInput = documentInput.omit({ fileName: true, contentBase64: true }).extend({
+  storageKey: z.string().min(1).max(512).regex(/^[a-zA-Z0-9][a-zA-Z0-9/_.-]*$/).refine((s) => !s.split("/").includes("..")),
+  sizeBytes: z.number().int().min(1).max(1024 * 1024 * 1024),
+});
+export const sourceDocumentInput = documentInput.omit({links:true}).extend({
+  externalId:identity,
+  version:z.number().int().positive(),
+  issuedOn:z.iso.date(),
+  category:z.enum(["contract","appendix","invoice","act","payment","receipt","instruction","other"]),
+  links:z.array(z.strictObject({entityType:z.enum(["properties","units","leases","personal_accounts","meters"]),externalId:identity})).min(1).max(20),
 });
 export const termsInput = z
   .strictObject({
@@ -88,6 +109,7 @@ export const decisionInput = z
     updatedAt: timestamp,
     action: z.enum([
       "approve",
+      "acknowledge",
       "decline",
       "start",
       "pause",
@@ -130,6 +152,10 @@ export const readingInput = z.strictObject({
   photoDocumentId: identity.nullable(),
   value: z.number().finite().min(0).max(1e12),
 });
+export const readingWithPhotoInput = readingInput.omit({ photoDocumentId: true }).extend({
+  photo: documentInput.pick({ fileName: true, mimeType: true, contentBase64: true,
+    capturedAt: true, captureLocalTime: true }),
+});
 export const readingReviewInput = z.strictObject({
   updatedAt: timestamp,
   accepted: z.boolean(),
@@ -169,7 +195,22 @@ export type EntityDocument = {
   mimeType: string;
   sizeBytes: number | null;
   url: string | null;
-  uploadedBy: string;
+  uploadedBy: string|null;
+  authorName?:string|null;
+  familyId?: string;
+  version?: number;
+  previousVersionId?: string | null;
+  versionReason?: string | null;
+  source?: "site" | "one_c";
+  sourceId?: string | null;
+  sourceExternalId?: string | null;
+  sourceVersion?: number | null;
+  accessLevel?: "context" | "staff";
+  sha256?: string | null;
+  capturedAt?: string | null;
+  captureLocalTime?: string|null;
+  issuedOn?:string|null;
+  external?: boolean;
   createdAt: string;
   updatedAt: string;
   links: DocumentLink[];
@@ -271,6 +312,10 @@ export const businessWorkflowContracts = [
     schema: dispatchRuleInput,
   },
   { method: "POST", path: /^\/api\/documents$/, schema: documentInput },
+  { method: "POST", path: /^\/api\/documents\/external$/, schema: externalDocumentInput },
+  { method: "POST", path: /^\/api\/documents\/[a-zA-Z0-9-]+\/versions$/, schema: documentVersionInput },
+  { method: "POST", path: /^\/api\/documents\/[a-zA-Z0-9-]+\/access$/, schema: documentAccessInput },
+  { method:"POST",path:/^\/api\/integrations\/accounting\/[a-zA-Z0-9-]+\/documents$/,schema:sourceDocumentInput },
   {
     method: "POST",
     path: /^\/api\/tickets\/[a-zA-Z0-9-]+\/workflow\/terms$/,
@@ -290,6 +335,11 @@ export const businessWorkflowContracts = [
     method: "POST",
     path: /^\/api\/readings\/submissions$/,
     schema: readingInput,
+  },
+  {
+    method: "POST",
+    path: /^\/api\/readings\/submissions\/with-photo$/,
+    schema: readingWithPhotoInput,
   },
   {
     method: "POST",

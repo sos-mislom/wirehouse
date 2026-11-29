@@ -7,7 +7,7 @@ import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
 import { openDatabase } from "../../apps/api/src/persistence/database.js";
 import { attachRealtime } from "../../apps/api/src/realtime/server.js";
-import { createToken } from "../../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "../session-fixtures.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (fn) => {

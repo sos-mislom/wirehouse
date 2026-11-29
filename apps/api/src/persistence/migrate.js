@@ -24,6 +24,21 @@ const migrations = [
   "017-idempotency-keys.sql",
   "018-push-devices.sql",
   "019-maintenance-planning.sql",
+  "020-notification-controls.sql",
+  "021-accounting-link-authority.sql",
+  "022-document-versions.sql",
+  "023-ticket-comment-audience.sql",
+  "024-auth-sessions.sql",
+  "025-meter-specifications.sql",
+  "026-push-auth-session.sql",
+  "027-ticket-catalog.sql",
+  "028-ticket-oversight.sql",
+  '029-announcement-segments.sql',
+  '030-equipment-hierarchy.sql',
+  '031-operational-observability.sql',
+  '032-background-jobs.sql',
+  '033-indexed-search.sql',
+  '034-integration-operations.sql',
 ];
 
 async function sources() {

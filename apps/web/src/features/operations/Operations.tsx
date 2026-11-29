@@ -25,6 +25,7 @@ import { useOperationsModel } from "./useOperationsModel";
 import { Catalog } from "../platform/Catalog";
 import { Estimates } from "../platform/Estimates";
 import { AuditLog } from "../platform/AuditLog";
+import {EquipmentHierarchy} from './EquipmentHierarchy';
 import {
   isOperationsTab,
   operationsRouteError,
@@ -44,6 +45,8 @@ export function Operations(props: Props) {
     else setLocalSelectedRow(recordId);
   };
   const [meterView, setMeterView] = useState("meters");
+  const [equipmentView,setEquipmentView]=useState('registry');
+  useEffect(()=>{if(model.tab==='equipment'&&selectedRow)setEquipmentView('registry');},[model.tab,selectedRow]);
   useEffect(() => {
     if (readingNotification) setMeterView("readings");
   }, [readingNotification?.requestId]);
@@ -221,6 +224,7 @@ export function Operations(props: Props) {
             onChange={switchTab}
           />
         )}
+        {tab==='equipment'&&<WorkspaceTabs label='Оборудование: представление' value={equipmentView} onChange={(id)=>{setEquipmentView(id);setSelectedRow('');}} items={[{id:'registry',label:'Реестр'},{id:'hierarchy',label:'Системы и зоны'}]}/>}
         {error && (
           <div className="notice notice--error" role="alert">
             {error}
@@ -262,7 +266,7 @@ export function Operations(props: Props) {
               }}
             />
           )}
-        {tab === "access" ? (
+        {tab==='equipment'&&equipmentView==='hierarchy'?<EquipmentHierarchy token={token} properties={overview.properties} units={overview.units} equipment={data.equipment} propertyId={property} onPropertyChange={setProperty} canWrite={hasPermission(user,'equipment.write')} onSaved={async()=>{await model.load();await model.onRefresh();}} onEquipment={(id)=>{setEquipmentView('registry');setSelectedRow(id);}}/>:tab === "access" ? (
           <AccessWorkspace />
         ) : tab === "meters" &&
           (meterView === "readings" || Boolean(readingMeter)) ? (
@@ -345,7 +349,7 @@ export function Operations(props: Props) {
                       ? `Помещение ${unitName(r.unitId)}`
                       : r.role
                         ? roleNames[String(r.role)]
-                        : (r.category ??
+                        : r.zoneId ? `Зона ${data.zones.find((z)=>z.id===r.zoneId)?.name??'—'}` : (r.category ??
                           (r.resource
                             ? resourceNames[String(r.resource)]
                             : "—")),

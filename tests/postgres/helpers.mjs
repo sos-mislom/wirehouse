@@ -7,9 +7,10 @@ import {
   normalizedData,
 } from "../../apps/api/src/persistence/rows.js";
 import { emptyData } from "../../apps/api/src/persistence/schema.js";
+import { seedFixtureSessions } from "../session-fixtures.mjs";
 
 // Every suite owns a separate disposable database; never reset the supplied DB.
-export async function postgresFixture(data, { applyMigration = true } = {}) {
+export async function postgresFixture(data, { applyMigration = true, authenticatedSessions = true } = {}) {
   if (!process.env.TEST_POSTGRES_URL)
     throw new Error(
       "TEST_POSTGRES_URL is required for PostgreSQL integration tests",
@@ -45,6 +46,7 @@ export async function postgresFixture(data, { applyMigration = true } = {}) {
         client.release();
       }
     }
+    if(data&&authenticatedSessions)await seedFixtureSessions(pool,data.users??[]);
     return {
       pool,
       url: url.toString(),

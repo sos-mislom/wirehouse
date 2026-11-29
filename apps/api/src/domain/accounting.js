@@ -4,6 +4,7 @@ import {
   sourceInput,
   accountInput,
   linkInput,
+  linkAuthorityInput,
   statementInput,
   accountExchangeInput,
   exchangeMessage,
@@ -15,6 +16,7 @@ import {
 } from "../../../../packages/contracts/src/accounting.ts";
 import { saveOperation } from "../operations.js";
 import { contextCan } from "./context-access.js";
+import { applySourceLifecycle } from "./accounting-lifecycle.js";
 export const stableJson = (value) => JSON.stringify(stableValue(value));
 function stableValue(value) {
   return Array.isArray(value)
@@ -49,6 +51,10 @@ export function currentRecord(db, table, id, updatedAt) {
 export const publicSource = ({ tokenHash, ...source }) => ({
   ...source,
   tokenConfigured: Boolean(tokenHash),
+});
+export const publicExternalLink = ({ sourceSnapshot, ...link }) => ({
+  ...link,
+  snapshotAvailable: Boolean(sourceSnapshot || link.payloadHash),
 });
 // Read labels belong to the account the caller may already see. They do not
 // grant access to the underlying contract's financial fields or other accounts.
@@ -148,17 +154,123 @@ export function saveExternalLink(db, input) {
     throw businessError("Лицевой счет другого источника");
   if (old && body.version < old.version)
     throw businessError("Версия сопоставления устарела", 409, "STALE_VERSION");
+  const syncMode = body.syncMode ?? old?.syncMode ?? "master";
+  if (body.entityType === "personal_accounts" && syncMode !== "master")
+    throw businessError(
+      "Лицевой счёт принадлежит одному источнику",
+      409,
+      "IDENTITY_CONFLICT",
+    );
+  if (
+    syncMode === "master" &&
+    db.data.external_links.some(
+      (link) =>
+        link.id !== old?.id &&
+        link.entityType === body.entityType &&
+        link.localId === body.localId &&
+        (link.syncMode ?? "master") === "master",
+    )
+  )
+    throw businessError(
+      "Для записи уже выбран основной источник. Создайте связь без изменения данных.",
+      409,
+      "MASTER_SOURCE_CONFLICT",
+    );
   const row = {
     ...body,
+    syncMode,
+    sourceDeleted: old?.sourceDeleted ?? false,
+    sourceDeletedAt: old?.sourceDeletedAt ?? null,
     id: old?.id ?? crypto.randomUUID(),
     // A manually advanced version has no verified import snapshot.
     payloadHash:
       old?.version === body.version ? (old.payloadHash ?? null) : null,
+    sourceSnapshot:
+      old?.version === body.version ? (old.sourceSnapshot ?? null) : null,
     updatedAt: now(),
   };
   if (old) Object.assign(old, row);
   else db.data.external_links.push(row);
   return old ?? row;
+}
+export function selectLinkAuthority(db, id, input) {
+  return db.transaction(() => {
+    const body = parseDto(linkAuthorityInput, input);
+    const selected = currentRecord(db, "external_links", id, body.updatedAt);
+    const source = requiredRecord(db, "accounting_sources", selected.sourceId);
+    if (!source.active) throw businessError("Сначала включите источник", 409);
+    requiredRecord(db, selected.entityType, selected.localId);
+    const changedOwner =
+      selected.syncMode === "reference" ||
+      db.data.external_links.some(
+        (link) =>
+          link.id !== selected.id &&
+          link.entityType === selected.entityType &&
+          link.localId === selected.localId &&
+          (link.syncMode ?? "master") === "master",
+      );
+    let snapshot = selected.sourceSnapshot;
+    // Upgrade old verified links from their actual accepted packet, without
+    // inventing a higher source version or trusting an unverified manual map.
+    if (!snapshot && selected.payloadHash) {
+      for (const event of db.data.exchange_inbox) {
+        if (
+          event.status !== "applied" ||
+          event.sourceId !== selected.sourceId ||
+          event.kind !== selected.entityType
+        )
+          continue;
+        const item = event.payload?.items?.find(
+          (row) =>
+            row.externalId === selected.externalId &&
+            row.version === selected.version,
+        );
+        if (
+          item &&
+          crypto.createHash("sha256").update(stableJson(item)).digest("hex") ===
+            selected.payloadHash
+        )
+          snapshot = item;
+      }
+    }
+    if (changedOwner && selected.version > 0 && !snapshot)
+      throw businessError(
+        "Сначала получите подтверждённый снимок записи из этого источника",
+        409,
+        "SOURCE_SNAPSHOT_REQUIRED",
+      );
+    if (
+      snapshot &&
+      (snapshot.version !== selected.version ||
+        crypto
+          .createHash("sha256")
+          .update(stableJson(snapshot))
+          .digest("hex") !== selected.payloadHash)
+    )
+      throw businessError(
+        "Снимок источника не соответствует версии сопоставления",
+        409,
+        "VERSION_CONFLICT",
+      );
+    const stamp = now();
+    for (const link of db.data.external_links) {
+      if (
+        link.entityType !== selected.entityType ||
+        link.localId !== selected.localId
+      )
+        continue;
+      const mode = link.id === selected.id ? "master" : "reference";
+      if ((link.syncMode ?? "master") !== mode) {
+        link.syncMode = mode;
+        link.updatedAt = stamp;
+      }
+    }
+    if (changedOwner && snapshot)
+      applyCatalog(db, source, selected.entityType, [snapshot], {
+        forceMappingId: selected.id,
+      });
+    return selected;
+  });
 }
 export function saveAccount(db, id, input) {
   const body = parseDto(accountInput, input),
@@ -212,7 +324,7 @@ export function saveAccount(db, id, input) {
   });
   return row;
 }
-function applyStatements(db, source, items) {
+function applyStatements(db, source, items, statementChanges = []) {
   const result = { created: 0, updated: 0, skipped: 0 };
   for (const input of items) {
     const body = parseDto(statementInput, input);
@@ -283,6 +395,7 @@ function applyStatements(db, source, items) {
       db.data.account_statements.push(row);
       result.created++;
     }
+    statementChanges.push({ statementId: row.id, version: row.version });
   }
   return result;
 }
@@ -354,7 +467,7 @@ function applyAccounts(db, source, items) {
   }
   return result;
 }
-function applyCatalog(db, source, kind, items) {
+function applyCatalog(db, source, kind, items, { forceMappingId = null } = {}) {
   const result = { created: 0, updated: 0, skipped: 0 };
   const seen = new Set();
   for (const input of items) {
@@ -392,7 +505,9 @@ function applyCatalog(db, source, kind, items) {
           (r) =>
             r.sourceId !== source.id &&
             r.entityType === kind &&
-            r.localId === mapping.localId,
+            r.localId === mapping.localId &&
+            (r.syncMode ?? "master") === "master" &&
+            (mapping.syncMode ?? "master") === "master",
         )
       )
         throw businessError(
@@ -407,11 +522,22 @@ function applyCatalog(db, source, kind, items) {
             409,
             "VERSION_CONFLICT",
           );
-        result.skipped++;
-        continue;
+        if (!(
+          mapping.id === forceMappingId && body.version === mapping.version
+        )) {
+          result.skipped++;
+          continue;
+        }
       }
     }
-    const { externalId, version, propertyExternalId, ...fields } = body;
+    if (body.deleted === true) {
+      if (!mapping) throw businessError('Нет сопоставления для деактивации; история не изменена', 409, 'TOMBSTONE_MAPPING_REQUIRED');
+      Object.assign(mapping, { version: body.version, payloadHash: hash, sourceSnapshot: structuredClone(body), updatedAt: now() });
+      applySourceLifecycle(mapping, body);
+      result.updated++;
+      continue;
+    }
+    const { externalId, version, propertyExternalId, deleted, ...fields } = body;
     let record;
     const resolve = (type, id) => {
       const ref = db.data.external_links.find(
@@ -428,6 +554,61 @@ function applyCatalog(db, source, kind, items) {
         );
       return requiredRecord(db, type, ref.localId);
     };
+    if (mapping?.syncMode === "reference") {
+      const local = requiredRecord(db, kind, mapping.localId);
+      const conflict = () => {
+        throw businessError(
+          "Сопоставленная запись относится к другой сущности или контексту",
+          409,
+          "IDENTITY_CONFLICT",
+        );
+      };
+      if (
+        kind === "tenants" &&
+        fields.inn &&
+        local.inn &&
+        fields.inn !== local.inn
+      )
+        conflict();
+      if (
+        kind === "units" &&
+        local.property_id !== resolve("properties", propertyExternalId).id
+      )
+        conflict();
+      if (
+        kind === "leases" &&
+        (local.tenant_id !== resolve("tenants", fields.tenantExternalId).id ||
+          local.unit_id !== resolve("units", fields.unitExternalId).id)
+      )
+        conflict();
+      if (
+        kind === "meters" &&
+        (local.propertyId !== resolve("properties", propertyExternalId).id ||
+          (local.unitId ?? null) !==
+            (fields.unitExternalId
+              ? resolve("units", fields.unitExternalId).id
+              : null) ||
+          local.scope !== fields.scope ||
+          local.resource !== fields.resource ||
+          (local.serialNumber &&
+            fields.serialNumber &&
+            local.serialNumber !== fields.serialNumber))
+      )
+        conflict();
+      const link = saveExternalLink(db, {
+        sourceId: source.id,
+        entityType: kind,
+        externalId,
+        localId: local.id,
+        version,
+        syncMode: "reference",
+      });
+      link.payloadHash = hash;
+      link.sourceSnapshot = structuredClone(body);
+      applySourceLifecycle(link, body);
+      result.skipped++;
+      continue;
+    }
     if (kind === "tenants") {
       // Imported accounting contacts never enroll, reactivate or rebind a user.
       // Empty contacts are genuinely absent; no fake phones/emails are generated.
@@ -473,7 +654,9 @@ function applyCatalog(db, source, kind, items) {
         ? db.updateLease(mapping.localId, data)
         : db.createLease(data);
     } else if (kind === "meters") {
-      const { unitExternalId, ...values } = fields;
+      const { unitExternalId, confirmedReading, ...values } = fields;
+      if (confirmedReading && confirmedReading.period > now().slice(0, 7))
+        throw businessError("Подтверждённое показание относится к будущему периоду", 409, "NATIVE_READING_IN_FUTURE");
       const data = {
         ...values,
         propertyId: resolve("properties", propertyExternalId).id,
@@ -508,7 +691,7 @@ function applyCatalog(db, source, kind, items) {
       // reused with an internal actor only after source-bound parents resolve.
       record = saveOperation(
         db,
-        { id: source.createdBy, role: "admin" },
+        { id: source.createdBy, role: "admin", accountingSourceId:source.id },
         "meters",
         mapping?.localId ?? null,
         data,
@@ -545,6 +728,8 @@ function applyCatalog(db, source, kind, items) {
       version,
     });
     link.payloadHash = hash;
+    link.sourceSnapshot = structuredClone(body);
+    applySourceLifecycle(link, body);
     result[mapping ? "updated" : "created"]++;
   }
   return result;
@@ -605,6 +790,7 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
   row.attempts++;
   row.updatedAt = now();
   const before = structuredClone(db.data);
+  const statementChanges = [];
   try {
     const result = [
       "properties",
@@ -615,7 +801,7 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
     ].includes(body.kind)
       ? applyCatalog(db, source, body.kind, body.items)
       : body.kind === "statements"
-        ? applyStatements(db, source, body.items)
+        ? applyStatements(db, source, body.items, statementChanges)
         : applyAccounts(db, source, body.items);
     row.status = "applied";
     row.result = result;
@@ -627,6 +813,7 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
     // would shadow the PostgreSQL facade's proxy, leaving partial writes behind.
     // This also works inside an outer domain transaction (nested savepoint).
     Object.assign(db.data, before);
+    statementChanges.length = 0;
     row = requiredRecord(db, "exchange_inbox", rowId);
     row.status = "failed";
     row.error = error.message;
@@ -639,6 +826,7 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
     payload: undefined,
     payloadHash: undefined,
     duplicate: false,
+    ...(statementChanges.length ? { statementChanges } : {}),
   };
 }
 export function enqueueExchange(db, sourceId, kind, messageId, payload) {

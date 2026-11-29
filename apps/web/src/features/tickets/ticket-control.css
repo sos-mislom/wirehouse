@@ -1,0 +1,44 @@
+.ticket-control {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ticket-control .ticket-context-facts {
+  margin: 0;
+}
+.ticket-control .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ticket-control .section-heading h3 {
+  margin: 0;
+}
+.ticket-clock-facts dd {
+  display: grid;
+  gap: 4px;
+}
+.ticket-clock-breach {
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 18px;
+}
+.ticket-related-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ticket-related-item > span {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+.ticket-related-item button {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 44px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

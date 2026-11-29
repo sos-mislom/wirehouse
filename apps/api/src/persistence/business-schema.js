@@ -1,5 +1,10 @@
 import { table } from "./schema-table.js";
+import { integrationTables } from "./integration-schema.js";
 export const businessTables = {
+  ...integrationTables,
+  ticket_sla_tracks:table({text:"ticketId",timestamptz:"reactionBaseDueAt completionBaseDueAt reactedAt completedAt closedAt updatedAt",jsonb:"pauses"},{key:["ticketId"],required:["reactionBaseDueAt","completionBaseDueAt","pauses","updatedAt"],references:{ticketId:"tickets"},checks:["jsonb_typeof(pauses)='array'"]}),
+  ticket_sla_escalations:table({text:"id ticketId key clock",timestamptz:"dueAt createdAt"},{required:["ticketId","key","clock","dueAt","createdAt"],references:{ticketId:"tickets"},checks:["clock IN ('reaction','completion')"]}),
+  ticket_types:table({text:"id propertyId title baseCategory teamId reviewerId",boolean:"active isDefault paid requireBeforePhoto requireAfterPhoto requireInitialPhoto",integer:"version",jsonb:"requiredFields checklist fields sla",timestamptz:"createdAt updatedAt"},{required:["propertyId","title","baseCategory","active","isDefault","paid","requireBeforePhoto","requireAfterPhoto","requireInitialPhoto","version","requiredFields","checklist","fields","sla","createdAt","updatedAt"],references:{propertyId:"properties",teamId:"service_teams",reviewerId:"users"},checks:["version>0","NOT is_default OR active","jsonb_typeof(required_fields)='array'","jsonb_typeof(checklist)='array'","jsonb_typeof(fields)='array'","jsonb_typeof(sla)='object'"]}),
   service_teams: table(
     {
       text: "id propertyId name",
@@ -57,12 +62,14 @@ export const businessTables = {
   ),
   external_links: table(
     {
-      text: "id sourceId entityType externalId localId payloadHash",
+      text: "id sourceId entityType externalId localId payloadHash syncMode",
+      jsonb: "sourceSnapshot",
+      boolean: "sourceDeleted",
       integer: "version",
-      timestamptz: "updatedAt",
+      timestamptz: "updatedAt sourceDeletedAt",
     },
     {
-      required: ["sourceId", "entityType", "externalId", "localId", "version"],
+      required: ["sourceId", "entityType", "externalId", "localId", "version", "sourceDeleted"],
       references: { sourceId: "accounting_sources" },
       checks: ["version >= 0"],
     },
@@ -214,6 +221,7 @@ export const businessTables = {
     {
       text: "id meterId propertyId accountId periodId submittedBy reviewedBy status reason photoDocumentId sourceId outboxId",
       numeric: "value previous",
+      jsonb:"meterSpecification",
       boolean: "anomaly",
       timestamptz: "createdAt updatedAt reviewedAt",
     },
@@ -247,13 +255,14 @@ export const businessTables = {
   ),
   entity_documents: table(
     {
-      text: "id propertyId name category storedName storageKind mimeType url uploadedBy",
-      integer: "sizeBytes",
-      timestamptz: "createdAt updatedAt",
+      text: "id propertyId name category storedName storageKind mimeType url uploadedBy familyId previousVersionId versionReason source sourceId sourceExternalId accessLevel sha256 externalKey captureLocalTime sourcePayloadHash",
+      integer: "sizeBytes version sourceVersion",
+      timestamptz: "createdAt updatedAt capturedAt",
+      date:"issuedOn",
     },
     {
-      required: ["propertyId", "name", "category", "uploadedBy"],
-      references: { propertyId: "properties", uploadedBy: "users" },
+      required: ["propertyId", "name", "category"],
+      references: { propertyId: "properties", uploadedBy: "users", sourceId: "accounting_sources", previousVersionId: "entity_documents" },
       checks: [
         "size_bytes IS NULL OR size_bytes >= 0",
         "(stored_name IS NULL) <> (url IS NULL)",

@@ -2,7 +2,7 @@
 
 Сгенерировано `node scripts/generate-openapi.mjs` из **зарегистрированных** SQL-миграций и текущего отображения бизнес-таблиц. Это схема исходников данного выпуска, а не утверждение о применённых миграциях production. Данные, контакты, хеши паролей и значения секретов не читаются.
 
-74 таблиц; 63 входят в бизнес-проекцию; 162 внешних ключей; 28 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
+82 таблиц; 67 входят в бизнес-проекцию; 177 внешних ключей; 34 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
 
 SQL-only таблицы сессий, refresh-хешей, устройств push и командных квитанций не входят в общий business snapshot. Приватные authentication receipts содержат ciphertext; refresh-токены — только хеши.
 
@@ -266,6 +266,10 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     bigint _sequence
+    jsonb filters
+    jsonb recipient_ids
+    integer publication_revision
+    timestamptz published_at
   }
   contractors {
     text id PK
@@ -306,6 +310,20 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     bigint _sequence
+    text zone_id FK
+    text system_id FK
+  }
+  equipment_zones {
+    bigint _sequence
+    text id PK
+    text property_id FK
+    text building_id FK
+    text name
+    text description
+    boolean active
+    text created_by FK
+    timestamptz created_at
+    timestamptz updated_at
   }
   estimates {
     text id PK
@@ -586,6 +604,12 @@ erDiagram
     text parent_ticket_id FK
     text parent_relation
   }
+  buildings {
+    text id PK
+  }
+  engineering_systems {
+    text id PK
+  }
   leases {
     text id PK
   }
@@ -610,10 +634,15 @@ erDiagram
   properties ||--o{ dispatch_rules : "property_id"
   users ||--o{ dispatch_rules : "reviewer_id"
   service_teams ||--o{ dispatch_rules : "team_id"
+  buildings |o--o{ equipment_zones : "building_id"
+  users |o--o{ equipment_zones : "created_by"
+  properties ||--o{ equipment_zones : "property_id"
   users |o--o{ equipment : "created_by"
   properties ||--o{ equipment : "property_id"
   users |o--o{ equipment : "responsible_id"
-  units ||--o{ equipment : "unit_id"
+  engineering_systems |o--o{ equipment : "system_id"
+  units |o--o{ equipment : "unit_id"
+  equipment_zones |o--o{ equipment : "zone_id"
   users |o--o{ estimates : "approved_by"
   contractors |o--o{ estimates : "contractor_id"
   users |o--o{ estimates : "created_by"
@@ -758,6 +787,8 @@ erDiagram
     jsonb source_snapshot
     text master_entity_type
     text master_local_id
+    boolean source_deleted
+    timestamptz source_deleted_at
   }
   meters {
     text id PK
@@ -960,6 +991,28 @@ erDiagram
     timestamptz revoked_at
     text revoke_reason
   }
+  background_job_runs {
+    uuid id PK
+    text job_name FK
+    text status
+    timestamptz started_at
+    timestamptz finished_at
+    text error_code
+  }
+  background_jobs {
+    text name PK
+    text status
+    uuid run_id
+    timestamptz last_started_at
+    timestamptz last_success_at
+    timestamptz last_failure_at
+    text last_failure_code
+    timestamptz heartbeat_at
+    timestamptz lease_until
+    integer consecutive_failures
+    bigint skipped_count
+    timestamptz last_skipped_at
+  }
   bot_link_codes {
     text hash PK
     text user_id FK
@@ -967,6 +1020,17 @@ erDiagram
     text channel
     timestamptz expires_at
     bigint _sequence
+  }
+  client_diagnostics {
+    text id PK
+    text user_id FK
+    text auth_session_id FK
+    text kind
+    text platform
+    text release_version
+    text request_id
+    text trace_id
+    timestamptz created_at
   }
   document_links {
     bigint _sequence
@@ -977,6 +1041,19 @@ erDiagram
     text phase
     integer revision
     timestamptz created_at
+  }
+  engineering_systems {
+    bigint _sequence
+    text id PK
+    text property_id FK
+    text unit_id FK
+    text zone_id FK
+    text name
+    text description
+    boolean active
+    text created_by FK
+    timestamptz created_at
+    timestamptz updated_at
   }
   entity_documents {
     bigint _sequence
@@ -1052,6 +1129,40 @@ erDiagram
     timestamptz rolled_back_at
     bigint _sequence
   }
+  integration_circuits {
+    bigint _sequence
+    text id PK
+    text service
+    text scope_key
+    text source_id FK
+    text state
+    text last_error_code
+    text failure_token
+    integer failure_count
+    integer failure_threshold
+    integer reset_after_ms
+    integer timeout_ms
+    integer heartbeat_timeout_ms
+    integer version
+    timestamptz opened_at
+    timestamptz next_probe_at
+    timestamptz half_open_at
+    timestamptz last_failure_at
+    timestamptz last_success_at
+    timestamptz updated_at
+  }
+  integration_reports {
+    bigint _sequence
+    text id PK
+    text source_id FK
+    text kind
+    text run_id
+    text status
+    text payload_hash
+    text created_by FK
+    jsonb report
+    timestamptz created_at
+  }
   notification_attempts {
     bigint _sequence
     text id PK
@@ -1110,6 +1221,19 @@ erDiagram
     text version
     timestamptz read_at
     bigint _sequence
+  }
+  operational_incidents {
+    text id PK
+    text incident_key
+    text service
+    text severity
+    text state
+    numeric value
+    numeric threshold
+    timestamptz opened_at
+    timestamptz last_seen_at
+    timestamptz resolved_at
+    integer occurrences
   }
   otp_bindings {
     text id PK
@@ -1198,6 +1322,9 @@ erDiagram
   accounting_sources {
     text id PK
   }
+  equipment_zones {
+    text id PK
+  }
   properties {
     text id PK
   }
@@ -1207,13 +1334,23 @@ erDiagram
   ticket_comments {
     text id PK
   }
+  units {
+    text id PK
+  }
   users ||--o{ auth_device_blocks : "user_id"
   users ||--o{ auth_mfa_counters : "user_id"
   auth_sessions ||--o{ auth_refresh_receipts : "session_id"
   auth_sessions ||--o{ auth_refresh_tokens : "session_id"
   users ||--o{ auth_sessions : "user_id"
+  background_jobs ||--o{ background_job_runs : "job_name"
   users |o--o{ bot_link_codes : "user_id"
+  auth_sessions |o--o{ client_diagnostics : "auth_session_id"
+  users |o--o{ client_diagnostics : "user_id"
   entity_documents ||--o{ document_links : "document_id"
+  users |o--o{ engineering_systems : "created_by"
+  properties ||--o{ engineering_systems : "property_id"
+  units |o--o{ engineering_systems : "unit_id"
+  equipment_zones |o--o{ engineering_systems : "zone_id"
   entity_documents |o--o{ entity_documents : "previous_version_id"
   properties ||--o{ entity_documents : "property_id"
   accounting_sources |o--o{ entity_documents : "source_id"
@@ -1223,6 +1360,9 @@ erDiagram
   users |o--o{ import_approvals : "requested_by"
   users |o--o{ import_batches : "created_by"
   users |o--o{ import_batches : "rolled_back_by"
+  accounting_sources |o--o{ integration_circuits : "source_id"
+  users |o--o{ integration_reports : "created_by"
+  accounting_sources ||--o{ integration_reports : "source_id"
   notification_deliveries ||--o{ notification_attempts : "delivery_id"
   notification_events ||--o{ notification_deliveries : "notification_id"
   users |o--o{ notification_deliveries : "recipient_user_id"
@@ -1276,5 +1416,11 @@ erDiagram
 | 026-push-auth-session.sql | 153d39dd66ab1c0030052bee01844142f0d20bb0ef9e2abfcb8994546fec0f8f |
 | 027-ticket-catalog.sql | 5de685101bcdbd68fcdf470d7beb47809087561032f6fc836aab7e5639175f4a |
 | 028-ticket-oversight.sql | 561efbbe595e3ea97dbcd23947ff690c651461cd3dff73cd9927e9083b2e71a7 |
+| 029-announcement-segments.sql | 5d9abfc126ae0c532a92bb0a1e2dc37dd541d91d964fc3f2574ddb81e2ab2c17 |
+| 030-equipment-hierarchy.sql | 4eab5415cedda0cb204f8d0bf8bc6b8964760febf1942ad19dd2f9936e8d163e |
+| 031-operational-observability.sql | aff6eefc6c183cdb7de333d13b8bdd8a2b2d30db9c59fdca46aac3e7e4b72b42 |
+| 032-background-jobs.sql | e0c1e50330164b831f19a30d4c295635798c2fb9fce62504a3309a69eccad5fb |
+| 033-indexed-search.sql | d014a3db4a469b6fbcc1a43c94c51742975cd84d18803ba3aaade478c02cadd3 |
+| 034-integration-operations.sql | fc2de7c37303b150e94ca5830a71300655b605fd74dece13a0d055e7b2a87a5f |
 
 Текущие типы бизнес-колонок: `apps/api/src/persistence/schema.js` и `business-schema.js`. Физические SQL-only колонки и связи: зарегистрированные файлы из `migrate.js`. Артефакт полного машинного описания: [database-schema.json](api/database-schema.json).

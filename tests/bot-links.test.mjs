@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fixture } from "./fixtures.mjs";
 import { postgresFixture } from "./postgres/helpers.mjs";
-import { createToken } from "../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "./session-fixtures.mjs";
 import {
   verifiedTelegramPhone,
   issueBotLink,

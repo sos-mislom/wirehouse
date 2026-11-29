@@ -67,6 +67,7 @@ Procedure SetMeterAccount(SourceId, Environment, ExternalId, AccountExternalId, 
 EndProcedure
 
 Procedure PutCatalog(SourceId, Environment, Kind, JSON) Export
+    If NativeProfileKey() = "rentestate30" Then Raise "NATIVE_MASTER_DATA_OWNED_BY_PROFILE"; EndIf;
     If Kind <> "properties" And Kind <> "units" And Kind <> "tenants" And Kind <> "leases" And Kind <> "meters" Then Raise "UNSUPPORTED_KIND"; EndIf;
     Data = Decode(JSON);
     CheckText(Data.externalId);
@@ -96,9 +97,12 @@ Procedure PutCatalog(SourceId, Environment, Kind, JSON) Export
     EndTry;
 EndProcedure
 
-Function NativeContract(ExternalId)
-    VerifyBPContract(ExternalId);
-    Return Catalogs["ДоговорыКонтрагентов"].GetRef(New UUID(ExternalId)).GetObject();
+Function NativeContract(ExternalId, AllowDeleted = False)
+    If Not AllowDeleted Then VerifyBPContract(ExternalId); EndIf;
+    Item = Catalogs["ДоговорыКонтрагентов"].GetRef(New UUID(ExternalId)).GetObject();
+    If Item = Undefined Then Raise "BP_CONTRACT_NOT_FOUND"; EndIf;
+    If Not AllowDeleted And Item.DeletionMark Then Raise "BP_CONTRACT_DELETED"; EndIf;
+    Return Item;
 EndFunction
 
 Function Snapshot(SourceId, Kind, Data)
@@ -242,6 +246,10 @@ Function StatementData(SourceId, AccountExternalId, Settings)
 EndFunction
 
 Function BuildItems(SourceId, Kind)
+    If NativeProfileKey() = "rentestate30" Then
+        Source = Record("WH_Sources", SourceId);
+        Return RentalBuildItems(SourceId, Source.Environment, Kind);
+    EndIf;
     If Kind = "accounts" Then
         Items = New Array;
         Rows = QueryRows("SELECT * FROM InformationRegister.WH_Accounts WHERE SourceId = &SourceId ORDER BY ExternalId", SourceId);
@@ -272,6 +280,7 @@ Function BuildItems(SourceId, Kind)
 EndFunction
 
 Function QueueAll(SourceId, Environment) Export
+    ValidateNativeProfile();
     BeginTransaction();
     Try
         SourceRecord(SourceId, Environment, True);

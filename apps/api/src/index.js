@@ -1,8 +1,12 @@
 import { attachRealtime } from "./realtime/server.js";
 import { createBusinessWorkflowRoutes } from "./routes/business-workflows.js";
 import { createDocumentsRegistryRoutes } from "./routes/documents-registry.js";
+import {createOpenApiRoutes} from "./routes/openapi.js";
 import { retryExchange } from "./domain/exchange-worker.js";
 import { createContextAccessRoutes } from "./routes/context-access.js";
+import { createTicketCatalogRoutes } from "./routes/ticket-catalog.js";
+import {createTicketOversightRoutes} from "./routes/ticket-oversight.js";
+import {overdueTicketFacts} from "./domain/ticket-sla.js";
 import { createAccountingRoutes } from "./routes/accounting.js";
 import { createMaintenanceImportRoutes } from "./routes/maintenance-import.js";
 import fs from "node:fs";
@@ -17,9 +21,16 @@ import { createExportsRoutes } from "./routes/exports.js";
 import { createImportsRoutes } from "./routes/imports.js";
 import { createLeasesRoutes } from "./routes/leases.js";
 import { createOperationsRoutes } from "./routes/operations.js";
+import { createAnnouncementRoutes } from './routes/announcements.js';
+import { createEquipmentHierarchyRoutes } from './routes/equipment-hierarchy.js';
 import { createPlatformRoutes } from "./routes/platform.js";
 import { createPropertiesRoutes } from "./routes/properties.js";
 import { createSystemRoutes } from "./routes/system.js";
+import { createObservabilityRoutes } from "./routes/observability.js";
+import { createOperationalMonitor } from "./services/operational-monitor.js";
+import {createBackgroundJobsService} from './services/background-jobs.js';
+import {createBackgroundJobsRoutes} from './routes/background-jobs.js';
+import {createIndexedSearchRoutes} from './routes/indexed-search.js';
 import { createTenantsRoutes } from "./routes/tenants.js";
 import { createTicketsRoutes } from "./routes/tickets.js";
 import { createUnitsRoutes } from "./routes/units.js";
@@ -33,6 +44,9 @@ import { createExportsService } from "./services/exports.js";
 import { createImportsService } from "./services/imports.js";
 import { createNormalizersService } from "./services/normalizers.js";
 import { createNotificationsService } from "./services/notifications.js";
+import { createNotificationSettingsRoutes } from "./routes/notification-settings.js";
+import { createAuthSessionsService } from "./services/auth-sessions.js";
+import { createAuthChallenges } from "./services/auth-challenges.js";
 import { createQueriesService } from "./services/queries.js";
 import { createSpreadsheetService } from "./services/spreadsheet.js";
 import { createStorageUtilsService } from "./services/storage-utils.js";
@@ -44,6 +58,7 @@ import { openDatabase } from "./persistence/database.js";
 import { readCollectionsFor } from "./persistence/read-profiles.js";
 import { PostgresTtlStore } from "./infrastructure/postgres-ttl-store.js";
 import { bufferedResponse } from "./http/buffered-response.js";
+import { canonicalizeApiUrl, currentRequestTrace, safeTraceCode, withRequestTrace } from "./http/request-trace.js";
 import { preloadBody } from "./http/body.js";
 import {
   authorizeIdempotentReplay,
@@ -51,9 +66,13 @@ import {
   idempotencyKeyFor,
 } from "./http/idempotency.js";
 import { createFileStorage } from "./file-storage.js";
+import {validateGuardedUploadedFile} from "./services/file-scanner.js";
+import {businessError} from "./domain/accounting.js";
 import { RedisTtlStore } from "./infrastructure/ttl-store.js";
 
 const db = await openDatabase(config);
+const operationalMonitor = createOperationalMonitor({ db });
+const backgroundJobs=createBackgroundJobsService(db);
 const importApprovalThreshold = Number.parseInt(
   process.env.IMPORT_APPROVAL_THRESHOLD ?? "25",
   10,
@@ -61,6 +80,14 @@ const importApprovalThreshold = Number.parseInt(
 const storageDriver = createFileStorage(config);
 const fileStorage = {
   ...storageDriver,
+  put:async(file)=>{
+    await validateGuardedUploadedFile(db,{content:file.content,mimeType:file.contentType});
+    if(await storageDriver.exists({key:file.key}))throw businessError("Файл уже существует",409,"FILE_ALREADY_EXISTS");
+    try{await storageDriver.put(file);}catch(error){await storageDriver.delete({key:file.key}).catch(()=>{});throw error;}
+    // A failed SQL COMMIT must also remove the newly generated file. This
+    // callback deliberately uses the driver directly, outside afterCommit.
+    db.afterRollback(()=>storageDriver.delete({key:file.key}));
+  },
   // Never remove a referenced file before the metadata deletion is committed.
   delete: (file) => db.afterCommit(() => storageDriver.delete(file)),
 };
@@ -123,6 +150,8 @@ const {
   sanitizeUser,
   normalizeNotification,
 } = createNormalizersService({});
+const authSessions=createAuthSessionsService({db,config,sanitizeUser});
+const authChallenges=createAuthChallenges({db,config,otpStore,mfaChallengeStore});
 const {
   buildLeaseRevenueRows,
   buildFinanceSummary,
@@ -190,6 +219,7 @@ const {
   safeCheck,
   getBearerToken,
   authenticate,
+  prepareAuthentication,
   requireAuth,
   requirePortfolioWriteAccess,
   buildSystemReadiness,
@@ -205,6 +235,7 @@ const {
   fileStorage,
   buildScopedCollections,
   getScopedLease,
+  authSessions,
 });
 const {
   timeoutSignal,
@@ -239,20 +270,27 @@ const {
   db,
   getMappedValue,
 });
+const notificationPush = createPushService({
+  config: readPushConfig(),
+  listDevices: (userIds) => db.listPushDevices(userIds),
+  isDeviceActive:device=>db.isPushDeviceActive(device),
+  deleteDevices: (tokens) => db.deletePushDevices(tokens),
+});
 const {
   getNotificationRecipientUsers,
   getNotificationEmailForUser,
   dispatchNotification,
   notifyTicketEvent,
   notifyReadingEvent,
+  notifyStatementChanges,
+  notifyDocumentChanges,
+  notifyAnnouncement,
+  drainNotificationDeliveries,
 } = createNotificationsService({
   db,
   sendEmail,
-  push: createPushService({
-    config: readPushConfig(),
-    listDevices: (userIds) => db.listPushDevices(userIds),
-    deleteDevices: (tokens) => db.deletePushDevices(tokens),
-  }),
+  push: notificationPush,
+  backgroundJobs,
 });
 const {
   excelXmlEscape,
@@ -374,8 +412,7 @@ const {
 });
 const { escapeHtml, buildLeaseDocumentHtml } = createDocumentsService({});
 
-const routes = [
-  createSystemRoutes({
+const systemRoute = createSystemRoutes({
     ok,
     db,
     fileStorage,
@@ -387,8 +424,15 @@ const routes = [
     tenantOnboardingPayload,
     handleTelegramWebhook,
     handleVkWebhook,
-  }),
+  });
+const routes = [
+  systemRoute,
+  createNotificationSettingsRoutes({ db, requireAuth, ok, json, pushAvailable: notificationPush.enabled }),
   createAuthRoutes({
+    authSessions,
+    authChallenges,
+    authenticate,
+    json,
     validateRequired,
     badRequest,
     db,
@@ -411,6 +455,8 @@ const routes = [
   }),
   createAgendaRoutes({ requirePortfolioWriteAccess, db, ok }),
   createContextAccessRoutes({ db, requireAuth, ok, json }),
+  createTicketCatalogRoutes({db,requireAuth,ok,json}),
+  createTicketOversightRoutes({db,requireAuth,ok,json}),
   createBusinessWorkflowRoutes({
     db,
     requireAuth,
@@ -418,6 +464,8 @@ const routes = [
     json,
     notifyTicketEvent,
     notifyReadingEvent,
+    fileStorage,
+    sanitizeFilename,
   }),
   createDocumentsRegistryRoutes({
     db,
@@ -426,6 +474,10 @@ const routes = [
     json,
     fileStorage,
     sanitizeFilename,
+    documentAccessSecret: config.jwtSecret,
+    isSessionActive: authSessions.isSessionActive,
+    notifyDocumentChanges,
+    exchangeEnvironment: config.exchangeEnvironment,
   }),
   createPushRoutes({ db, requireAuth, ok }),
   createDashboardRoutes({
@@ -491,8 +543,11 @@ const routes = [
     json,
     getScopedLease,
     exchangeEnvironment: config.exchangeEnvironment,
+    notifyStatementChanges,
   }),
-  createOperationsRoutes({ requireAuth, ok, db, created, notFound, json }),
+  createAnnouncementRoutes({requireAuth,ok,db,json}),
+  createEquipmentHierarchyRoutes({requireAuth,ok,db,json}),
+  createOperationsRoutes({ requireAuth, ok, db, created, notFound, json, notifyAnnouncement }),
   createUsersRoutes({
     requirePortfolioWriteAccess,
     validateRequired,
@@ -610,25 +665,38 @@ const routes = [
   }),
 ];
 
-const server = http.createServer(async (request, response) => {
+const openApiRoute=createOpenApiRoutes();
+const observabilityRoute = createObservabilityRoutes({ db, monitor: operationalMonitor, requireAuth, ok, json });
+const backgroundJobsRoute=createBackgroundJobsRoutes({db,requireAuth,ok,json});
+const indexedSearchRoute=createIndexedSearchRoutes({db,requireAuth,ok,json});
+const server = http.createServer(withRequestTrace(async (request, response) => {
   try {
     const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
+    canonicalizeApiUrl(request, url);
     const pathname = url.pathname;
     const method = request.method ?? "GET";
+    // Public authentication endpoints may be handled by systemRoute before the
+    // login router. Apply the same explicit origin policy before either route.
+    if(pathname.startsWith("/api/auth/"))authSessions.transport.configureCors(request,response);
 
     if (method === "OPTIONS") {
+      if(pathname.startsWith("/api/auth/")){
+        authSessions.transport.assertOrigin(request);
+        authSessions.transport.configureCors(request,response);
+      }
       response.writeHead(204, {
-        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Origin": response.getHeader("Access-Control-Allow-Origin")??"*",
         "Access-Control-Allow-Headers":
-          "Content-Type, Authorization, Idempotency-Key",
+          "Content-Type, Authorization, Idempotency-Key, X-CSRF-Token, X-Trace-ID",
         "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
       });
       response.end();
       return;
     }
 
+    if(await openApiRoute(request,response,url))return;
     if (pathname === "/health" && method === "GET") {
-      await routes[0](request, response, url);
+      await systemRoute(request, response, url);
       return;
     }
     if (pathname === "/api/realtime/state" && method === "GET") {
@@ -641,7 +709,19 @@ const server = http.createServer(async (request, response) => {
       return;
     }
     await preloadBody(request);
+    if ((pathname === "/api/diagnostics" && method === "POST") || ((pathname === "/api/system/observability"||pathname==='/api/background-jobs'||pathname==='/api/search') && method === "GET")) {
+      const pending = bufferedResponse(response);
+      await db.operationalScope({ readOnly: method === "GET" }, async () => {
+        await prepareAuthentication(request);
+        if(pathname==='/api/search')await indexedSearchRoute(request,pending,url);
+        else if(pathname==='/api/background-jobs')await backgroundJobsRoute(request,pending,url);
+        else await observabilityRoute(request, pending, url);
+      });
+      pending.flush();
+      return;
+    }
     const pending = bufferedResponse(response);
+    if(pathname.startsWith("/api/auth/"))authSessions.transport.configureCors(request,pending);
     const idempotencyKey = idempotencyKeyFor(request, method, url);
     await db.requestScope(
       {
@@ -653,6 +733,7 @@ const server = http.createServer(async (request, response) => {
         source: `${method} ${pathname}`,
       },
       async () => {
+        await prepareAuthentication(request);
         // Authenticate every attempt against the current user and route
         // permissions, including cached replies from an earlier session.
         const actor = idempotencyKey ? requireAuth(request, pending) : null;
@@ -709,9 +790,9 @@ const server = http.createServer(async (request, response) => {
     pending.flush();
   } catch (error) {
     console.error("warehouse-api error", {
-      code: error.code,
-      message: error.message,
-      constraint: error.constraint,
+      code: safeTraceCode(error.code, "REQUEST_FAILED"),
+      requestId: currentRequestTrace()?.requestId,
+      trace_id: currentRequestTrace()?.traceId,
     });
     if (["23505", "23503", "23514", "23P01"].includes(error.code)) {
       json(response, 409, {
@@ -741,7 +822,7 @@ const server = http.createServer(async (request, response) => {
       ...(error.fields ? { fields: error.fields } : {}),
     });
   }
-});
+}));
 
 const realtime = attachRealtime(server, {
   db,
@@ -752,12 +833,15 @@ const realtime = attachRealtime(server, {
 let maintenanceRunning;
 const performMaintenance = () => {
   if (maintenanceRunning) return maintenanceRunning;
-  maintenanceRunning = db
+  maintenanceRunning = backgroundJobs.run('maintenance',()=>db
     .requestScope({ readOnly: false }, async () => {
       runMaintenance(db);
+      for(const {ticket,fact} of overdueTicketFacts(db))await notifyTicketEvent({ticket,type:"ticket_sla_breached",title:`${ticket.number} · Нарушен срок`,message:fact.clock==="reaction"?"Истёк срок первого ответа":"Истёк срок выполнения",tone:"warning",includeTenant:false,audience:"internal"});
       retryExchange(db, config.exchangeEnvironment);
       await db.pruneIdempotentResponses();
-    })
+      await db.authCleanup();
+    }))
+    .then(() => { void drainNotificationDeliveries().catch(() => console.error("Notification delivery journal unavailable")); })
     .catch((error) =>
       console.error("Maintenance generation failed", {
         code: error.code,
@@ -772,6 +856,10 @@ const performMaintenance = () => {
 await performMaintenance();
 const maintenanceTimer = setInterval(performMaintenance, 60_000);
 maintenanceTimer.unref();
+const performOperationalCycle=()=>backgroundJobs.run('observability',async()=>{const result=await operationalMonitor.cycle();if(result?.ok===false)throw Object.assign(new Error('Operational collection failed'),{code:safeTraceCode(result.code,'OPERATIONAL_STATE_UNAVAILABLE')});}).catch(error=>console.error('Operational job failed',{code:safeTraceCode(error.code,'JOB_EXECUTION_FAILED')}));
+await performOperationalCycle();
+const operationalTimer = setInterval(() => { void performOperationalCycle(); }, 60_000);
+operationalTimer.unref();
 server.listen(config.port, config.host, () => {
   console.log(
     `warehouse-api listening on http://${config.host}:${config.port}`,
@@ -780,9 +868,12 @@ server.listen(config.port, config.host, () => {
 for (const signal of ["SIGTERM", "SIGINT"])
   process.once(signal, async () => {
     clearInterval(maintenanceTimer);
+    clearInterval(operationalTimer);
     await realtime.close();
     server.close(async () => {
       await maintenanceRunning;
+      await operationalMonitor.close();
+      notificationPush.close();
       await db.close();
       process.exit(0);
     });

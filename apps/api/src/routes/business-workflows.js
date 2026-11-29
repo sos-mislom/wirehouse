@@ -21,6 +21,7 @@ import {
   changeMaintenanceTask,
 } from "../domain/maintenance-progress.js";
 import { maintenanceReportFile } from "../services/maintenance-report.js";
+import { submitReadingWithPhoto } from "../services/reading-photo-upload.js";
 export function createBusinessWorkflowRoutes({
   db,
   requireAuth,
@@ -28,6 +29,8 @@ export function createBusinessWorkflowRoutes({
   json,
   notifyTicketEvent,
   notifyReadingEvent,
+  fileStorage,
+  sanitizeFilename,
 }) {
   return async (request, response, url) => {
     const path = url.pathname,
@@ -160,6 +163,12 @@ export function createBusinessWorkflowRoutes({
       }
       if (method === "POST") {
         const body = await parseJsonBody(request);
+        if (path === "/api/readings/submissions/with-photo") {
+          const item = await submitReadingWithPhoto({ db, actor, body, fileStorage,
+            sanitizeFilename, notifyReadingEvent });
+          ok(response, { item });
+          return true;
+        }
         const fn =
           path === "/api/readings/periods"
             ? () => saveReadingPeriod(db, actor, body)

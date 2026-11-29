@@ -583,6 +583,29 @@
   .ticket-filter-bar .filter-bar-controls > .ticket-status-filter {
     min-width: 0;
   }
+  /* The shared phone row reserves space for one icon. This register also
+     contains a view switch, so keep the full search above its controls. */
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) > .filter-bar-controls {
+    display: contents;
+  }
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-actions) > .filter-bar-controls > .filter-search:first-child {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding-inline-end: 0;
+  }
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) > .filter-bar-actions {
+    position: static;
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) > .filter-bar-controls > .ticket-status-filter {
+    grid-column: 1;
+    grid-row: 2;
+  }
   .ticket-record-heading {
     gap: 8px;
   }

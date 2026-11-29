@@ -7,7 +7,7 @@ import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
 import { openDatabase } from "../../apps/api/src/persistence/database.js";
 import { attachRealtime } from "../../apps/api/src/realtime/server.js";
-import { createToken } from "../../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "../session-fixtures.mjs";
 test("Slow authentication storage asks for reconnect without invalidating a valid user session", async (t) => {
   const f = fixture();
   t.after(f.cleanup);
@@ -15,10 +15,10 @@ test("Slow authentication storage asks for reconnect without invalidating a vali
   t.after(pg.cleanup);
   const db = await openDatabase({ databaseUrl: pg.url });
   t.after(() => db.close());
-  const original = db.realtimeIdentity;
-  db.realtimeIdentity = async (id) => {
+  const original = db.authFindSession;
+  db.authFindSession = async (reference) => {
     await new Promise((r) => setTimeout(r, 200));
-    return original(id);
+    return original(reference);
   };
   const server = http.createServer();
   const realtime = attachRealtime(server, {
@@ -50,5 +50,5 @@ test("Slow authentication storage asks for reconnect without invalidating a vali
   const [code] = await once(ws, "close");
   assert.equal(code, 1013);
   await new Promise((r) => setTimeout(r, 250));
-  db.realtimeIdentity = original;
+  db.authFindSession = original;
 });

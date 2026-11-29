@@ -10,6 +10,10 @@ import {
   requireNumber,
 } from "../../../packages/contracts/src/domain.js";
 import { hashPassword } from "./auth.js";
+import {validateMeterValue,meterConsumption} from "./domain/meter-specifications.js";
+import { meterReadingBaseline } from "./domain/meter-baseline.js";
+import { canReadAnnouncement, validateAnnouncementFilters } from './domain/announcements.js';
+import {equipmentHierarchy,equipmentCoversUnit,resolveEquipmentLocation} from './domain/equipment-hierarchy.js';
 import {
   permissionsFor,
   rolePermissions,
@@ -138,7 +142,7 @@ export function validateTicketLinks(db, user, payload, previous = null) {
         ? record.unit_id !== unit.id ||
           (tenantId && record.tenant_id !== tenantId)
         : record.propertyId !== unit.property_id ||
-          (record.unitId && record.unitId !== unit.id))
+          (collection==='equipment'?!equipmentCoversUnit(db,record,unit):(record.unitId && record.unitId !== unit.id)))
     )
       throw new Error("Связанная сущность не относится к помещению заявки");
   }
@@ -405,8 +409,8 @@ export function saveOperation(db, user, kind, recordId, body) {
     updatedAt: now(),
   };
   if (["equipment", "plans"].includes(kind)) {
-    checkUnit(db, user, input.unitId, propertyId);
-    record.unitId = input.unitId;
+    if(kind==='equipment')Object.assign(record,resolveEquipmentLocation(db,user,input,existing));
+    else {checkUnit(db, user, input.unitId, propertyId);record.unitId = input.unitId;}
     record.responsibleId = responsible(db, propertyId, input.responsibleId);
   }
   if (kind === "floorplans") {
@@ -468,9 +472,9 @@ export function saveOperation(db, user, kind, recordId, body) {
         if (
           !equipment ||
           equipment.propertyId !== propertyId ||
-          (shape.unitId && equipment.unitId !== shape.unitId) ||
-          (floor && db.requireUnit(equipment.unitId).floor_id !== floor.id) ||
-          !unitInBuilding(db.requireUnit(equipment.unitId))
+          (shape.unitId && !equipmentCoversUnit(db,equipment,db.requireUnit(shape.unitId))) ||
+          (floor && (!equipment.unitId||db.requireUnit(equipment.unitId).floor_id !== floor.id)) ||
+          (equipment.unitId?!unitInBuilding(db.requireUnit(equipment.unitId)):(buildingId&&db.getById('equipment_zones',equipment.zoneId)?.buildingId!==buildingId))
         )
           throw new Error("Оборудование недоступно на плане");
       }
@@ -521,7 +525,7 @@ export function saveOperation(db, user, kind, recordId, body) {
       throw new Error("Некорректный статус оборудования");
     if (
       existing &&
-      existing.unitId !== record.unitId &&
+      (existing.unitId !== record.unitId || (existing.zoneId??null)!==record.zoneId) &&
       (db.data.maintenance_plans.some((p) => p.equipmentId === record.id) ||
         db.data.tickets.some((t) => t.equipment_id === record.id))
     )
@@ -624,7 +628,7 @@ export function saveOperation(db, user, kind, recordId, body) {
     if (
       input.equipmentId &&
       (!equipment ||
-        equipment.unitId !== record.unitId ||
+        !equipmentCoversUnit(db,equipment,db.requireUnit(record.unitId)) ||
         equipment.status === "retired")
     )
       throw new Error("Оборудование недоступно в помещении");
@@ -685,6 +689,15 @@ export function saveOperation(db, user, kind, recordId, body) {
       record.initialValue !== existing.initialValue
     )
       throw new Error("Начальное показание уже использовано");
+    const coefficient=requireNumber(input.coefficient??1,"Коэффициент",Number.MIN_VALUE,1000000);
+    const meterLinks=existing?db.data.external_links.filter((l)=>l.entityType==="meters"&&l.localId===existing.id):[];
+    if(existing&&coefficient!==(existing.coefficient??1)&&meterLinks.length&&!meterLinks.some((l)=>l.sourceId===user.accountingSourceId&&l.syncMode!=="reference"))throw Object.assign(new Error("Коэффициент связанного прибора изменяют в 1С"),{status:409,code:"METER_NATIVE_SPECIFICATION_REQUIRED"});
+    const digits=input.digits??12,decimalPlaces=input.decimalPlaces??10;
+    if(!Number.isInteger(digits)||digits<1||digits>12||!Number.isInteger(decimalPlaces)||decimalPlaces<0||decimalPlaces>10)throw new Error("Проверьте разрядность и число знаков после запятой");
+    Object.assign(record,{coefficient,digits,decimalPlaces,commissionedOn:input.commissionedOn?requireDate(input.commissionedOn,"Дата ввода"):null,maxConsumption:input.maxConsumption==null?null:requireNumber(input.maxConsumption,"Порог расхода",Number.MIN_VALUE,1e12)});
+    validateMeterValue(record,record.initialValue);
+    const earliestReading=db.data.resource_readings.filter((r)=>r.meterId===record.id).sort((a,b)=>a.period.localeCompare(b.period))[0];
+    if(record.commissionedOn&&earliestReading&&record.commissionedOn.slice(0,7)>earliestReading.period)throw new Error("Дата ввода не может быть позже первого принятого показания");
     if (
       existing &&
       meterRegistration(db, record.id) &&
@@ -706,6 +719,10 @@ export function saveOperation(db, user, kind, recordId, body) {
       expiresAt: input.expiresAt
         ? requireDate(input.expiresAt, "Срок публикации")
         : null,
+      filters: validateAnnouncementFilters(db,user,propertyId,input.filters),
+      recipientIds: existing?.recipientIds ?? null,
+      publicationRevision: existing?.publicationRevision ?? 0,
+      publishedAt: existing?.publishedAt ?? null,
     });
     if (
       !["info", "warning", "critical", "success"].includes(record.tone) ||
@@ -786,14 +803,12 @@ export function postAcceptedReading(db, user, submissionId) {
   const period = text(body.period, "Период", true);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || period > today().slice(0, 7))
     throw new Error("Укажите текущий или прошедший месяц");
-  const readings = db.data.resource_readings
-    .filter((r) => r.meterId === meterId)
-    .sort((a, b) => b.period.localeCompare(a.period));
-  if (readings[0] && readings[0].period >= period)
+  const baseline = meterReadingBaseline(db, meter);
+  if (baseline.period >= period)
     throw new Error("Показание этого или более позднего периода уже внесено");
-  const previous = readings[0]?.value ?? meter.initialValue;
+  const previous = baseline.value;
   const value = requireNumber(body.value, "Показание", previous);
-  const consumption = Math.round((value - previous) * 1000) / 1000;
+  const consumption = meterConsumption(meter,value,previous);
   const accountingMaster = Boolean(submission.sourceId);
   const total = accountingMaster
     ? 0
@@ -849,6 +864,8 @@ export function postAcceptedReading(db, user, submissionId) {
     previous,
     value,
     consumption,
+    coefficient:meter.coefficient??1,
+    rawConsumption:Math.round((value-previous)*1e10)/1e10,
     tariff: accountingMaster ? 0 : meter.tariff,
     amount: total,
     allocations,
@@ -900,6 +917,8 @@ export function getOperations(db, user) {
   const staff = user.role !== "tenant";
   const manager = ["admin", "manager"].includes(user.role);
   const result = {};
+  const hierarchy=staff?equipmentHierarchy(db,user):{zones:[],systems:[]};
+  result.zones=hierarchy.zones;result.systems=hierarchy.systems;
   for (const [key, collection] of Object.entries(collections)) {
     let rows = db.data[collection].filter(
       (r) =>
@@ -908,6 +927,7 @@ export function getOperations(db, user) {
           contextCan(db, user, "workspace.read", "units", r.unitId)),
     );
     if (!staff && !["services", "news"].includes(key)) rows = [];
+    if(key==='equipment')rows=rows.filter((r)=>contextCan(db,user,'workspace.read','equipment',r.id)).map((r)=>({...r,servedUnitIds:db.data.units.filter((u)=>equipmentCoversUnit(db,r,u)&&contextCan(db,user,'workspace.read','units',u.id)).map((u)=>u.id)}));
     if (key === "expenses")
       rows = rows.filter(
         (r) =>
@@ -915,14 +935,10 @@ export function getOperations(db, user) {
           contextCan(db, user, "finance.read", "properties", r.propertyId),
       );
     if (key === "news")
-      rows = rows.filter(
-        (r) =>
-          manager ||
-          (r.published &&
-            (!r.expiresAt || r.expiresAt >= today()) &&
-            (r.audience === "all" ||
-              r.audience === (staff ? "staff" : "tenants"))),
-      );
+      rows = rows.filter((r)=>canReadAnnouncement(db,user,r)).map((r)=>{
+        if(manager && contextCan(db,user,'news.write','properties',r.propertyId))return r;
+        const {recipientIds,filters,...visible}=r;return visible;
+      });
     if (key === "services" && !manager) rows = rows.filter((r) => r.active);
     if (key === "meters")
       rows = rows.map((meter) => meterIntegration(db, meter));

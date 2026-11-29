@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import type { z } from "zod";
+import type { initialTicketPhoto } from "../../../../packages/contracts/src/ticket-catalog";
 import { isMobileApp, mobileAllowsPhoneLogin } from "../mobile-product";
 import { initialRoute } from "../navigation";
 import { parseOperationsRoute } from "../shared/operations-route";
@@ -86,6 +88,7 @@ export function useWorkspaceState() {
     id: string;
     requestId: string;
   } | null>(null);
+  const [announcementNotification,setAnnouncementNotification]=useState<{id:string;requestId:string}|null>(null);
   const [ticketNotification, setTicketNotification] = useState<{
     id: string;
     view: "work" | "discussion";
@@ -132,7 +135,7 @@ export function useWorkspaceState() {
   );
   const [tenantOtpRequested, setTenantOtpRequested] = useState(false);
   const [staffAuthStep, setStaffAuthStep] = useState<
-    "password" | "mfa" | "reset-request" | "reset-confirm"
+    "password" | "mfa" | "mfa-enroll" | "reset-request" | "reset-confirm"
   >("password");
   const [mfaToken, setMfaToken] = useState("");
   const [notice, setNotice] = useState("");
@@ -219,13 +222,31 @@ export function useWorkspaceState() {
     deposit: "0",
     indexationPct: "0",
   });
-  const [ticketForm, setTicketForm] = useState({
+  const [ticketForm, setTicketForm] = useState<{
+    unitId: string; category: string; priority: string; title: string; description: string;
+    ticketTypeId: string | null;
+    customFields: Record<string, string | number | boolean | null>;
+    preferredVisit: { from: string; to: string } | null;
+    initialComment: string;
+    initialPhotos: z.infer<typeof initialTicketPhoto>[];
+    equipmentId: string | null; serviceId: string | null;
+    sourceChannel?: string;
+  }>({
     unitId: "",
     category: "maintenance",
     priority: "medium",
     title: "",
     description: "",
+    ticketTypeId: null,
+    customFields: {},
+    preferredVisit: null,
+    initialComment: "",
+    initialPhotos: [],
+    equipmentId: null,
+    serviceId: null,
+    sourceChannel: 'web',
   });
+  const [ticketPhotoPending, setTicketPhotoPending] = useState(false);
   const [commentForm, setCommentForm] = useState<{
     content: string;
     audience: "internal" | "client";
@@ -348,6 +369,7 @@ export function useWorkspaceState() {
     setAccountingNotification,
     documentNotification,
     setDocumentNotification,
+    announcementNotification,setAnnouncementNotification,
     ticketNotification,
     setTicketNotification,
     ticketFrom,
@@ -446,6 +468,8 @@ export function useWorkspaceState() {
     setLeaseForm,
     ticketForm,
     setTicketForm,
+    ticketPhotoPending,
+    setTicketPhotoPending,
     commentForm,
     setCommentForm,
     tenantNoteForm,

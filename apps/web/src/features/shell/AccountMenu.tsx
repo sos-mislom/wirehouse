@@ -4,6 +4,9 @@ import { Button, IconButton } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { RoleAvatar } from "../../ui/RoleAvatar";
 import { NotificationList } from "../dashboard/NotificationList";
+import { NotificationSettingsControls } from "../dashboard/NotificationSettings";
+import { SessionManager } from "../auth/SessionManager";
+import { sessionIdentity } from "../../platform/session-identity";
 import { NavigationIcon } from "./NavigationIcon";
 import "./account-menu.css";
 
@@ -32,7 +35,8 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
     setOpen(false);
     setSheet(null);
   };
-  useEffect(close, [session.token, closeRequest]);
+  // Routine credential renewal must not close a sheet and discard its draft.
+  useEffect(close, [sessionIdentity(session.token), closeRequest]);
   useEffect(() => {
     if (mobileNavOpen) close();
   }, [mobileNavOpen]);
@@ -112,6 +116,8 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
                   <small>{t.roles[session.user.role]}</small>
                 </div>
               </div>
+              <NotificationSettingsControls profile />
+              <SessionManager />
               {isManagerShell && (
                 <Button
                   className="account-profile-action"

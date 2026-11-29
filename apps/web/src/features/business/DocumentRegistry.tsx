@@ -6,6 +6,8 @@ import { hasPermission } from "../../../../../packages/contracts/src/permissions
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { Button, IconButton, Input, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
+import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
+import { sessionIdentity } from "../../platform/session-identity";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { DocumentTemplateLibrary } from "./DocumentTemplateLibrary";
 import "./document-registry.css";
@@ -18,6 +20,7 @@ import {
   uploadDocument,
   useResource,
 } from "./shared";
+import { DocumentVersions } from "./DocumentVersions";
 const entities = {
   properties: "Объект",
   buildings: "Корпус / строение",
@@ -27,6 +30,7 @@ const entities = {
   personal_accounts: "Лицевой счет",
   tickets: "Заявка",
   meters: "Прибор учета",
+  maintenance_plans: "ППР",
 };
 const categories = {
   contract: "Договор",
@@ -46,13 +50,22 @@ const categoryLabels = {
 export function DocumentRegistry({
   entityType,
   entityId,
+  targetDocumentId,
+  targetRequestId,
+  targetOnly = false,
+  onTargetClose,
 }: {
   entityType?: keyof typeof entities;
   entityId?: string;
+  targetDocumentId?: string;
+  targetRequestId?: string;
+  targetOnly?: boolean;
+  onTargetClose?: () => void;
 }) {
   const { session, overview, operations, tickets } = useWorkspace(),
     { token, user } = session;
-  const path =
+  const transfer = useFileTransfer(`${sessionIdentity(token)}/documents`);
+  const path = targetOnly && targetDocumentId ? `/api/documents/${targetDocumentId}` :
     "/api/documents" +
     (entityType ? `?entityType=${entityType}&entityId=${entityId}` : "");
   const resource = useResource<{ items: EntityDocument[] }>(token, path, {
@@ -66,7 +79,8 @@ export function DocumentRegistry({
     });
   const structure = useResource<{
     buildings: { id: string; propertyId: string; name: string }[];
-  }>(token, "/api/documents/contexts", { buildings: [] });
+    maintenancePlans: {id:string;propertyId:string;name:string}[];
+  }>(token, "/api/documents/contexts", { buildings: [],maintenancePlans:[] });
   const [category, setCategory] = useState(""),
     [type, setType] = useState<keyof typeof entities>(
       entityType ?? "properties",
@@ -84,7 +98,7 @@ export function DocumentRegistry({
     setLinks(entityType && entityId ? [{ entityType, entityId }] : []);
   };
   const choices = (kind: keyof typeof entities) =>
-    kind === "properties"
+    kind === "maintenance_plans" ? structure.data.maintenancePlans.map((r)=>({id:r.id,label:r.name})) : kind === "properties"
       ? overview.properties.map((r) => ({ id: r.id, label: r.name }))
       : kind === "buildings"
         ? structure.data.buildings.map((r) => ({
@@ -121,7 +135,11 @@ export function DocumentRegistry({
     entityId: string;
   }) =>
     `${entities[l.entityType]} · ${choices(l.entityType).find((r) => r.id === l.entityId)?.label ?? l.entityId}`;
-  const doc = resource.data.items.find((d) => d.id === selected);
+  const doc = resource.data.items.find((d) => d.id === (targetDocumentId ?? selected));
+  const closeDocument = () => {
+    setSelected("");
+    onTargetClose?.();
+  };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget,
@@ -129,12 +147,44 @@ export function DocumentRegistry({
       file = v.get("file");
     if (!(file instanceof File) || !file.size) return;
     void resource.run(async () => {
-      await uploadDocument(token, file, links, String(v.get("category")));
+      await transfer.track((progress) => uploadDocument(token, file, links, String(v.get("category")), progress));
       form.reset();
       setDirty(false);
       setAdding(false);
     }, "Документ добавлен");
   };
+  const documentPanel = doc ? (
+    <SidePanel key={targetRequestId ?? doc.id} title={doc.name} onClose={closeDocument}
+      placement={targetOnly ? "bottom" : undefined}>
+      <Feedback {...resource} />
+      <p>{doc.links.map(linkLabel).join("; ")}</p>
+      <p className="field-hint">
+        {doc.source==="one_c" ? "1С" : "Склад Контур"} · Версия {doc.sourceVersion??doc.version??1} · {doc.accessLevel==="staff" ? "Сотрудникам" : "По правам записи"} · {" "}
+        {doc.sizeBytes ? `${(doc.sizeBytes / 1024).toFixed(1)} КБ · ` : ""}
+        {date(doc.createdAt)}
+      </p>
+      {(doc.capturedAt||doc.captureLocalTime)&&<p className="field-hint">Снято: {doc.capturedAt?new Date(doc.capturedAt).toLocaleString("ru-RU"):doc.captureLocalTime?.replace("T"," ")}</p>}
+      <div className="mvp-actions">
+        {/^(application\/pdf|image\/(jpeg|png|webp))$/.test(doc.mimeType) && (
+          <IconButton label="Открыть файл" busy={resource.busy}
+            onClick={() => void resource.run(() => openDocument(token, doc.id), "")}>
+            <ActionIcon name="document" />
+          </IconButton>
+        )}
+        <IconButton label="Скачать файл" busy={resource.busy}
+          onClick={() => void resource.run(() => downloadDocument(token, doc.id, doc.name), "Файл скачан")}>
+          <ActionIcon name="download" />
+        </IconButton>
+      </div>
+      <DocumentVersions token={token} document={doc} canWrite={hasPermission(user,"documents.write")} onUpdated={async(document)=>{await resource.load();setSelected(document.id);if(targetOnly)onTargetClose?.();}} />
+    </SidePanel>
+  ) : targetOnly ? (
+    <SidePanel title="Документ" onClose={closeDocument} placement="bottom">
+      {resource.loading ? <p role="status">Загрузка документа…</p> :
+        <Feedback error={resource.error || "Документ недоступен. Возможно, изменились права доступа."} />}
+    </SidePanel>
+  ) : null;
+  if (targetOnly) return documentPanel;
   return (
     <div className="business-stack">
       <Feedback {...resource} />
@@ -174,7 +224,7 @@ export function DocumentRegistry({
             rows={resource.data.items.filter(
               (d) => !category || d.category === category,
             )}
-            searchText={(d) => `${d.name} ${d.links.map(linkLabel).join(" ")}`}
+            searchText={(d) => `${d.name} ${d.source==="one_c"?"1С":"Склад Контур"} ${d.version??1} ${d.accessLevel==="staff"?"Сотрудникам":""} ${d.links.map(linkLabel).join(" ")}`}
             selectedId={selected}
             onSelect={(d) => setSelected(d.id)}
             columns={[
@@ -196,6 +246,9 @@ export function DocumentRegistry({
                 label: "Связи",
                 render: (d) =>
                   d.links.map((l) => <small key={l.id}>{linkLabel(l)}</small>),
+              },
+              {
+                key:"version",label:"Источник / версия",render:(d)=><span>{d.source==="one_c"?"1С":"Склад Контур"} · {d.version??1}</span>, optional:true,
               },
               {
                 key: "date",
@@ -228,42 +281,7 @@ export function DocumentRegistry({
           />
         </>
       )}
-      {doc && (
-        <SidePanel title={doc.name} onClose={() => setSelected("")}>
-          <p>{doc.links.map(linkLabel).join("; ")}</p>
-          <p className="field-hint">
-            {doc.sizeBytes ? `${(doc.sizeBytes / 1024).toFixed(1)} КБ · ` : ""}
-            {date(doc.createdAt)}
-          </p>
-          <div className="mvp-actions">
-            {/^(application\/pdf|image\/(jpeg|png|webp))$/.test(
-              doc.mimeType,
-            ) && (
-              <IconButton
-                label="Открыть файл"
-                busy={resource.busy}
-                onClick={() =>
-                  void resource.run(() => openDocument(token, doc.id), "")
-                }
-              >
-                <ActionIcon name="document" />
-              </IconButton>
-            )}
-            <IconButton
-              label="Скачать файл"
-              busy={resource.busy}
-              onClick={() =>
-                void resource.run(
-                  () => downloadDocument(token, doc.id, doc.name),
-                  "Файл скачан",
-                )
-              }
-            >
-              <ActionIcon name="download" />
-            </IconButton>
-          </div>
-        </SidePanel>
-      )}
+      {documentPanel}
       {hasPermission(user, "documents.write") && adding && (
         <SidePanel
           title="Добавить документ"
@@ -357,13 +375,14 @@ export function DocumentRegistry({
                 accept=".pdf,.docx,.xlsx,.txt,.dxf,image/jpeg,image/png,image/webp"
               />
             </label>
+            <FileTransferProgress state={transfer.state} />
             <Button
               type="submit"
               variant="primary"
               busy={resource.busy}
               disabled={!links.length}
             >
-              Добавить документ
+              {transfer.state?.stage === "failed" ? "Повторить отправку" : "Добавить документ"}
             </Button>
           </form>
         </SidePanel>

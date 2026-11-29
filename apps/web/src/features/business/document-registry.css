@@ -2,3 +2,10 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.document-version-history{margin-top:24px;padding-top:20px;border-top:1px solid var(--border-color,#e5e7eb)}
+.document-version-list{list-style:none;padding:0;margin:12px 0 20px}
+.document-version-list li{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border-color,#e5e7eb)}
+.document-version-list small{display:block;margin-top:4px;color:var(--text-muted,#687078)}
+.document-version-list p{margin:8px 0 0;overflow-wrap:anywhere}
+.document-version-form{display:grid;gap:16px}
+.document-version-form label{display:grid;gap:8px}

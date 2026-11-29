@@ -7,6 +7,7 @@ import {
   dispatchRuleInput,
 } from "../../../../packages/contracts/src/business-workflows.ts";
 import { parseDto } from "../http/body.js";
+import { synchronizeTicketTypeDispatch } from "./ticket-catalog.js";
 
 export function dispatchWorkspace(db, actor) {
   const allowed = (id) =>
@@ -77,6 +78,7 @@ export function saveDispatch(db, actor, kind, id, input) {
   };
   if (current) Object.assign(current, row);
   else db.data[table].push(row);
+  if (kind === "rules") synchronizeTicketTypeDispatch(db, row);
   return row;
 }
 export function routeTicket(db, ticket, w) {
@@ -86,8 +88,9 @@ export function routeTicket(db, ticket, w) {
       r.propertyId === ticket.property_id &&
       r.category === ticket.category,
   );
-  w.teamId = rule?.teamId ?? null;
-  w.reviewerId = rule?.reviewerId ?? null;
+  const policy = ticket.ticket_type_snapshot;
+  w.teamId = policy ? policy.teamId : (rule?.teamId ?? null);
+  w.reviewerId = policy ? policy.reviewerId : (rule?.reviewerId ?? null);
   validateDispatchAssignment(db, ticket, w);
 }
 export function validateDispatchAssignment(db, ticket, w) {

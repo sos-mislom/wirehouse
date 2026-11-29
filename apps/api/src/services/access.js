@@ -1,15 +1,17 @@
 import { canSeeProperty, contextCan } from "../domain/context-access.js";
 import { execFileSync } from "node:child_process";
-import { verifyToken } from "../auth.js";
 import { config } from "../config.js";
 import { hasPermission } from "../../../../packages/contracts/src/permissions.ts";
 import { routePermission } from "./permissions.js";
+import {fileScanReadiness} from "./file-scanner.js";
 export function createAccessService({
   db,
   fileStorage,
   buildScopedCollections,
   getScopedLease,
+  authSessions,
 }) {
+  const requestActors = new WeakMap();
   const json = (response, status, body) => {
     if (status >= 400 && !body.code) {
       const codes = {
@@ -28,9 +30,10 @@ export function createAccessService({
     }
     response.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Origin":
+        response.getHeader?.("Access-Control-Allow-Origin") ?? "*",
       "Access-Control-Allow-Headers":
-        "Content-Type, Authorization, Idempotency-Key",
+        "Content-Type, Authorization, Idempotency-Key, X-CSRF-Token",
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     });
     response.end(JSON.stringify(body));
@@ -82,16 +85,12 @@ export function createAccessService({
     return header.slice("Bearer ".length);
   };
 
-  const authenticate = (request) => {
-    const token = getBearerToken(request);
-    const payload = verifyToken(token, config.jwtSecret);
-    if (!payload) {
-      return null;
-    }
-
-    const user = db.getUserById(payload.sub);
-    return user?.is_active === 1 ? user : null;
-  };
+  const prepareAuthentication = async (request) =>
+    requestActors.set(
+      request,
+      await authSessions.authenticateAccess(getBearerToken(request)),
+    );
+  const authenticate = (request) => requestActors.get(request) ?? null;
 
   const requireAuth = (request, response) => {
     const user = authenticate(request);
@@ -127,6 +126,7 @@ export function createAccessService({
   };
 
   const buildSystemReadiness = async () => {
+    const scanner=await fileScanReadiness();
     const storage = await safeCheck(() => fileStorage.check());
     const database = await safeCheck(async () => {
       await db.health();
@@ -164,6 +164,7 @@ export function createAccessService({
       smtp: Boolean(config.smtpHost),
     };
     const checks = [
+      {id:"file-scanner",label:"Проверка файлов",...scanner},
       {
         id: "database",
         label: "PostgreSQL",
@@ -336,6 +337,7 @@ export function createAccessService({
     safeCheck,
     getBearerToken,
     authenticate,
+    prepareAuthentication,
     requireAuth,
     requirePortfolioWriteAccess,
     buildSystemReadiness,

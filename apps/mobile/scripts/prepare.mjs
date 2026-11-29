@@ -131,6 +131,7 @@ execFileSync(
       VITE_WAREHOUSE_MOBILE_ROLES: roles.join(","),
       VITE_WAREHOUSE_PUSH: pushPlatforms.join(","),
       VITE_WAREHOUSE_API_BASE_URL: api.origin,
+      VITE_WAREHOUSE_RELEASE_VERSION: version,
     },
   },
 );

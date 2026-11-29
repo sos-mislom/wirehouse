@@ -45,8 +45,8 @@ export function OperationCard({
       ? { entityType: "equipment" as const, entityId: row.id }
       : tab === "meters"
         ? { entityType: "meters" as const, entityId: row.id }
-        : tab === "plans"
-          ? { entityType: "properties" as const, entityId: row.propertyId }
+          : tab === "plans"
+            ? { entityType: "maintenance_plans" as const, entityId: row.id }
           : null;
   return (
     <article className="operation-card" key={row.id}>
@@ -116,14 +116,15 @@ export function OperationCard({
                     {row.type} · {row.serialNumber || "Без номера"} ·{" "}
                     {statusNames[row.status]}
                   </p>
-                  <Button
+                  {row.unitId?<Button
                     variant="text"
                     type="button"
                     className="text-button"
                     onClick={() => onUnit(row.unitId)}
                   >
                     Помещение {unitName(row.unitId)}
-                  </Button>
+                  </Button>:<p>Зона: {data.zones?.find((z)=>z.id===row.zoneId)?.name??'—'}</p>}
+                  <p>Система: {data.systems?.find((s)=>s.id===row.systemId)?.name??'Не назначена'}</p>
                   <p>
                     Гарантия до {date(row.warrantyUntil)} · {currency(row.cost)}
                   </p>
@@ -307,6 +308,7 @@ export function OperationCard({
                 {data.users.find((u) => u.id === row.responsibleId)?.fullName ||
                   "Не назначен"}
               </p>
+                <p>Коэффициент {row.coefficient??1} · Разрядность {row.digits??12}, дробных знаков {row.decimalPlaces??10}{row.commissionedOn?` · Введён ${new Date(row.commissionedOn).toLocaleDateString("ru-RU")}`:""}</p>
               <Button
                 variant="secondary"
                 type="button"

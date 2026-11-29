@@ -16,6 +16,7 @@ import "./workspace.css";
 import { StructureWorkspace } from "../platform/StructureWorkspace";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { BuildingPlanCard } from "../platform/plans/viewer/BuildingPlanCard";
+import {PropertySearch} from './PropertySearch';
 export function ManagerObjects() {
   const {
     session,
@@ -69,8 +70,9 @@ export function ManagerObjects() {
         <div>
           <h2>{managerUi.titles.objects}</h2>
         </div>
-        {canManagePortfolio && (
           <WorkspaceHeaderActions>
+            <PropertySearch token={session.token} properties={propertyOperations} onSelect={(id)=>handleManagerPropertySelect(id,'objects')}/>
+            {canManagePortfolio && <>
             <IconButton
               label={locale === "ru" ? "Запустить объект" : "Launch property"}
               variant="primary"
@@ -90,8 +92,8 @@ export function ManagerObjects() {
             >
               <ActionIcon name="plus" />
             </IconButton>
+            </>}
           </WorkspaceHeaderActions>
-        )}
       </div>
 
       <div className="workspace-context-row">

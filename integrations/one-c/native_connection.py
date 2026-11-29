@@ -159,10 +159,15 @@ class ConnectionHandle:
         self.close()
 
 
-def connect_native(expected_connection_string, mode="attach", *, client=None, process_list=None, session_id=None):
+def connect_native(expected_connection_string, mode="attach", *, client=None, process_list=None, session_id=None, legacy_task_probe=None):
     normalize_infobase_identity(expected_connection_string)
     if mode not in {"attach", "batch"}:
         raise NativeConnectionError("NATIVE_CONNECTION_MODE_INVALID")
+    from legacy_watcher import assert_legacy_watcher_retired, LegacyWatcherError
+    try:
+        assert_legacy_watcher_retired(legacy_task_probe)
+    except LegacyWatcherError as error:
+        raise NativeConnectionError(str(error)) from None
     if client is None:
         try:
             import win32com.client as client
@@ -181,7 +186,10 @@ def connect_native(expected_connection_string, mode="attach", *, client=None, pr
     try:
         assert_batch_session_available(list_processes(), session)
         # Recheck immediately before the only permitted fresh native connection.
+        assert_legacy_watcher_retired(legacy_task_probe)
         assert_batch_session_available(list_processes(), session)
+    except LegacyWatcherError as error:
+        raise NativeConnectionError(str(error)) from None
     except NativeConnectionError:
         raise
     except Exception:

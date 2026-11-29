@@ -14,7 +14,7 @@ export function uploadJson(
       if (settled) return;
       settled = true;
       init.signal?.removeEventListener("abort", abort);
-      result();
+      try { result(); } catch (error) { reject(error); }
     };
     const abort = () => {
       xhr.abort();

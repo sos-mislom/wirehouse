@@ -1,0 +1,31 @@
+.auth-sessions-controls,
+.auth-sessions-controls .mvp-list {
+  display: grid;
+  gap: 16px;
+}
+.auth-session-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.auth-session-card h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.auth-session-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.auth-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.auth-session-actions .ui-button {
+  min-height: 44px;
+}

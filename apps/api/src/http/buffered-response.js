@@ -5,7 +5,21 @@ export function bufferedResponse(response) {
   let headers = {};
   let body;
   let ended = false;
+  const setHeader = (name, value) => {
+    const previous = Object.keys(headers).find(
+      (key) => key.toLowerCase() === name.toLowerCase(),
+    );
+    if (previous) delete headers[previous];
+    headers[name] = value;
+  };
   return {
+    setHeader,
+    getHeader(name) {
+      const key = Object.keys(headers).find(
+        (key) => key.toLowerCase() === name.toLowerCase(),
+      );
+      return key ? headers[key] : undefined;
+    },
     get statusCode() {
       return status;
     },
@@ -20,7 +34,8 @@ export function bufferedResponse(response) {
     },
     writeHead(code, fields = {}) {
       status = code;
-      headers = fields;
+      for (const [name, value] of Object.entries(fields))
+        setHeader(name, value);
     },
     end(value) {
       if (ended) throw new Error("Response already completed");

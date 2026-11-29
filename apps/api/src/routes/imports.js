@@ -1,4 +1,5 @@
 import { parseJsonBody } from "../http/body.js";
+import {validateUploadedFile} from "../services/file-scanner.js";
 export function createImportsRoutes({
   requireAuth,
   forbidden,
@@ -80,6 +81,7 @@ export function createImportsRoutes({
       }
 
       try {
+        await validateUploadedFile({content,fileName:body.fileName});
         if (
           !Boolean(body.dryRun) &&
           user.role === "manager" &&

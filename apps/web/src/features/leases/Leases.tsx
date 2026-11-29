@@ -28,6 +28,7 @@ export function Leases() {
   const {
     isTenant,
     readingNotification,
+    accountingNotification,
     operations,
     session,
     t,
@@ -56,6 +57,9 @@ export function Leases() {
   useEffect(() => {
     if (readingNotification) setRentalTab("readings");
   }, [readingNotification?.requestId]);
+  useEffect(() => {
+    if (accountingNotification) setRentalTab("accounts");
+  }, [accountingNotification?.requestId]);
   const closeProof = () => {
     setProofOpen(false);
     setPaymentProofForm((current) => ({

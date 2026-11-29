@@ -9,6 +9,7 @@ import { useWorkspaceContext } from "../../app/WorkspaceContext";
 import { Button, Input } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { LoginSitePlan } from "./LoginSitePlan";
+import { getAccessToken } from "../../api/session";
 export function LoginPage() {
   const {
     session,
@@ -44,6 +45,7 @@ export function LoginPage() {
     tenantForm,
     setNotice,
     hydrateSession,
+    totpSetup,
   } = useWorkspaceContext();
 
   return (
@@ -101,14 +103,8 @@ export function LoginPage() {
             {error}
           </div>
         ) : null}
-        {error && window.localStorage.getItem("warehouse-platform-token") && (
-          <Button
-            onClick={() =>
-              void hydrateSession(
-                window.localStorage.getItem("warehouse-platform-token")!,
-              )
-            }
-          >
+        {error && getAccessToken() && (
+          <Button onClick={() => void hydrateSession(getAccessToken()!)}>
             Повторить подключение
           </Button>
         )}
@@ -170,12 +166,35 @@ export function LoginPage() {
               </form>
             ) : null}
 
-            {staffAuthStep === "mfa" ? (
+            {staffAuthStep === "mfa" || staffAuthStep === "mfa-enroll" ? (
               <form className="auth-form" onSubmit={handleStaffMfaVerify}>
+                {staffAuthStep === "mfa-enroll" && totpSetup ? (
+                  <>
+                    <h2>Защитите вход администратора</h2>
+                    <p className="auth-inline-copy">
+                      Добавьте этот ключ в приложение для одноразовых кодов и
+                      введите полученный шестизначный код.
+                    </p>
+                    <label>
+                      <span>Ключ настройки</span>
+                      <Input
+                        readOnly
+                        value={totpSetup.secret}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                    </label>
+                    <a href={totpSetup.otpauthUrl}>
+                      Открыть приложение для кодов
+                    </a>
+                  </>
+                ) : null}
                 <label>
                   <span>{t.auth.mfaCode}</span>
                   <Input
                     inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    required
                     name="code"
                     onChange={handleFieldChange(setStaffMfaForm)}
                     value={staffMfaForm.code}

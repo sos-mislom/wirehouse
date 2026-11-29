@@ -65,7 +65,7 @@ export function entityContext(db, type, id) {
         db.data.ticket_workflows.find((w) => w.ticketId === row.id)
           ?.accountId ?? null,
     };
-  if (["equipment", "meters", "maintenance_plans"].includes(type))
+  if (["equipment", "meters", "maintenance_plans",'equipment_zones','engineering_systems'].includes(type))
     return {
       propertyId: row.propertyId,
       unitId: row.unitId ?? null,

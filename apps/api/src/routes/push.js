@@ -15,6 +15,7 @@ export function createPushRoutes({ db, requireAuth, ok }) {
         token: body.token,
         userId: user.id,
         platform: body.platform,
+        authSessionId:user.authSessionId,
       });
     else await db.removePushDevice({ token: body.token, userId: user.id });
     ok(response, { ok: true });

@@ -1,12 +1,14 @@
 import { type FormEvent } from "react";
 import { apiRequest } from "../../api/client";
 import { clearSessionToken } from "../../platform/native";
-import { disablePush } from "../../platform/push";
 import {
-  discardCommands,
-  outboxStatus,
-  tokenOwner,
-} from "../../platform/outbox";
+  acceptAuthentication,
+  authClientDescriptor,
+  signOutAuthentication,
+  waitForAuthenticationIdle,
+  type AuthEnvelope,
+} from "../../api/session";
+import { disablePush } from "../../platform/push";
 import { type SessionUser } from "../../shared/types";
 import type { WorkspaceBase } from "../types";
 import type { useDataActions } from "./data";
@@ -14,6 +16,7 @@ export function useAuthActions(
   deps: Pick<
     WorkspaceBase,
     | "mfaToken"
+    | "staffAuthStep"
     | "setBusyAction"
     | "setError"
     | "staffForm"
@@ -42,6 +45,7 @@ export function useAuthActions(
     | "setReadingNotification"
     | "setAccountingNotification"
     | "setDocumentNotification"
+    | 'setAnnouncementNotification'
     | "setTicketNotification"
     | "setTenantDetailTab"
     | "setSelectedChatTenantId"
@@ -54,6 +58,7 @@ export function useAuthActions(
 ) {
   const {
     mfaToken,
+    staffAuthStep,
     setBusyAction,
     setError,
     staffForm,
@@ -83,6 +88,7 @@ export function useAuthActions(
     setReadingNotification,
     setAccountingNotification,
     setDocumentNotification,
+    setAnnouncementNotification,
     setTicketNotification,
     setTenantDetailTab,
     setSelectedChatTenantId,
@@ -95,10 +101,18 @@ export function useAuthActions(
     event.preventDefault();
     setBusyAction("staff-login");
     setError("");
+    setTotpSetup(null);
 
     try {
+      await waitForAuthenticationIdle();
       const result = await apiRequest<
-        | { token: string; user: SessionUser }
+        | AuthEnvelope
+        | {
+            mfaSetupRequired: true;
+            enrollmentToken: string;
+            secret: string;
+            otpauthUrl: string;
+          }
         | {
             mfaRequired: true;
             mfaToken: string;
@@ -106,14 +120,28 @@ export function useAuthActions(
           }
       >("/api/auth/staff/login", {
         method: "POST",
-        body: staffForm,
+        body: { ...staffForm, client: authClientDescriptor() },
       });
+      setStaffForm((current) => ({ ...current, password: "" }));
+      if ("mfaSetupRequired" in result) {
+        setMfaToken(result.enrollmentToken);
+        setTotpSetup({
+          secret: result.secret,
+          otpauthUrl: result.otpauthUrl,
+          code: "",
+          password: "",
+        });
+        setStaffAuthStep("mfa-enroll");
+        setNotice("");
+        return;
+      }
       if ("mfaRequired" in result) {
         setMfaToken(result.mfaToken);
         setStaffAuthStep("mfa");
         setNotice("");
         return;
       }
+      await acceptAuthentication(result);
       await hydrateSession(result.token);
     } catch (caughtError) {
       setError(
@@ -130,19 +158,22 @@ export function useAuthActions(
     setError("");
 
     try {
-      const result = await apiRequest<{ token: string; user: SessionUser }>(
-        "/api/auth/staff/verify-2fa",
+      const enrolling = staffAuthStep === "mfa-enroll";
+      const result = await apiRequest<AuthEnvelope>(
+        enrolling ? "/api/auth/staff/enroll-2fa" : "/api/auth/staff/verify-2fa",
         {
           method: "POST",
           body: {
-            mfaToken,
+            ...(enrolling ? { enrollmentToken: mfaToken } : { mfaToken }),
             code: staffMfaForm.code,
           },
         },
       );
       setMfaToken("");
       setStaffMfaForm({ code: "" });
+      setTotpSetup(null);
       setStaffAuthStep("password");
+      await acceptAuthentication(result);
       await hydrateSession(result.token);
     } catch (caughtError) {
       setError(
@@ -217,6 +248,7 @@ export function useAuthActions(
         method: "POST",
         body: {
           phone: tenantForm.phone,
+          client: authClientDescriptor(),
         },
       });
       setTenantOtpRequested(true);
@@ -238,13 +270,15 @@ export function useAuthActions(
     setError("");
 
     try {
-      const result = await apiRequest<{ token: string; user: SessionUser }>(
+      await waitForAuthenticationIdle();
+      const result = await apiRequest<AuthEnvelope>(
         "/api/auth/tenant/verify-otp",
         {
           method: "POST",
-          body: tenantForm,
+          body: { ...tenantForm, client: authClientDescriptor() },
         },
       );
+      await acceptAuthentication(result);
       await hydrateSession(result.token);
     } catch (caughtError) {
       setError(
@@ -257,7 +291,7 @@ export function useAuthActions(
     }
   };
 
-  const handleTotpSetup = async () => {
+  const handleTotpSetup = async (password: string, code?: string) => {
     if (!session) {
       return;
     }
@@ -271,6 +305,7 @@ export function useAuthActions(
         {
           method: "POST",
           token: session.token,
+          body: { password, ...(code ? { code } : {}) },
         },
       );
       setTotpSetup({
@@ -363,24 +398,16 @@ export function useAuthActions(
   };
 
   const handleLogout = () => {
-    if (session) {
-      const owner = tokenOwner(session.token);
-      const unsent = outboxStatus
-        .get()
-        .filter((e) => e.owner === owner && e.status === "pending").length;
-      // Signing out discards actions that are still waiting for a connection.
-      if (
-        unsent &&
-        !window.confirm(
-          `Не отправлено действий: ${unsent}. После выхода они будут удалены с телефона. Выйти?`,
-        )
-      )
-        return;
-      void discardCommands(session.token);
-    }
+    // Protected unsent work remains owned by this person. Signing in as a
+    // different account never decrypts, displays or sends their queue.
     disablePush(session?.token);
+    void signOutAuthentication(session?.token).catch(() => undefined);
     clearSessionToken();
     setSession(null);
+    setTotpSetup(null);
+    setMfaToken("");
+    setStaffMfaForm({ code: "" });
+    setStaffAuthStep("password");
     setOverview(null);
     setTickets([]);
     setTicketComments([]);
@@ -392,6 +419,7 @@ export function useAuthActions(
     setReadingNotification(null);
     setAccountingNotification(null);
     setDocumentNotification(null);
+    setAnnouncementNotification(null);
     setTicketNotification(null);
     setTenantDetailTab("info");
     setSelectedChatTenantId("");

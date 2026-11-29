@@ -22,7 +22,7 @@ if (isMobileApp) {
 // Resolves immediately in the browser; in the app it restores a token that
 // iOS may have cleared from WebView storage.
 void installNativeBackHandler();
-void restoreSessionToken().finally(() =>
+void restoreSessionToken().catch(() => undefined).finally(() =>
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <App />

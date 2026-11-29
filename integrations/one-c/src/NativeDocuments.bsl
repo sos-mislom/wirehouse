@@ -42,7 +42,7 @@ Function NativePrintScope(SourceId, Environment, Kind, DocumentId)
     Links = New Array; AccessLevel = "context";
     If Kind = "rental_accrual_act" Then
         Lease = RentalSetting(Settings.leases, NativeId(Document["ДоговорКонтрагента"]));
-        Basis = RentalLeaseDocument(Lease, Settings);
+        Basis = RentalLeaseDocument(Lease, Settings, True);
         If Document["Контрагент"] <> Basis["Контрагент"] Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
         If Document["Состав"].Count() = 0 Then Raise "NATIVE_PRINT_EMPTY_DOCUMENT"; EndIf;
         For Each Line In Document["Состав"] Do
@@ -53,13 +53,12 @@ Function NativePrintScope(SourceId, Environment, Kind, DocumentId)
         If Document["Показания"].Count() = 0 Then Raise "NATIVE_PRINT_EMPTY_DOCUMENT"; EndIf;
         For Each Line In Document["Показания"] Do
             Meter = RentalSetting(Settings.meters, NativeId(Line["Счетчик"]));
-            If Not Meter.active Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
             If NativeId(Line["Услуга"]) <> Meter.serviceId Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
             If Meter.scope = "individual" Then
                 If NativeId(Line["ОбъектАренды"]) <> Meter.unitExternalId Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
                 Lease = RentalSetting(Settings.leases, NativeId(Document["ДоговорКонтрагента"]));
                 If Lease.unitExternalId <> Meter.unitExternalId Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
-                Basis = RentalLeaseDocument(Lease, Settings);
+                Basis = RentalLeaseDocument(Lease, Settings, True);
                 If Document["Контрагент"] <> Basis["Контрагент"] Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
                 NativePrintAddLink(Links, "leases", Lease.externalId);
             Else
@@ -74,7 +73,7 @@ Function NativePrintScope(SourceId, Environment, Kind, DocumentId)
                 If Contract.IsEmpty() Or NativeId(Contract["Организация"]) <> Settings.organizationId Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
                 Lease = RentalSetting(Settings.leases, NativeId(Contract));
                 If Lease.unitExternalId <> Unit.externalId Or Line["Контрагент"] <> Contract.Owner Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
-                RentalLeaseDocument(Lease, Settings);
+                RentalLeaseDocument(Lease, Settings, True);
                 If NativeId(Document["Услуга"]) <> Meter.serviceId Then Raise "NATIVE_PRINT_DOCUMENT_OUTSIDE_SOURCE"; EndIf;
             EndIf;
             NativePrintAddLink(Links, "meters", Meter.externalId);
@@ -86,7 +85,7 @@ EndFunction
 Function NativePrintVersionOf(Reference)
     If Reference.IsEmpty() Then Return ""; EndIf;
     Object = Reference.GetObject();
-    If Object = Undefined Or Object.DeletionMark Then Raise "NATIVE_PRINT_REFERENCE_UNAVAILABLE"; EndIf;
+    If Object = Undefined Then Raise "NATIVE_PRINT_REFERENCE_UNAVAILABLE"; EndIf;
     // Internal native-version serialization is local cache metadata, not a
     // cross-system format or a log. It never contains an access credential.
     Return ValueToStringInternal(Object.DataVersion);
@@ -107,7 +106,10 @@ Function NativePrintFingerprint(Scope, Kind, DocumentId)
     Related = New Array;
     If Kind = "rental_accrual_act" Then Lines = Document["Состав"]; Else Lines = Document["Показания"]; EndIf;
     For Each Line In Lines Do
-        Item = New Structure("unit,service", NativePrintVersionOf(Line["ОбъектАренды"]), NativePrintVersionOf(Line["Услуга"]));
+        // The accrual table's physical field is Номенклатура; «Услуга» is
+        // only its vendor synonym. Reading rows actually use Услуга.
+        ServiceField = ?(Kind = "rental_accrual_act", "Номенклатура", "Услуга");
+        Item = New Structure("unit,service", NativePrintVersionOf(Line["ОбъектАренды"]), NativePrintVersionOf(Line[ServiceField]));
         If Kind = "meter_reading_act" Then
             Item.Insert("meter", NativePrintVersionOf(Line["Счетчик"]));
             If Scope.accessLevel = "staff" Then
@@ -239,18 +241,18 @@ Function QueueNativePrints(SourceId, Environment, Limit = 2, Deadline = Undefine
     If TypeOf(Deadline) <> Type("Date") Then Raise "NATIVE_PRINT_DEADLINE_REQUIRED"; EndIf;
     Settings = RentalSettings(SourceId, Environment);
     Contracts = New Array; MeterRefs = New Array;
-    For Each Lease In Settings.leases Do Contracts.Add(NativeContract(Lease.externalId).Ref); EndDo;
-    For Each Meter In Settings.meters Do MeterRefs.Add(NativeReference("АР_Счетчики", Meter.externalId).Ref); EndDo;
+    For Each Lease In Settings.leases Do Contracts.Add(NativeContract(Lease.externalId, True).Ref); EndDo;
+    For Each Meter In Settings.meters Do MeterRefs.Add(NativeReference("АР_Счетчики", Meter.externalId, True).Ref); EndDo;
     Targets = New Array;
     If Contracts.Count() > 0 Then
         Query = New Query("SELECT Ref AS DocumentRef FROM Document.АР_НачислениеАренднойПлаты WHERE Posted AND NOT DeletionMark AND Организация = &Org AND ДоговорКонтрагента IN (&Contracts) ORDER BY Date, Ref");
-        Query.SetParameter("Org", NativeReference("Организации", Settings.organizationId).Ref); Query.SetParameter("Contracts", Contracts);
+        Query.SetParameter("Org", NativeReference("Организации", Settings.organizationId, True).Ref); Query.SetParameter("Contracts", Contracts);
         Rows = Query.Execute().Select();
         While Rows.Next() Do Targets.Add(New Structure("kind,nativeId", "rental_accrual_act", NativeId(Rows.DocumentRef))); EndDo;
     EndIf;
     If MeterRefs.Count() > 0 Then
         Query = New Query("SELECT DISTINCT Ref AS DocumentRef FROM Document.АР_АктСнятияПоказанийСчетчика.Показания WHERE Ref.Posted AND NOT Ref.DeletionMark AND Ref.Организация = &Org AND Счетчик IN (&Meters) ORDER BY Ref");
-        Query.SetParameter("Org", NativeReference("Организации", Settings.organizationId).Ref); Query.SetParameter("Meters", MeterRefs);
+        Query.SetParameter("Org", NativeReference("Организации", Settings.organizationId, True).Ref); Query.SetParameter("Meters", MeterRefs);
         Rows = Query.Execute().Select();
         While Rows.Next() Do Targets.Add(New Structure("kind,nativeId", "meter_reading_act", NativeId(Rows.DocumentRef))); EndDo;
     EndIf;

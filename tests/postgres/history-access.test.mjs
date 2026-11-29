@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
-import { createToken } from "../../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "../session-fixtures.mjs";
 import { saveAssignment } from "../../apps/api/src/domain/context-access.js";
 
 test("HTTP lists, file URLs and exports enforce history dates and document write permissions", async (t) => {

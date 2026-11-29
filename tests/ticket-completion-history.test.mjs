@@ -93,6 +93,9 @@ test("Assignment, category, priority and deadline have actor/time history withou
     slaDueAt: "2026-12-31T12:00:00.000Z",
     updatedBy: f.admin.id,
   };
+  assert.throws(() => f.db.updateTicket(f.ticket.id, changed), error => error.code === "DEADLINE_REASON_REQUIRED");
+  assert.equal(f.db.listTicketHistory(f.ticket.id).length, 1);
+  changed.reason = "Срок согласован с управляющим для доступа в помещение";
   f.db.updateTicket(f.ticket.id, changed);
   const history = f.db.listTicketHistory(f.ticket.id);
   assert.equal(history.length, 5);

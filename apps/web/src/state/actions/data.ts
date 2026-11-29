@@ -2,6 +2,7 @@ import { startTransition } from "react";
 import { useQueryClient } from "../../realtime/RealtimeContext";
 import { assertProductRole } from "../../mobile-product";
 import { clearSessionToken, storeSessionToken } from "../../platform/native";
+import { getAccessToken } from "../../api/session";
 import { completeActiveRead, isRequestCancelled } from "../../api/read-errors";
 import {
   type BillingInvoice,
@@ -105,7 +106,7 @@ export function useDataActions(
       const { me, nextOverview, nextTickets } = await fetchWorkspaceData(token);
       storeSessionToken(token);
       setSession({
-        token,
+        token: getAccessToken() ?? token,
         user: me.user,
       });
       applyWorkspaceData(nextOverview, nextTickets);

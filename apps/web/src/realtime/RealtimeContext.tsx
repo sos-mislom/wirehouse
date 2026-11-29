@@ -114,6 +114,7 @@ export function useLiveQuery<T>(
   );
   return {
     ...value,
+    errorStatus: active ? client.errorStatus(token!,path) : undefined,
     data: value.data ?? initial,
     hasData: value.data !== undefined,
     load,

@@ -10,7 +10,7 @@ import { once } from "node:events";
 import { fixture } from "./fixtures.mjs";
 import { postgresFixture } from "./postgres/helpers.mjs";
 import { saveOperation } from "../apps/api/src/operations.js";
-import { createToken } from "../apps/api/src/auth.js";
+import { createFixtureAccessToken as createToken } from "./session-fixtures.mjs";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
 );

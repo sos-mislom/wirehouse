@@ -1,9 +1,18 @@
 import { businessWorkflowContracts } from "./business-workflows.ts";
 import { accessContracts } from "./access.ts";
 import { accountingContracts } from "./accounting.ts";
+import { integrationOperationContracts } from "./integration-operations.ts";
+import { notificationPreferenceInput } from "./notifications.ts";
+import { authClientInput,refreshInput } from "./auth-sessions.ts";
+import { ticketCatalogContracts,ticketCustomValues,preferredVisitInput,initialTicketPhoto } from "./ticket-catalog.ts";
+import {ticketOversightContracts} from "./ticket-oversight.ts";
 import { maintenanceImportContracts } from "./maintenance-import.ts";
 import { z } from "zod";
+import { announcementContracts, announcementFilters } from './announcements.ts';
+import { equipmentHierarchyContracts } from './equipment-hierarchy.ts';
+import { observabilityRequestSpecs } from './observability.ts';
 import { permissionKeys } from "./permissions.ts";
+import {ticketSources} from './ticket-sources.ts';
 import { platformContracts, planGeometry } from "./operations-platform.ts";
 
 // Wire DTOs are strict: IDs and dates are strings, quantities are JSON numbers.
@@ -66,7 +75,7 @@ const category = z.enum([
   "cleaning",
   "other",
 ]);
-const source = z.enum(["web", "android", "desktop", "telegram", "vk", "phone"]);
+const source = z.enum(ticketSources);
 const photo = z
   .string()
   .max(12 * 1024 * 1024)
@@ -139,6 +148,11 @@ export const leaseCreate = z.strictObject({
   indexationPct: number.max(100).optional(),
 });
 export const ticketCreate = z.strictObject({
+  ticketTypeId:optionalId,
+  customFields:ticketCustomValues.optional(),
+  preferredVisit:preferredVisitInput.nullable().optional(),
+  initialComment:text.optional(),
+  initialPhotos:z.array(initialTicketPhoto).max(5).optional(),
   unitId: id,
   tenantId: optionalId,
   assignedTo: optionalId,
@@ -154,7 +168,9 @@ export const ticketCreate = z.strictObject({
   slaHours: number.positive().max(8760).optional(),
   slaDueAt: timestamp.optional(),
 });
-export const ticketUpdate = ticketCreate.partial().extend({
+export const ticketUpdate = ticketCreate.omit({initialComment:true,initialPhotos:true}).partial().extend({
+  updatedAt: timestamp.optional(),
+  reason: text.optional(),
   reopenReason: text.optional(),
   resetChecklist: z.boolean().optional(),
 });
@@ -184,7 +200,9 @@ export const userUpdate = z.strictObject({
 export const operationSchemas = {
   equipment: z.strictObject({
     ...base,
-    unitId: id,
+    unitId: optionalId,
+    zoneId:optionalId,
+    systemId:optionalId,
     responsibleId: optionalId,
     type: name,
     serialNumber: text.optional(),
@@ -236,6 +254,11 @@ export const operationSchemas = {
     initialValue: number.optional(),
     responsibleId: optionalId,
     active: z.boolean().optional(),
+    commissionedOn:date.nullable().optional(),
+    coefficient:z.number().finite().positive().max(1000000).optional(),
+    digits:z.number().int().min(1).max(12).optional(),
+    decimalPlaces:z.number().int().min(0).max(10).optional(),
+    maxConsumption:z.number().finite().positive().max(1e12).nullable().optional(),
   }),
   news: z.strictObject({
     ...base,
@@ -244,6 +267,9 @@ export const operationSchemas = {
     audience: z.enum(["all", "staff", "tenants"]).optional(),
     published: z.boolean().optional(),
     expiresAt: optionalDate,
+    filters: announcementFilters.optional(),
+    sendNow: z.boolean().optional(),
+    previewHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   }),
   expenses: z.strictObject({
     ...base,
@@ -302,11 +328,23 @@ export const requestContracts: {
   path: RegExp;
   schema: z.ZodType;
 }[] = [
+  ...announcementContracts,
+  ...equipmentHierarchyContracts,
+  ...observabilityRequestSpecs,
+  { method: "PUT", path: /^\/api\/notifications\/preferences$/, schema: notificationPreferenceInput },
+  { method:"POST",path:/^\/api\/auth\/refresh$/,schema:refreshInput },
+  { method:"POST",path:/^\/api\/auth\/logout$/,schema:z.strictObject({refreshToken:z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional()}) },
+  { method:"POST",path:/^\/api\/auth\/staff\/enroll-2fa$/,schema:z.strictObject({enrollmentToken:z.uuid(),code:otp}) },
+  { method:"POST",path:/^\/api\/auth\/sessions\/[a-zA-Z0-9-]+\/(revoke|block-device|unblock-device)$/,schema:z.strictObject({}) },
+  { method:"POST",path:/^\/api\/auth\/sessions\/revoke-all$/,schema:z.strictObject({userId:id.optional()}) },
   ...platformContracts,
   ...maintenanceImportContracts,
   ...accountingContracts,
+  ...integrationOperationContracts,
   ...accessContracts,
   ...businessWorkflowContracts,
+  ...ticketCatalogContracts,
+  ...ticketOversightContracts,
   {
     method: "POST",
     path: /^\/api\/push\/devices$/,
@@ -323,7 +361,7 @@ export const requestContracts: {
   {
     method: "POST",
     path: /^\/api\/auth\/staff\/login$/,
-    schema: z.strictObject({ email, password: z.string().min(1).max(256) }),
+    schema: z.strictObject({ email, password: z.string().min(1).max(256),client:authClientInput.optional() }),
   },
   {
     method: "POST",
@@ -336,22 +374,22 @@ export const requestContracts: {
   {
     method: "POST",
     path: /^\/api\/auth\/password-reset\/request$/,
-    schema: z.strictObject({ email }),
+    schema: z.strictObject({ email,client:authClientInput.optional() }),
   },
   {
     method: "POST",
     path: /^\/api\/auth\/password-reset\/confirm$/,
-    schema: z.strictObject({ email, code: otp, password }),
+    schema: z.strictObject({ email, code: otp, password,client:authClientInput.optional() }),
   },
   {
     method: "POST",
     path: /^\/api\/auth\/tenant\/request-otp$/,
-    schema: z.strictObject({ phone }),
+    schema: z.strictObject({ phone,client:authClientInput.optional() }),
   },
   {
     method: "POST",
     path: /^\/api\/auth\/tenant\/verify-otp$/,
-    schema: z.strictObject({ phone, otp }),
+    schema: z.strictObject({ phone, otp,client:authClientInput.optional() }),
   },
   {
     method: "POST",
@@ -421,7 +459,7 @@ export const requestContracts: {
   {
     method: "POST",
     path: /^\/api\/tickets\/[a-zA-Z0-9-]+\/comments$/,
-    schema: z.strictObject({ content: text.min(1) }),
+    schema: z.strictObject({ content: text.min(1), audience: z.enum(["internal", "client"]).optional() }),
   },
   {
     method: "PUT",
@@ -484,7 +522,7 @@ export const requestContracts: {
       mode: z.enum(["create", "update", "upsert"]).optional(),
     }),
   },
-  { method: "POST", path: /^\/api\/auth\/2fa\/setup$/, schema: empty },
+  { method: "POST", path: /^\/api\/auth\/2fa\/setup$/, schema: z.strictObject({password:z.string().min(1).max(256).optional(),code:otp.optional()}) },
 ];
 export type PropertyCreateDto = z.infer<typeof propertyCreate>;
 export type UnitCreateDto = z.infer<typeof unitCreate>;

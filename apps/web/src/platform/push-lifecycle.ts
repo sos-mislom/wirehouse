@@ -1,7 +1,8 @@
 import type { NotificationItem } from "../shared/types";
+import { sessionIdentity as sessionOwner } from "./session-identity.ts";
 
 export type NativeNotificationTarget = {
-  entityType: "ticket" | "reading_submission";
+  entityType: "ticket" | "reading_submission" | "account_statement" | "document" | 'announcement';
   entityId: string;
   type?: string;
   // Supplied only by the authenticated inbox resolver, never by push data.
@@ -18,7 +19,7 @@ export function parseNativeNotificationTarget(
   const value = data as Record<string, unknown>;
   if (
     (value.entityType !== "ticket" &&
-      value.entityType !== "reading_submission") ||
+      value.entityType !== "reading_submission" && value.entityType !== "account_statement" && value.entityType !== "document" && value.entityType !== 'announcement') ||
     typeof value.entityId !== "string" ||
     !identifier.test(value.entityId)
   )
@@ -37,6 +38,7 @@ type PushSession = {
   open: (target: NativeNotificationTarget) => void;
   received: () => void;
 };
+// Refresh rotates the credential, not the authenticated recipient or session.
 
 /** Native tap references wait for authentication and the current recipient ACL. */
 export function createPushLifecycle(
@@ -62,11 +64,11 @@ export function createPushLifecycle(
     const active = session;
     const started = generation;
     const candidate = pending;
-    if (candidate.owner && candidate.owner !== active.token) {
+    if (candidate.owner && candidate.owner !== sessionOwner(active.token)) {
       pending = undefined;
       return;
     }
-    candidate.owner = active.token;
+    candidate.owner = sessionOwner(active.token);
     checking = true;
     try {
       const allowed = await canOpen(active.token, candidate.target);
@@ -93,11 +95,11 @@ export function createPushLifecycle(
       generation++;
       session = next;
       if (next) {
-        if (lastOwner && lastOwner !== next.token) {
+        if (lastOwner && lastOwner !== sessionOwner(next.token)) {
           pending = undefined;
           consumed.clear();
         }
-        lastOwner = next.token;
+        lastOwner = sessionOwner(next.token);
         void resume();
       } else if (pending?.owner) pending = undefined;
       const binding = next;
@@ -117,7 +119,7 @@ export function createPushLifecycle(
           ? id
           : `${target.type ?? ""}:${target.entityType}:${target.entityId}`;
       if (consumed.has(key) || pending?.key === key) return;
-      pending = { key, target, owner: session?.token ?? lastOwner };
+      pending = { key, target, owner: session ? sessionOwner(session.token) : lastOwner };
       void resume();
     },
     received() {

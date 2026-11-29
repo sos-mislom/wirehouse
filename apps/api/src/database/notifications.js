@@ -161,8 +161,22 @@ export class WarehouseDatabase extends BillingDatabase {
     return clone(batch);
   }
 
-
   createNotification(payload) {
+    const existing =
+      payload.dedupeKey &&
+      this.data.notification_events.find(
+        (row) => row.dedupe_key === payload.dedupeKey,
+      );
+    if (existing)
+      return {
+        event: clone(existing),
+        deliveries: clone(
+          this.data.notification_deliveries.filter(
+            (row) => row.notification_id === existing.id,
+          ),
+        ),
+        duplicate: true,
+      };
     const event = {
       id: createId(),
       type: payload.type,
@@ -175,6 +189,9 @@ export class WarehouseDatabase extends BillingDatabase {
       tenant_id: payload.tenantId ?? null,
       created_by: payload.createdBy ?? null,
       created_at: nowIso(),
+      dedupe_key: payload.dedupeKey ?? null,
+      audience: payload.audience ?? "client",
+      comment_id: payload.commentId ?? null,
     };
 
     const deliveries = ensureArray(payload.deliveries).map((delivery) => ({
@@ -204,6 +221,107 @@ export class WarehouseDatabase extends BillingDatabase {
       event: clone(event),
       deliveries: clone(deliveries),
     };
+  }
+
+  getNotificationPreferences(userId) {
+    return {
+      categories: Object.fromEntries(
+        ["tickets", "messages", "readings", "billing", "documents", 'announcements'].map(
+          (category) => {
+            const row = this.data.notification_preferences.find(
+              (r) => r.userId === userId && r.category === category,
+            );
+            return [
+              category,
+              { push: row?.push ?? true, email: row?.email ?? true },
+            ];
+          },
+        ),
+      ),
+    };
+  }
+
+  saveNotificationPreferences(userId, input) {
+    for (const [category, values] of Object.entries(input.categories)) {
+      const existing = this.data.notification_preferences.find(
+        (r) => r.userId === userId && r.category === category,
+      );
+      const row = {
+        userId,
+        category,
+        push: values.push,
+        email: values.email,
+        updatedAt: nowIso(),
+      };
+      if (existing) Object.assign(existing, row);
+      else this.data.notification_preferences.push(row);
+    }
+    return this.getNotificationPreferences(userId);
+  }
+
+  claimNotificationDelivery(id) {
+    const row = this.getById("notification_deliveries", id);
+    if (!row || row.status !== "pending") return null;
+    row.status = "sending";
+    row.attempts = Number(row.attempts ?? 0) + 1;
+    row.updated_at = nowIso();
+    const attempt = {
+      id: createId(),
+      deliveryId: id,
+      attemptNo: row.attempts,
+      status: "sending",
+      errorCode: null,
+      outcomes: [],
+      createdAt: nowIso(),
+      finishedAt: null,
+    };
+    this.data.notification_attempts.push(attempt);
+    return {
+      delivery: clone(row),
+      event: clone(this.getById("notification_events", row.notification_id)),
+      attemptId: attempt.id,
+    };
+  }
+
+  finishNotificationDelivery(
+    attemptId,
+    { status, errorCode = null, outcomes = [] },
+  ) {
+    const attempt = this.getById("notification_attempts", attemptId);
+    if (!attempt || attempt.status !== "sending") return null;
+    const safeOutcomes = outcomes.map((row) => ({
+      provider: ["fcm", "apns", "smtp"].includes(row.provider)
+        ? row.provider
+        : "unknown",
+      status: ["accepted", "failed", "unknown", "skipped"].includes(row.status)
+        ? row.status
+        : "unknown",
+      ...(typeof row.code === "string" &&
+      /^[A-Z][A-Z0-9_]{0,79}$/.test(row.code)
+        ? { code: row.code }
+        : {}),
+    }));
+    Object.assign(attempt, {
+      status,
+      errorCode,
+      outcomes: safeOutcomes,
+      finishedAt: nowIso(),
+    });
+    this.updateNotificationDelivery(attempt.deliveryId, {
+      status,
+      error: errorCode,
+    });
+    return clone(attempt);
+  }
+
+  recoverNotificationDeliveryAttempts() {
+    const cutoff = new Date(Date.now() - 5 * 60_000).toISOString();
+    for (const attempt of this.data.notification_attempts)
+      if (attempt.status === "sending" && attempt.createdAt < cutoff)
+        this.finishNotificationDelivery(attempt.id, {
+          status: "unknown",
+          errorCode: "PROCESS_INTERRUPTED",
+        });
   }
 
   updateNotificationDelivery(id, payload) {
