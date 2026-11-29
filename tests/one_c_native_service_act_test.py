@@ -69,7 +69,7 @@ class NativeWorkTests(unittest.TestCase):
         self.assertIn('Digest(Saved.body) <> Rows.PayloadHash',code)
         self.assertNotIn('HTTPRequest',code)
         transport=(SRC/'NativeTransport.bsl').read_text('utf-8')
-        self.assertIn('Request(Config, "/reconciliation", Body, TraceId)',transport)
+        self.assertIn('Request(Config, "/reconciliation", Body, TraceId, Transport)',transport)
         self.assertIn('Item.runId <> Body.runId',transport)
 
     def test_manual_exchange_requests_fresh_reconciliation_only_after_capability_verification(self):

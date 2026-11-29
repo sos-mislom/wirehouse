@@ -20,7 +20,7 @@ Function SafeCode(Error)
     Text = Error.Description;
     Codes = "EXCHANGE_BUSY,EXCHANGE_DISABLED,EXCHANGE_TOKEN_NOT_CONFIGURED,EXCHANGE_SECRET_STORAGE_FAILED,"
         + "EXCHANGE_OPERATOR_REQUIRED,EXCHANGE_ADMIN_REQUIRED,EXCHANGE_PROFILE_MISMATCH,CAPABILITIES_MISMATCH,"
-        + "CRM_UNAVAILABLE,CRM_INVALID_JSON,CRM_RESPONSE_TOO_LARGE,CRM_REDIRECT_REJECTED,"
+        + "CRM_UNAVAILABLE,EXCHANGE_DEADLINE_REACHED,INVALID_EXCHANGE_CONTEXT,CRM_INVALID_JSON,CRM_RESPONSE_TOO_LARGE,CRM_REDIRECT_REJECTED,"
         + "CRM_HTTP_400,CRM_HTTP_401,CRM_HTTP_403,CRM_HTTP_404,CRM_HTTP_409,CRM_HTTP_422,CRM_HTTP_429,CRM_HTTP_500,CRM_HTTP_502,CRM_HTTP_503,"
         + "INVALID_CRM_RECEIPT,INVALID_CLAIM_RESPONSE,INVALID_CLAIM_MESSAGE,OUTGOING_PACKET_MISMATCH,INVALID_ONE_C_RECEIPT,INVALID_NATIVE_READING_RESULT,"
         + "ENVIRONMENT_MISMATCH,SOURCE_NOT_CONFIGURED,ADAPTER_CONFIGURATION_MISMATCH,ADAPTER_VERSION_UNREVIEWED,RENTAL_PROFILE_NOT_CONFIGURED,"
@@ -80,28 +80,57 @@ Function TraceIdForRun(RunId)
     Return Result;
 EndFunction
 
-Function Request(Config, Suffix, Data = Undefined, TraceId = "")
+Function NewTransportContext(Config, TraceId, Deadline)
+    // This context lives only in one RunSource stack, never in a register or
+    // module variable. Requests still load the current scoped token separately.
+    Return New Structure("sourceId,environment,host,port,secure,traceId,deadline,connection", Config.SourceId, Config.Environment, Config.Host, Config.Port, Config.Secure, TraceId, Deadline, Undefined);
+EndFunction
+
+Function OpenConnection(Config)
+    If TransactionActive() Then Raise "HTTP_DURING_NATIVE_TRANSACTION_FORBIDDEN"; EndIf;
+    CheckEndpoint(Config.Host, Config.Port, Config.Secure, Config.Environment);
+    SecureConnection = Undefined;
+    If Config.Secure Then
+        SecureConnection = New OpenSSLSecureConnection(, New OSCertificationAuthorityCertificates);
+    EndIf;
+    Return New HTTPConnection(Config.Host, Config.Port,,,,15,SecureConnection);
+EndFunction
+
+Function PerformRequest(Connection, HTTPRequest, Data, Suffix, Deadline)
+    // Only the read-only capabilities GET may be attempted a second time.
+    // POST results can be unknown even on a network exception: never resend.
+    CanRetry = Data = Undefined And Suffix = "/capabilities";
+    Attempts = ?(CanRetry, 2, 1);
+    For Attempt = 1 To Attempts Do
+        If CurrentDate() >= Deadline Then Raise "EXCHANGE_DEADLINE_REACHED"; EndIf;
+        Try
+            If Data = Undefined Then Return Connection.Get(HTTPRequest); Else Return Connection.Post(HTTPRequest); EndIf;
+        Except
+            Failure = ErrorInfo();
+            If Attempt = Attempts Or Not Failure.IsErrorOfCategory(ErrorCategory.NetworkError, True)
+                Or CurrentDate() + 15 >= Deadline Then Raise "CRM_UNAVAILABLE"; EndIf;
+        EndTry;
+    EndDo;
+EndFunction
+
+Function Request(Config, Suffix, Data = Undefined, TraceId = "", Transport = Undefined)
     If TransactionActive() Then Raise "HTTP_DURING_NATIVE_TRANSACTION_FORBIDDEN"; EndIf;
     If TraceIdForRun(TraceId) <> TraceId Then Raise "INVALID_EXCHANGE_TRACE_ID"; EndIf;
     CheckEndpoint(Config.Host, Config.Port, Config.Secure, Config.Environment);
+    If Transport = Undefined Then Raise "INVALID_EXCHANGE_CONTEXT"; EndIf;
+    If Transport.sourceId <> Config.SourceId Or Transport.environment <> Config.Environment
+        Or Transport.host <> Config.Host Or Transport.port <> Config.Port Or Transport.secure <> Config.Secure
+        Or Transport.traceId <> TraceId Then Raise "INVALID_EXCHANGE_CONTEXT"; EndIf;
     // Suffix is constructed exclusively below, never supplied by a message.
     Headers = New Map;
     Headers.Insert("Authorization", "Bearer " + WH_TransportSecrets.LoadToken(Config.SourceId));
     Headers.Insert("Content-Type", "application/json");
     Headers.Insert("Accept", "application/json");
     Headers.Insert("X-Trace-ID", TraceId);
-    SecureConnection = Undefined;
-    If Config.Secure Then
-        SecureConnection = New OpenSSLSecureConnection(, New OSCertificationAuthorityCertificates);
-    EndIf;
-    Connection = New HTTPConnection(Config.Host, Config.Port,,,,15,SecureConnection);
+    If Transport.connection = Undefined Then Transport.connection = OpenConnection(Config); EndIf;
     HTTPRequest = New HTTPRequest("/api/integrations/accounting/" + Config.SourceId + Suffix, Headers);
     If Data <> Undefined Then HTTPRequest.SetBodyFromString(JSONEncode(Data), TextEncoding.UTF8, ByteOrderMarkUse.DontUse); EndIf;
-    Try
-        If Data = Undefined Then Response = Connection.Get(HTTPRequest); Else Response = Connection.Post(HTTPRequest); EndIf;
-    Except
-        Raise "CRM_UNAVAILABLE";
-    EndTry;
+    Response = PerformRequest(Transport.connection, HTTPRequest, Data, Suffix, Transport.deadline);
     If Response.StatusCode >= 300 And Response.StatusCode < 400 Then Raise "CRM_REDIRECT_REJECTED"; EndIf;
     If Response.StatusCode < 200 Or Response.StatusCode >= 300 Then Raise "CRM_HTTP_" + Format(Response.StatusCode, "NG=0"); EndIf;
     Body = Response.GetBodyAsString(TextEncoding.UTF8);
@@ -115,8 +144,8 @@ Function ArrayHas(Values, Value)
     Return TypeOf(Values) = Type("Array") And Values.Find(Value) <> Undefined;
 EndFunction
 
-Function Verify(Config, TraceId, DocumentOptions = Undefined)
-    Remote = Request(Config, "/capabilities", Undefined, TraceId);
+Function Verify(Config, TraceId, DocumentOptions, Transport)
+    Remote = Request(Config, "/capabilities", Undefined, TraceId, Transport);
     If Remote.sourceId <> Config.SourceId Or Remote.environment <> Config.Environment Or Remote.schemaVersion <> 1
         Or Not ArrayHas(Remote.incomingKinds, "accounts") Or Not ArrayHas(Remote.outgoingKinds, "readings") Then Raise "CAPABILITIES_MISMATCH"; EndIf;
     Info = JSONDecode(WH_Exchange.SourceAdapterInfo(Config.SourceId, Config.Environment));
@@ -156,7 +185,7 @@ Function Verify(Config, TraceId, DocumentOptions = Undefined)
     Return Incoming;
 EndFunction
 
-Function SendNativeDocuments(Config, TraceId, Options, Deadline, Result)
+Function SendNativeDocuments(Config, TraceId, Options, Deadline, Result, Transport)
     Sent = 0;
     If Config.Profile <> "rentestate30" Or Not Options.enabled Or CurrentDate() >= Deadline Then Return Sent; EndIf;
     // First drain cached immutable bytes, including an interrupted prior ACK.
@@ -171,7 +200,7 @@ Function SendNativeDocuments(Config, TraceId, Options, Deadline, Result)
             Claimed = JSONDecode(WH_Exchange.ClaimNativePrint(Config.SourceId, Config.Environment));
             If Claimed = Undefined Then Break; EndIf;
             If Claimed.sizeBytes > Options.maxPdfBytes Then Raise "NATIVE_PRINT_REMOTE_LIMIT"; EndIf;
-            Answer = Request(Config, "/documents", Claimed.body, TraceId);
+            Answer = Request(Config, "/documents", Claimed.body, TraceId, Transport);
             If Not Answer.Property("item") Or Not Answer.Property("duplicate") Then Raise "INVALID_NATIVE_DOCUMENT_RECEIPT"; EndIf;
             If TypeOf(Answer.item) <> Type("Structure") Or TypeOf(Answer.duplicate) <> Type("Boolean") Then Raise "INVALID_NATIVE_DOCUMENT_RECEIPT"; EndIf;
             Item = Answer.item;
@@ -192,11 +221,11 @@ Function SendNativeDocuments(Config, TraceId, Options, Deadline, Result)
     Return Sent;
 EndFunction
 
-Procedure SendNativeReconciliation(Config, TraceId, Options, Deadline)
+Procedure SendNativeReconciliation(Config, TraceId, Options, Deadline, Transport)
     If Config.Profile <> "rentestate30" Or Not Options.reconciliation Or CurrentDate() >= Deadline Then Return; EndIf;
     Body = JSONDecode(WH_Exchange.ClaimNativeReconciliation(Config.SourceId, Config.Environment, Options.reconciliationDue));
     If Body = Undefined Or CurrentDate() >= Deadline Then Return; EndIf;
-    Answer = Request(Config, "/reconciliation", Body, TraceId);
+    Answer = Request(Config, "/reconciliation", Body, TraceId, Transport);
     If Not Answer.Property("item") Then Raise "INVALID_RECONCILIATION_RECEIPT"; EndIf;
     Item = Answer.item;
     If Item.sourceId <> Config.SourceId Or Item.kind <> "reconciliation" Or Item.runId <> Body.runId Then Raise "INVALID_RECONCILIATION_RECEIPT"; EndIf;
@@ -284,13 +313,14 @@ Function RunSource(SourceId, Manual = False) Export
     If Not TakeLease(RunId) Then Return New Structure("status", "busy"); EndIf;
     StartedAt = CurrentDate();
     Deadline = StartedAt + 60;
+    Transport = NewTransportContext(Config, TraceId, Deadline);
     Result = New Structure("sent,received,rejected,duplicates", 0, 0, 0, 0);
     Status = "ok";
     Code = "";
     DocumentOnlyFailure = False;
     DocumentOptions = New Structure("enabled,maxPdfBytes,reconciliation,reconciliationDue", False, 12000000, False, False);
     Try
-        Incoming = Verify(Config, TraceId, DocumentOptions);
+        Incoming = Verify(Config, TraceId, DocumentOptions, Transport);
         // An explicit "Обменять" requests a fresh complete check after this
         // delivery pass. Scheduled runs retain the backend's 24-hour cadence.
         If Manual And DocumentOptions.reconciliation Then DocumentOptions.reconciliationDue = True; EndIf;
@@ -302,14 +332,14 @@ Function RunSource(SourceId, Manual = False) Export
             Packet = Outgoing.packet;
             If Packet.environment <> Config.Environment Or Packet.messageId <> Outgoing.messageId Or Packet.schemaVersion <> 1
                 Or StrSplit("properties,units,tenants,leases,meters,accounts,statements", ",").Find(Packet.kind) = Undefined Then Raise "OUTGOING_PACKET_MISMATCH"; EndIf;
-            Answer = Request(Config, "/messages", Packet, TraceId);
+            Answer = Request(Config, "/messages", Packet, TraceId, Transport);
             If Answer.status <> "applied" And Answer.status <> "failed" Then Raise "INVALID_CRM_RECEIPT"; EndIf;
             Accepted = Answer.status = "applied";
             WH_Exchange.ConfirmOutgoing(SourceId, Config.Environment, Outgoing.messageId, Accepted);
             If Accepted Then Result.sent = Result.sent + 1; Else Result.rejected = Result.rejected + 1; EndIf;
         EndDo;
         If CurrentDate() < Deadline Then
-            Claimed = Request(Config, "/outbox/claim", New Structure("limit,kinds", 20, Incoming), TraceId);
+            Claimed = Request(Config, "/outbox/claim", New Structure("limit,kinds", 20, Incoming), TraceId, Transport);
             If TypeOf(Claimed.items) <> Type("Array") Or Claimed.items.Count() > 20 Then Raise "INVALID_CLAIM_RESPONSE"; EndIf;
             For Each Message In Claimed.items Do
                 If CurrentDate() >= Deadline Then Break; EndIf;
@@ -330,7 +360,7 @@ Function RunSource(SourceId, Manual = False) Export
                 Except
                     Rejection = SemanticCode(ErrorInfo());
                     If Rejection = "" Then Raise; EndIf;
-                    Request(Config, "/outbox/" + Message.id + "/ack", New Structure("accepted,error", False, Rejection), TraceId);
+                    Request(Config, "/outbox/" + Message.id + "/ack", New Structure("accepted,error", False, Rejection), TraceId, Transport);
                     Result.rejected = Result.rejected + 1;
                     Continue;
                 EndTry;
@@ -352,7 +382,7 @@ Function RunSource(SourceId, Manual = False) Export
                     If Not NativeResult.posted Or NativeResult.actId <> Message.payload.actId Or NativeResult.total <> Message.payload.total Or NativeResult.date <> Message.payload.date Then Raise "INVALID_NATIVE_SERVICE_ACT_RESULT"; EndIf;
                     Acknowledgement.Insert("result", NativeResult);
                 EndIf;
-                Request(Config, "/outbox/" + Message.id + "/ack", Acknowledgement, TraceId);
+                Request(Config, "/outbox/" + Message.id + "/ack", Acknowledgement, TraceId, Transport);
                 Result.received = Result.received + 1;
                 If Receipt.duplicate Then Result.duplicates = Result.duplicates + 1; EndIf;
             EndDo;
@@ -360,7 +390,7 @@ Function RunSource(SourceId, Manual = False) Export
         If Result.rejected > 0 Then Status = "failed"; Code = "EXCHANGE_REJECTED"; EndIf;
         If Status = "ok" And DocumentOptions.reconciliation Then
             Try
-                SendNativeReconciliation(Config, TraceId, DocumentOptions, Deadline);
+                SendNativeReconciliation(Config, TraceId, DocumentOptions, Deadline, Transport);
             Except
                 Status = "failed"; Code = SafeCode(ErrorInfo()); DocumentOnlyFailure = True;
             EndTry;
@@ -369,7 +399,7 @@ Function RunSource(SourceId, Manual = False) Export
         // normal catalog/reading pass or delay another configured source.
         If Status = "ok" And DocumentOptions.enabled Then
             Try
-                SendNativeDocuments(Config, TraceId, DocumentOptions, Deadline, Result);
+                SendNativeDocuments(Config, TraceId, DocumentOptions, Deadline, Result, Transport);
             Except
                 Status = "failed"; Code = SafeCode(ErrorInfo()); DocumentOnlyFailure = True;
             EndTry;
@@ -381,7 +411,11 @@ Function RunSource(SourceId, Manual = False) Export
     // Native journal is durable even if the optional CRM run reporter fails.
     Try
         SaveRun(RunId, SourceId, Result, StartedAt, Status, Code, DocumentOnlyFailure);
-        Try Request(Config, "/runs", New Structure("runId,status,error,sent,received,rejected", RunId, Status, ?(Code = "", Undefined, Code), Result.sent, Result.received, Result.rejected), TraceId); Except EndTry;
+        // Reporting has its own bounded budget after the business pass. Reuse
+        // its connection, never extend the business deadline or repeat a POST.
+        ReportTransport = NewTransportContext(Config, TraceId, CurrentDate() + 15);
+        ReportTransport.connection = Transport.connection;
+        Try Request(Config, "/runs", New Structure("runId,status,error,sent,received,rejected", RunId, Status, ?(Code = "", Undefined, Code), Result.sent, Result.received, Result.rejected), TraceId, ReportTransport); Except EndTry;
     Except
         ReleaseLease(RunId);
         Raise "EXCHANGE_JOURNAL_WRITE_FAILED";

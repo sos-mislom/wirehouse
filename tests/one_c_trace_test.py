@@ -63,10 +63,10 @@ class TraceTests(unittest.TestCase):
         self.assertIn('TraceId = TraceIdForRun(RunId)', text)
         self.assertIn('Headers.Insert("X-Trace-ID", TraceId)', text)
         run = text.split("Function RunSource(", 1)[1].split("EndFunction", 1)[0]
-        self.assertIn("Verify(Config, TraceId, DocumentOptions)", run)
+        self.assertIn("Verify(Config, TraceId, DocumentOptions, Transport)", run)
         for line in run.splitlines():
             if "Request(Config," in line:
-                self.assertRegex(line, r"TraceId\)")
+                self.assertRegex(line, r"TraceId, (?:Report)?Transport\)")
         save = text.split("Procedure SaveRun(", 1)[1].split("EndProcedure", 1)[0]
         log = next(line for line in save.splitlines() if "WriteLogEvent" in line)
         self.assertIn('"trace_id=" + TraceIdForRun(RunId)', log)

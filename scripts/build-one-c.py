@@ -7,7 +7,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMESPACE = uuid.UUID("bedc9c76-d156-4db6-b985-5ef4e88a022a")
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 HEADER = '''<?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:app="http://v8.1c.ru/8.2/managed-application/core" version="2.20">'''
 

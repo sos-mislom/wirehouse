@@ -51,7 +51,7 @@ EndProcedure
 Function NativeAdapterInfo()
     ValidateNativeProfile();
     Profile = NativeProfileKey();
-    Result = New Structure("adapterVersion,schemaVersion,autoExport", "0.4.0", 1, True);
+    Result = New Structure("adapterVersion,schemaVersion,autoExport", "0.4.1", 1, True);
     Result.Insert("outgoingKinds", StrSplit("properties,units,tenants,leases,meters,accounts,statements", ","));
     Result.Insert("incomingKinds", StrSplit("readings,work_results,work_reopened,service_acts", ","));
     Result.Insert("supportsSourceProfiles", True);
