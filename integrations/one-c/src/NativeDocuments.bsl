@@ -231,8 +231,12 @@ Procedure ConfirmNativePrint(SourceId, Environment, ReceiptText) Export
     EndTry;
 EndProcedure
 
-Function QueueNativePrints(SourceId, Environment) Export
+Function QueueNativePrints(SourceId, Environment, Limit = 2, Deadline = Undefined) Export
     NativePrintRequireOperator();
+    CheckNumber(Limit);
+    If Limit < 1 Or Limit > 10 Or Int(Limit) <> Limit Then Raise "NATIVE_PRINT_BATCH_LIMIT"; EndIf;
+    If Deadline = Undefined Then Deadline = CurrentDate() + 15; EndIf;
+    If TypeOf(Deadline) <> Type("Date") Then Raise "NATIVE_PRINT_DEADLINE_REQUIRED"; EndIf;
     Settings = RentalSettings(SourceId, Environment);
     Contracts = New Array; MeterRefs = New Array;
     For Each Lease In Settings.leases Do Contracts.Add(NativeContract(Lease.externalId).Ref); EndDo;
@@ -251,17 +255,23 @@ Function QueueNativePrints(SourceId, Environment) Export
         While Rows.Next() Do Targets.Add(New Structure("kind,nativeId", "meter_reading_act", NativeId(Rows.DocumentRef))); EndDo;
     EndIf;
     If Targets.Count() > 1000 Then Raise "NATIVE_PRINT_SCOPE_LIMIT"; EndIf;
-    Prepared = 0; Pending = 0;
+    Prepared = 0; Pending = 0; Unchanged = 0; Scanned = 0;
     For Each Target In Targets Do
+        If Prepared >= Limit Or CurrentDate() >= Deadline Then Break; EndIf;
+        Scanned = Scanned + 1;
         // Drain an earlier immutable version before rendering a newer one.
         // Raising PENDING_VERSION here would prevent the sender reaching its
         // claim/ACK phase and deadlock an otherwise safe lost-ACK retry.
         Row = NativePrintRow(SourceId, Target.kind + ":" + Target.nativeId);
         If Row.Selected() Then
             If Not Decode(Row.Payload).acknowledged Then Pending = Pending + 1; Continue; EndIf;
+            Scope = NativePrintScope(SourceId, Environment, Target.kind, Target.nativeId);
+            If Row.PayloadHash = NativePrintFingerprint(Scope, Target.kind, Target.nativeId) Then
+                Unchanged = Unchanged + 1; Continue;
+            EndIf;
         EndIf;
         PrepareNativePrint(SourceId, Environment, Target.kind, Target.nativeId);
         Prepared = Prepared + 1;
     EndDo;
-    Return Encode(New Structure("prepared,pending", Prepared, Pending));
+    Return Encode(New Structure("prepared,pending,unchanged,scanned", Prepared, Pending, Unchanged, Scanned));
 EndFunction
