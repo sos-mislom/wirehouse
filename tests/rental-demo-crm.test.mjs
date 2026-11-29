@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
 import { createRentalDataset } from "../scripts/rental-demo/catalog.mjs";
 import { uuidV5, contentHash } from "../scripts/rental-demo/identity.mjs";
 import {
@@ -20,6 +23,7 @@ import {
   hydrateCrm,
   createPrivatePersonInputs,
 } from "../scripts/rental-demo/hydrate-crm.mjs";
+import { attachCrmDocuments } from "../scripts/rental-demo/attach-crm-documents.mjs";
 
 function receiptFixture() {
   const dataset = createRentalDataset(),
@@ -207,7 +211,7 @@ test("QA bootstrap uses normal random identities, durable credentials and preser
   );
 });
 
-test("Post-import local hydration uses normal domain paths, preserves work and cannot fabricate native finance", async () => {
+test("Post-import local hydration uses normal domain paths, preserves work and cannot fabricate native finance", async (t) => {
   const f = receiptFixture(),
     db = new WarehouseDatabase(),
     r = f.dataset.records;
@@ -420,4 +424,44 @@ test("Post-import local hydration uses normal domain paths, preserves work and c
   assert.equal(db.data.tickets[0].title, "Сохранено во время показа");
   assert.equal(db.data.users.length, 23);
   assert.equal(db.data.tickets.length, 36);
+  const parent = path.resolve(".local");
+  await fs.mkdir(parent, { recursive: true });
+  const directory = await fs.mkdtemp(path.join(parent, "rental-crm-docs-"));
+  t.after(async () => {
+    if (
+      !path.resolve(directory).startsWith(parent + path.sep) ||
+      !path.basename(directory).startsWith("rental-crm-docs-")
+    )
+      throw Error("UNSAFE_TEST_CLEANUP");
+    await fs.rm(directory, { recursive: true });
+  });
+  const documents = await attachCrmDocuments(
+    db,
+    f.dataset,
+    result,
+    bootstrap,
+    directory,
+  );
+  assert.ok(documents.created > 80);
+  assert.equal(documents.created + documents.pending.length, 89);
+  assert.equal(documents.signedNativeDocumentsClaimed, false);
+  const stored = db.getById(
+    "entity_documents",
+    documents.documents[0].documentId,
+  );
+  const bytes = await fs.readFile(path.join(directory, stored.storedName));
+  assert.equal(
+    crypto.createHash("sha256").update(bytes).digest("hex"),
+    stored.sha256,
+  );
+  assert.match(stored.name, /\.(pdf|docx)$/);
+  const repeatDocuments = await attachCrmDocuments(
+    db,
+    f.dataset,
+    result,
+    bootstrap,
+    directory,
+  );
+  assert.equal(repeatDocuments.created, 0);
+  assert.equal(repeatDocuments.preserved, documents.created);
 });

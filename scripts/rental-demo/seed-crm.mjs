@@ -265,6 +265,38 @@ export async function runCrmSeed(options) {
         wholeRequirementsPassed: false,
       };
     }
+    if (options.phase === "documents") {
+      const { attachCrmDocuments } = await import("./attach-crm-documents.mjs");
+      const hydration = await readOptional(
+        path.join(options.output, "hydration.private.json"),
+      );
+      if (!hydration || !context.documentStoragePath)
+        throw Error("HYDRATION_AND_EXPLICIT_QA_DOCUMENT_STORAGE_REQUIRED");
+      const result = await db.requestScope(
+        { source: "rental-fixture-blank-documents" },
+        () =>
+          attachCrmDocuments(
+            db,
+            dataset,
+            hydration,
+            bootstrap,
+            context.documentStoragePath,
+          ),
+      );
+      await atomicJson(
+        path.join(options.output, "documents.private.json"),
+        result,
+      );
+      return {
+        status: "applied",
+        phase: options.phase,
+        created: result.created,
+        preserved: result.preserved,
+        pending: result.pending.length,
+        blankTemplatesOnly: true,
+        productionWrites: false,
+      };
+    }
     if (options.phase === "prebind-source2") {
       const { saveExternalLink } =
         await import("../../apps/api/src/domain/accounting.js");
