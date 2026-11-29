@@ -4,6 +4,8 @@ from decimal import Decimal
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
+import json
 import unittest
 import uuid
 
@@ -39,6 +41,39 @@ class Adapter:
         if self.fail_after_write:
             self.fail_after_write = False
             raise TimeoutError("unknown native write outcome")
+
+
+class SeedPlanTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        source = "import{createRentalDataset}from'./scripts/rental-demo/catalog.mjs';import{createNativeSeedPlan}from'./scripts/rental-demo/native-plan.mjs';let dataset=createRentalDataset();process.stdout.write(JSON.stringify({dataset,plan:createNativeSeedPlan(dataset)}))"
+        fixture = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", source], cwd=SOURCE.parents[2], encoding="utf-8"))
+        cls.dataset, cls.plan = fixture["dataset"], fixture["plan"]
+
+    def test_medium_preserves_minimal_definitions_and_labels_unconnected_meter_catalogs(self):
+        minimal = MODULE.build_seed(self.dataset, self.plan)
+        medium = MODULE.build_seed(self.dataset, self.plan, tranche="medium")
+        by_key = {item["key"]: item for item in medium["rows"]}
+        self.assertEqual(len(minimal["rows"]), 24)
+        for row in minimal["rows"]:
+            self.assertEqual(MODULE.digest(row), MODULE.digest(by_key[row["key"]]))
+        self.assertEqual(sum(item["metadata"] == "Catalog.АР_Счетчики" for item in medium["rows"]), 24)
+        self.assertEqual(len(medium["unconnectedMeters"]), 17)
+        self.assertTrue(all(not item["postedReadings"] for item in medium["unconnectedMeters"]))
+        current = [item["nativeReading"] for item in medium["rows"] if item.get("nativeReading", {}).get("postedOn")]
+        self.assertEqual(len(current), 3)
+        self.assertTrue(all(item["postedOn"] == self.dataset["asOf"] and item["endsOn"] > item["postedOn"] for item in current))
+
+    def test_native_history_refuses_future_closed_contract_and_discontinuous_readings(self):
+        for mutation, code in [
+            (lambda d: d.update(asOf="2026-09-01"), "FUTURE_NATIVE_READING_NOT_ALLOWED"),
+            (lambda d: d["records"]["leases"][0].update(endDate="2026-09-30"), "READING_HISTORY_OUTSIDE_NATIVE_LEASE"),
+            (lambda d: d["records"]["readings"][0].update(previousMilli=1), "NATIVE_READING_HISTORY_NOT_CONTIGUOUS"),
+        ]:
+            dataset = copy.deepcopy(self.dataset)
+            mutation(dataset)
+            with self.assertRaisesRegex(MODULE.SeedError, code):
+                MODULE.build_seed(dataset, self.plan, tranche="medium")
 
 
 class SeedPolicyTests(unittest.TestCase):

@@ -157,20 +157,44 @@ def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisite
         rental_document = by_key["rental-document/" + lease["key"]]
         rental_document.setdefault("tabularSections", {}).setdefault("ПеременнаяЧастьАренднойПлаты", []).append({"ОбъектАренды": reference("Catalog.АР_ОбъектыАренды", identity("unit/" + next(u["key"] for u in records["units"] if u["id"] == lease["unitId"]))), "Услуга": utility_service, "Количество": decimal(1), "СпособНачисления": utility_method, "Ставка": decimal(meter["tariffMinor"], 2), "ДатаНачалаСрокаАренды": {"kind": "date", "iso": lease["startDate"]}, "ДатаОкончанияСрокаАренды": {"kind": "date", "iso": lease["endDate"]}, "СтавкаНДС": {"kind": "resolved_prerequisite", "key": "taxRate/" + lease["organizationId"]}, "ЕдиницаИзмерения": volume_unit, "Счетчик": meter_ref, "КоэффициентОтнесенияСчетчика": decimal(1)})
         accepted = sorted([x for x in records["readings"] if x["meterId"] == meter["id"] and x["status"] == "accepted"], key=lambda x: next(p["startsOn"] for p in records["readingPeriods"] if p["id"] == x["periodId"]))
+        if not accepted:
+            raise SeedError("NATIVE_METER_HISTORY_REQUIRED:" + meter["key"])
         # The native catalog has no opening-value field. A real posted opening
         # act is required before the two ordinary historical observations.
         first_month = next(p["startsOn"] for p in records["readingPeriods"] if p["id"] == accepted[0]["periodId"])
         opening_end = dt.date.fromisoformat(first_month) - dt.timedelta(days=1)
         opening_start = opening_end.replace(day=1)
+        if opening_start.isoformat() < lease["startDate"]:
+            raise SeedError("READING_HISTORY_OUTSIDE_NATIVE_LEASE:" + meter["key"])
         observations = [{"key": "opening", "previousMilli": 0, "valueMilli": meter["initialValueMilli"], "startsOn": opening_start.isoformat(), "endsOn": opening_end.isoformat()}]
+        previous = meter["initialValueMilli"]
         for observation in accepted:
             period = next(p for p in records["readingPeriods"] if p["id"] == observation["periodId"])
+            if period["startsOn"] > dataset["asOf"]:
+                raise SeedError("FUTURE_NATIVE_READING_NOT_ALLOWED:" + meter["key"])
+            if period["startsOn"] < lease["startDate"] or period["endsOn"] > lease["endDate"]:
+                raise SeedError("READING_HISTORY_OUTSIDE_NATIVE_LEASE:" + meter["key"])
+            if observation["previousMilli"] != previous or observation["valueMilli"] < previous:
+                raise SeedError("NATIVE_READING_HISTORY_NOT_CONTIGUOUS:" + meter["key"])
             observations.append({**observation, "startsOn": period["startsOn"], "endsOn": period["endsOn"]})
+            previous = observation["valueMilli"]
         for observation in observations:
             key = "reading/" + meter["key"] + "/" + observation["key"]
             item = {"metadata": "Document.АР_АктСнятияПоказанийСчетчика", "key": key, "logicalId": identity(key), "description": "Показания " + meter["name"], "method": "CreateDocument", "initializeWithFill": True, "writeMode": "Posting", "nativeReading": {"rentalDocument": reference("Document.АР_ЗаключениеДоговораАренды", rental_document["logicalId"]), "meter": meter_ref, "service": utility_service, "contract": rental_document["fields"]["ДоговорКонтрагента"], "unit": rental_document["tabularSections"]["ПостояннаяЧастьАренднойПлаты"][0]["ОбъектАренды"], "organization": rental_document["fields"]["Организация"], "counterparty": rental_document["fields"]["Контрагент"], "previous": decimal(observation["previousMilli"], 3), "value": decimal(observation["valueMilli"], 3), "startsOn": observation["startsOn"], "endsOn": observation["endsOn"]}, "fields": {}}
+            # A current month's period may end tomorrow; the actual document
+            # must still be dated no later than the explicit presentation day.
+            if observation["endsOn"] > dataset["asOf"]:
+                item["nativeReading"]["postedOn"] = dataset["asOf"]
             native_readings.append(item)
         meter_rows.append({"meter": meter, "account": account, "lease": lease, "reference": meter_ref, "service": utility_service, "lastAcceptedMilli": accepted[-1]["valueMilli"]})
+    unconnected_meters = []
+    if tranche == "medium":
+        mapped = {item["meter"]["id"] for item in meter_rows}
+        for meter in records["meters"]:
+            if meter["id"] in mapped: continue
+            brand = {"water": "Крыльчатый водосчётчик", "electricity": "Электронный электросчётчик", "heating": "Вычислитель тепловой энергии"}[meter["resource"]]
+            meter_ref = add("Catalog.АР_Счетчики", "meter/" + meter["key"], meter["name"], {"НомерСчетчика": meter["serialNumber"], "МаркаСчетчика": brand})
+            unconnected_meters.append({"logicalId": meter["id"], "nativeLogicalId": meter_ref["logicalId"], "resource": meter["resource"], "reason": "native_utility_binding_not_yet_configured", "postedReadings": False})
     rows = additions + rows + native_readings
     if tranche == "minimal":
         selected = {"rental-document/" + records["leases"][0]["key"]} | {row["key"] for row in native_readings}
@@ -211,7 +235,9 @@ def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisite
         if row["metadata"] == "Catalog.ДоговорыКонтрагентов":
             lease = next(l for l in records["leases"] if "contract/" + l["key"] == row["key"])
             row["fields"].update({"Номер": lease["contractNumber"], "Дата": {"kind": "date", "iso": lease["startDate"]}})
-    return {"namespace": dataset["namespace"], "schemaVersion": 1, "tranche": tranche, "rows": ordered, "prerequisiteRefs": prerequisite_refs, "meterMappings": meter_rows, "taxScenario": "explicit_no_vat_fiction_only_not_org_tax_policy", "pendingScenarios": ["native termination documents", "deposit receipts", "native rent accrual and bank payment postings", "electricity/heating and shared-meter allocation", "actual configured organization tax policy"], "productionWrites": False, "externalDelivery": False}
+    result = {"namespace": dataset["namespace"], "schemaVersion": 1, "tranche": tranche, "rows": ordered, "prerequisiteRefs": prerequisite_refs, "meterMappings": meter_rows, "taxScenario": "explicit_no_vat_fiction_only_not_org_tax_policy", "pendingScenarios": ["native termination documents", "deposit receipts", "native rent accrual and bank payment postings", "electricity/heating and shared-meter allocation", "actual configured organization tax policy"], "productionWrites": False, "externalDelivery": False}
+    if tranche == "medium": result["unconnectedMeters"] = unconnected_meters
+    return result
 
 
 class Journal:
@@ -345,7 +371,7 @@ class NativeAdapter:
         if row.get("nativeReading"):
             data = row["nativeReading"]
             phase("assign_reading_header")
-            obj.Date = self.resolve({"kind": "date", "iso": data["endsOn"]})
+            obj.Date = self.resolve({"kind": "date", "iso": data.get("postedOn", data["endsOn"])})
             for field, key in [("Организация", "organization"), ("Контрагент", "counterparty"), ("ДоговорКонтрагента", "contract"), ("ДокументОснование", "rentalDocument")]:
                 setattr(obj, field, self.resolve(data[key]))
             obj.НачалоПериода = self.resolve({"kind": "date", "iso": data["startsOn"]})
