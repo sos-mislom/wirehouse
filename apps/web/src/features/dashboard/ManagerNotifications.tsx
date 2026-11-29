@@ -3,6 +3,7 @@ import { IconButton } from "../../ui";
 import { NotificationList } from "./NotificationList";
 import { ActionIcon } from "../business/ActionIcon";
 import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
+import { NotificationSettingsControls } from "./NotificationSettings";
 export function ManagerNotifications() {
   const { managerUi, overview, markAllNotificationsRead, locale } =
     useWorkspace();
@@ -12,8 +13,9 @@ export function ManagerNotifications() {
         <div>
           <h2>{managerUi.titles.notifications}</h2>
         </div>
-        {overview.notifications.some((item) => item.unread) ? (
           <WorkspaceHeaderActions>
+            <NotificationSettingsControls />
+            {overview.notifications.some((item) => item.unread) ? (
             <IconButton
               label={locale === "ru" ? "Отметить прочитанными" : "Mark as read"}
               onClick={() => void markAllNotificationsRead()}
@@ -21,8 +23,8 @@ export function ManagerNotifications() {
             >
               <ActionIcon name="check" />
             </IconButton>
+            ) : null}
           </WorkspaceHeaderActions>
-        ) : null}
       </div>
 
       <NotificationList />

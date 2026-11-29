@@ -4,6 +4,7 @@ import { ResponsiveTable } from "../../ResponsiveTable";
 import { ActionIcon } from "./ActionIcon";
 import { initialPageSize } from "./register-preferences";
 import { FilterBar, FilterSearch } from "./FilterBar";
+import {RegisterExport,type RegisterExportOptions} from './RegisterExport';
 export type ServerPagination = {
   query: string;
   offset: number;
@@ -29,6 +30,7 @@ export function Register<T extends { id: string }>({
   loading = false,
   details,
   searchable = true,
+  exportOptions,
 }: {
   title: string;
   rows: T[];
@@ -37,11 +39,13 @@ export function Register<T extends { id: string }>({
     label: string;
     render: (row: T) => ReactNode;
     optional?: boolean;
+    exportable?:boolean;
     align?: "start" | "end";
   }[];
   loading?: boolean;
   /** Bounded read-only summaries can omit search while retaining view settings. */
   searchable?: boolean;
+  exportOptions?:RegisterExportOptions;
   details?: { rowId: string; render: (row: T) => ReactNode };
   selectedId?: string;
   onSelect?: (row: T) => void;
@@ -136,6 +140,7 @@ export function Register<T extends { id: string }>({
       <ActionIcon name="settings" />
     </IconButton>
   );
+  const exportAction=exportOptions?<RegisterExport title={title} options={exportOptions} ids={visible.map(row=>row.id)} columns={cols.filter(c=>c.exportable!==false&&c.key!=='actions').map(c=>c.key)} query={pagination?.query??query} disabled={pending}/>:null;
   return (
     <section
       className={`data-register data-register--${density}`}
@@ -154,10 +159,11 @@ export function Register<T extends { id: string }>({
         {!searchable && !filters && !nothingToFilter ? (
           <div className="mvp-actions">
             {action}
+            {exportAction}
             {settingsButton}
           </div>
         ) : (
-          action
+          (action||exportAction)?<div className='mvp-actions'>{action}{exportAction}</div>:null
         )}
       </div>
       {!nothingToFilter && (searchable || filters) && (

@@ -1,13 +1,5 @@
 import { useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
-import { authenticatedFetch } from "../../api/client";
-import {
-  ApiError,
-  isRequestCancelled,
-  normalizeRequestError,
-} from "../../api/read-errors";
-import { errorCorrelation } from "../../api/request-trace";
-import { deliverFile } from "../../platform/native";
 import { Button, Checkbox, IconButton, Input, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
@@ -56,7 +48,6 @@ export function TicketOversightWorkspace() {
     [repeatBy, setRepeatBy] = useState("unit"),
     [maintenance, setMaintenance] = useState(false),
     [selected, setSelected] = useState<TicketOversightRow | null>(null);
-  const [downloadBusy, setDownloadBusy] = useState(false);
   const [filtersOpen,setFiltersOpen]=useState(false);
   const query = new URLSearchParams({
     propertyId: property,
@@ -94,39 +85,6 @@ export function TicketOversightWorkspace() {
       "/api/dispatch",
       { teams: [] },
     );
-  const download = async () => {
-    if (downloadBusy) return;
-    setDownloadBusy(true);
-    resource.setError("");
-    try {
-      const response = await authenticatedFetch(
-        "/api/tickets/oversight.xlsx?" + query,
-        session.token,
-        { signal: AbortSignal.timeout(30000) },
-      );
-      if (!response.ok)
-        throw new ApiError(
-          "Не удалось скачать отчёт. Повторите попытку.",
-          response.status,
-          "REPORT_DOWNLOAD_FAILED",
-          [],
-          undefined,
-          errorCorrelation(response),
-        );
-      await deliverFile(await response.blob(), "Контроль заявок.xlsx");
-    } catch (error) {
-      if (!isRequestCancelled(error)) {
-        const failure = normalizeRequestError(error);
-        resource.setError(
-          failure instanceof ApiError
-            ? failure.message
-            : "Не удалось скачать отчёт. Повторите попытку.",
-        );
-      }
-    } finally {
-      setDownloadBusy(false);
-    }
-  };
   const filters = (
     <div className="ticket-oversight-filters">
       <label>
@@ -266,9 +224,10 @@ export function TicketOversightWorkspace() {
           <dd>{resource.data.summary.paused}</dd>
         </div>
       </dl>
-      {tab==='summary'?<Register title='Нагрузка и обращения' rows={resource.data.groups?.[groupBy]??[]} searchText={row=>row.label} action={<IconButton label='Скачать отчёт XLSX' busy={downloadBusy} onClick={()=>void download()}><ActionIcon name='download'/></IconButton>} columns={[{key:'group',label:'Группа',render:row=><strong>{row.label}</strong>},{key:'total',label:'Всего',render:row=>row.total},{key:'new',label:'Новые',render:row=>row.new},{key:'inProgress',label:'В работе',render:row=>row.inProgress},{key:'completed',label:'Выполнено',render:row=>row.completed},{key:'overdue',label:'Просрочено',render:row=>row.overdue}]}/>:tab === "deadlines" ? (
+      {tab==='summary'?<Register title='Нагрузка и обращения' exportOptions={{token:session.token,kind:'ticket-summary',filters:{...Object.fromEntries(new URLSearchParams(query)),groupBy}}} rows={resource.data.groups?.[groupBy]??[]} searchText={row=>row.label} columns={[{key:'group',label:'Группа',render:row=><strong>{row.label}</strong>},{key:'total',label:'Всего',render:row=>row.total},{key:'new',label:'Новые',render:row=>row.new},{key:'inProgress',label:'В работе',render:row=>row.inProgress},{key:'completed',label:'Выполнено',render:row=>row.completed},{key:'overdue',label:'Просрочено',render:row=>row.overdue}]}/>:tab === "deadlines" ? (
         <Register
           title="Контроль сроков"
+          exportOptions={{token:session.token,kind:'ticket-deadlines',filters:Object.fromEntries(new URLSearchParams(query)),customFields:resource.data.items.some(row=>row.fieldDefinitions.length>0)}}
           rows={resource.data.items}
           searchText={(row) =>
             [
@@ -280,15 +239,6 @@ export function TicketOversightWorkspace() {
             ].join(" ")
           }
           onSelect={setSelected}
-          action={
-            <IconButton
-              label="Скачать отчёт XLSX"
-              busy={downloadBusy}
-              onClick={() => void download()}
-            >
-              <ActionIcon name="download" />
-            </IconButton>
-          }
           columns={[
             {
               key: "number",
@@ -343,6 +293,7 @@ export function TicketOversightWorkspace() {
       ) : (
         <Register
           title="Повторные обращения"
+          exportOptions={{token:session.token,kind:'ticket-repeats',filters:Object.fromEntries(new URLSearchParams(query))}}
           rows={resource.data.repeats.map((row) => ({ ...row, id: row.key }))}
           searchText={(row) => {
             const sample = resource.data.items.find(

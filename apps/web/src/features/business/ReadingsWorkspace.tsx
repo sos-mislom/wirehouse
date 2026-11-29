@@ -651,6 +651,7 @@ export function ReadingsWorkspace({
           <>
             <Register
               title="Показания"
+              exportOptions={{token,kind:'readings',filters:{status,...(workerId?{workerId}: {})}}}
               action={
                 (canSubmit && user.role !== "tenant") ||
                 (onCreateMeter && canManagePeriods) ? (
@@ -719,7 +720,7 @@ export function ReadingsWorkspace({
                       })}
                       <small>
                         Расход:{" "}
-                        {(s.value - s.previous).toLocaleString("ru-RU", {
+                        {(s.consumption??s.value - s.previous).toLocaleString("ru-RU", {
                           maximumFractionDigits: 3,
                         })}
                       </small>

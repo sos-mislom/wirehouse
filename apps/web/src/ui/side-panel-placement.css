@@ -32,3 +32,23 @@
   flex: 0 1 auto;
   padding: 12px 20px 20px;
 }
+[data-ui-side-panel] .ui-side-panel__header-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+[data-ui-side-panel] .ui-side-panel__header-actions .ui-icon-button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+}
+[data-ui-side-panel] .ui-side-panel__header--actions {
+  align-items: center;
+  gap: 8px;
+}
+[data-ui-side-panel] .ui-side-panel__header-actions .notification-settings-controls {
+  gap: 0;
+  margin: 0;
+}

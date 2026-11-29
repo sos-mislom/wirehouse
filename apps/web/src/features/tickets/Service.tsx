@@ -16,6 +16,8 @@ import { ActionIcon } from "../business/ActionIcon";
 import { TicketRecord } from "./ManagerTicketDetail";
 import { TicketCreateFields } from "./TicketCreateFields";
 import { NotificationList } from "../dashboard/NotificationList";
+import { NotificationSettingsControls } from "../dashboard/NotificationSettings";
+import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
 import "./workspace.css";
 import "./mobile-service.css";
 import "../../ui/personal-register.css";
@@ -282,6 +284,7 @@ export function Service() {
             {...panel("notifications")}
             className="service-notifications"
           >
+            <WorkspaceHeaderActions><NotificationSettingsControls /></WorkspaceHeaderActions>
             <NotificationList />
           </section>
         }

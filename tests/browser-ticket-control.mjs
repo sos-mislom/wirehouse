@@ -236,7 +236,10 @@ test(
     }
     const downloadPromise = page.waitForEvent("download");
     await page
-      .getByRole("button", { name: "Скачать отчёт XLSX", exact: true })
+      .getByRole("button", { name: "Экспорт: Контроль сроков", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Excel (.xlsx)", exact: true })
       .click();
     const download = await downloadPromise;
     assert.equal(download.suggestedFilename(), "Контроль заявок.xlsx");

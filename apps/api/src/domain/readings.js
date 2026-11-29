@@ -32,7 +32,10 @@ function photoCorrectionHistory(db, submissionId) {
 }
 function publicSubmission(db, row) {
   const corrections = photoCorrectionHistory(db, row.id);
-  return corrections.length ? { ...row, photoCorrections: corrections } : row;
+  const meter=db.getById('meters',row.meterId),fact=db.data.resource_readings.find(r=>r.id===row.id);
+  const rawDelta=meterConsumption({coefficient:1},row.value,row.previous);
+  const consumption=fact?.consumption??meterConsumption(row.meterSpecification??meter,row.value,row.previous);
+  return {...row,rawDelta,consumption,...(corrections.length?{photoCorrections:corrections}:{})};
 }
 
 export function correctReadingPhoto(db, actor, id, body) {
@@ -176,7 +179,7 @@ export function submitReading(db, actor, body) {
   }
   if (sourceId && !requiredRecord(db, "accounting_sources", sourceId).active)
     throw businessError("Источник учёта отключён", 409, "SOURCE_INACTIVE");
-  const delta = body.value - previous,
+  const delta = meterConsumption(meter,body.value,previous),
     lastDelta = baseline.consumption;
   const anomaly = (spec.maxConsumption!==null&&meterConsumption(meter,body.value,previous)>spec.maxConsumption) ||
     lastDelta !== undefined &&

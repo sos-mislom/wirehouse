@@ -13,6 +13,7 @@ import { equipmentHierarchyContracts } from './equipment-hierarchy.ts';
 import { observabilityRequestSpecs } from './observability.ts';
 import { permissionKeys } from "./permissions.ts";
 import {ticketSources} from './ticket-sources.ts';
+import {reportExportContracts} from './report-exports.ts';
 import { platformContracts, planGeometry } from "./operations-platform.ts";
 
 // Wire DTOs are strict: IDs and dates are strings, quantities are JSON numbers.
@@ -329,6 +330,7 @@ export const requestContracts: {
   schema: z.ZodType;
 }[] = [
   ...announcementContracts,
+  ...reportExportContracts,
   ...equipmentHierarchyContracts,
   ...observabilityRequestSpecs,
   { method: "PUT", path: /^\/api\/notifications\/preferences$/, schema: notificationPreferenceInput },

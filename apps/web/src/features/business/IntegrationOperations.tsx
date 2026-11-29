@@ -46,7 +46,7 @@ export function IntegrationOperations({ token, sources }: { token: string; sourc
   return <div className="business-stack integration-operations">
     <WorkspaceTabs label="Контроль подключений" items={[{ id: "reports", label: "Сверка" }, { id: "circuits", label: "Подключения" }]} value={tab} onChange={setTab} />
     <div className="integration-controls">
-      <label>Источник<Select value={sourceId} onChange={event => setSourceId(event.target.value)}><option value="">Все источники</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</Select></label>
+      <label>Источник<Select aria-label="Источник" value={sourceId} onChange={event => setSourceId(event.target.value)}><option value="">Все источники</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</Select></label>
       <div className="mvp-actions">
         <IconButton label="Обновить контроль обмена" busy={resource.refreshing} onClick={() => void resource.load()}><ActionIcon name="refresh" /></IconButton>
         {tab === "reports" ? <IconButton label="Проверить сопоставления и доступ" disabled={!sourceId || resource.busy} onClick={() => void resource.run(() => apiRequest(`/api/accounting/sources/${sourceId}/bootstrap-check`, { token, method: "POST", body: { runId: crypto.randomUUID() } }), "Проверка сопоставлений выполнена")}><ActionIcon name="check" /></IconButton>
@@ -54,7 +54,7 @@ export function IntegrationOperations({ token, sources }: { token: string; sourc
       </div>
     </div>
     <Feedback {...resource} />
-    {tab === "reports" ? <Register title="Отчёты сверки" rows={resource.data.reports} loading={resource.loading} searchText={row => `${sourceName(row.sourceId)} ${reportName(row)}`} onSelect={setSelected} selectedId={selected?.id} empty="Отчётов сверки пока нет." columns={[
+    {tab === "reports" ? <Register title="Отчёты сверки" exportOptions={{token,kind:'integration',filters:{sourceId}}} rows={resource.data.reports} loading={resource.loading} searchText={row => `${sourceName(row.sourceId)} ${reportName(row)}`} onSelect={setSelected} selectedId={selected?.id} empty="Отчётов сверки пока нет." columns={[
       { key: "source", label: "Источник", render: row => <strong>{sourceName(row.sourceId)}</strong> },
       { key: "kind", label: "Проверка", render: reportName },
       { key: "date", label: "Время", render: row => stamp(row.createdAt) },
@@ -68,7 +68,7 @@ export function IntegrationOperations({ token, sources }: { token: string; sourc
     {selected && <IntegrationReportDetails token={token} report={selected} sourceName={sourceName(selected.sourceId)} onClose={() => setSelected(null)} />}
     {circuit && <SidePanel title={title(circuit)} onClose={() => setCircuit(null)} busy={resource.busy} dirty={dirty} footer={<Button variant="primary" type="submit" form={formId} busy={resource.busy}>Сохранить</Button>}>
       <form key={`${circuit.service}:${circuit.scopeKey}:${circuit.version}`} id={formId} className="form-grid" onChange={changed} onSubmit={saveCircuit}>
-        {circuit.version === 0 && circuit.service !== "one_c" && <label className="form-grid__full">Сервис<Select value={circuit.service} onChange={event => { const service = event.target.value as IntegrationService; const saved = circuits.find(row => row.service === service && row.scopeKey === "default"); setCircuit(saved ?? { ...circuit, id: service + ":default", service }); }}>{Object.entries(services).filter(([key]) => key !== "one_c").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></label>}
+        {circuit.version === 0 && circuit.service !== "one_c" && <label className="form-grid__full">Сервис<Select aria-label="Сервис" value={circuit.service} onChange={event => { const service = event.target.value as IntegrationService; const saved = circuits.find(row => row.service === service && row.scopeKey === "default"); setCircuit(saved ?? { ...circuit, id: service + ":default", service }); }}>{Object.entries(services).filter(([key]) => key !== "one_c").map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></label>}
         <label>Сбоев до паузы<Input name="threshold" type="number" min={1} max={20} required defaultValue={circuit.failureThreshold} /></label>
         <label>Ожидание ответа, с<Input name="timeout" type="number" min={0.1} max={120} step={0.1} required defaultValue={circuit.timeoutMs / 1000} /></label>
         <label>Пауза перед пробой, с<Input name="retry" type="number" min={1} max={3600} required defaultValue={circuit.resetAfterMs / 1000} /></label>

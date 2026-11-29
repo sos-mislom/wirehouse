@@ -12,7 +12,15 @@ export async function startBusinessHttp(t,f,{env={}}={}) {
  let logs="";child.stdout.on("data",d=>logs+=d);child.stderr.on("data",d=>logs+=d);
  t.after(async()=>{if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,"exit");}await pg.cleanup();});
  const base=`http://127.0.0.1:${port}`;
- for(let ready=false,deadline=Date.now()+30000;!ready;){if(child.exitCode!==null||Date.now()>deadline)throw Error(logs.slice(-2500));ready=await fetch(base+"/health").then(r=>r.ok).catch(()=>false);if(!ready)await new Promise(r=>setTimeout(r,100));}
+ const startedAt=Date.now();let attempts=0,lastHealthStatus=null,lastHealthError=null;
+ for(let ready=false,deadline=startedAt+30000;!ready;){
+  if(child.exitCode!==null||child.signalCode!==null||Date.now()>deadline)throw Error('HTTP fixture startup failed '+JSON.stringify({pid:child.pid,port,exitCode:child.exitCode,signalCode:child.signalCode,elapsedMs:Date.now()-startedAt,attempts,lastHealthStatus,lastHealthError,stdoutOrStderrPresent:Boolean(logs)}));
+  attempts++;
+  ready=await fetch(base+"/health",{signal:AbortSignal.timeout(Math.min(1500,Math.max(1,deadline-Date.now())))})
+   .then(r=>{lastHealthStatus=r.status;lastHealthError=null;return r.ok;})
+   .catch(error=>{lastHealthError=error.cause?.code??error.code??error.name;return false;});
+  if(!ready)await new Promise(r=>setTimeout(r,100));
+ }
  const call=async(route,user,method="GET",body,key)=>{const r=await fetch(base+route,{method,headers:{"Content-Type":"application/json",...(user?{Authorization:`Bearer ${typeof user==="string"?user:createFixtureAccessToken({sub:user.id,role:user.role},secret)}`} :{}),...(key?{"Idempotency-Key":key}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return{status:r.status,body:await r.json(),replayed:r.headers.get("idempotent-replayed")};};
  return{pg,base,call,secret,child};
 }

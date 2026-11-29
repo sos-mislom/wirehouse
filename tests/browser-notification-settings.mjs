@@ -47,7 +47,7 @@ test(
     });
     let settings = {
       categories: Object.fromEntries(
-        ["tickets", "messages", "readings", "billing", "documents"].map(
+        ["tickets", "messages", "readings", "billing", "documents", "announcements"].map(
           (key) => [key, { push: true, email: true }],
         ),
       ),
@@ -166,7 +166,7 @@ test(
       exact: true,
     });
     await dialog
-      .getByText("Почта пока не подключена.", { exact: true })
+      .getByText("Уведомления на почту пока недоступны.", { exact: true })
       .waitFor();
     assert.equal(
       await dialog
@@ -214,7 +214,7 @@ test(
       });
     }
     const push = dialog.getByRole("checkbox", {
-      name: "Начисления: push",
+      name: "Начисления: на телефоне",
       exact: true,
     });
     await push.uncheck();
@@ -230,12 +230,12 @@ test(
       .click();
     assert.equal(
       await page
-        .getByRole("checkbox", { name: "Начисления: push", exact: true })
+        .getByRole("checkbox", { name: "Начисления: на телефоне", exact: true })
         .isChecked(),
       false,
     );
     await page
-      .getByRole("checkbox", { name: "Начисления: push", exact: true })
+      .getByRole("checkbox", { name: "Начисления: на телефоне", exact: true })
       .check();
     await page.keyboard.press("Escape");
     await page

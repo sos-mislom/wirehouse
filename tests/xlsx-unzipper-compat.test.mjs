@@ -336,7 +336,7 @@ test("The actual general spreadsheet exporter and importer keep opening their re
   );
   assert.equal(
     original.getWorksheet("Начисления").getCell("B2").value,
-    "14250.75",
+    14250.75,
   );
   assert.deepEqual(
     await service.parseImportRows({

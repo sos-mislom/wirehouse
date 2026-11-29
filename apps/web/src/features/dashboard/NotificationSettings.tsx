@@ -85,24 +85,9 @@ function Preferences({
   return (
     <form className="notification-preferences" onSubmit={save}>
       <Feedback {...resource} />
-      <p className="field-hint">События сохраняются в ленте.</p>
-      {!resource.data.channels.pushAvailable && (
-        <p className="field-hint">
-          Push пока не подключён. Ваш выбор сохранится.
-        </p>
-      )}
-      {!resource.data.channels.emailAvailable ? (
-        <p className="field-hint">Почта пока не подключена.</p>
-      ) : (
-        !resource.data.channels.emailAddressAvailable && (
-          <p className="field-hint">
-            Для уведомлений на почту нужен адрес в профиле.
-          </p>
-        )
-      )}
       <div className="notification-preferences-head" aria-hidden="true">
         <span>События</span>
-        <span>Push</span>
+        <span>На телефоне</span>
         <span>Почта</span>
       </div>
       {Object.entries(labels).map(([key, label]) => {
@@ -113,7 +98,7 @@ function Preferences({
             {(["push", "email"] as const).map((channel) => (
               <Checkbox
                 key={channel}
-                aria-label={`${label}: ${channel === "push" ? "push" : "почта"}`}
+                aria-label={`${label}: ${channel === "push" ? "на телефоне" : "почта"}`}
                 disabled={
                   resource.busy ||
                   resource.loading ||
@@ -136,13 +121,21 @@ function Preferences({
                 }}
               >
                 <span className="notification-settings-sr-only">
-                  {channel === "push" ? "Push" : "Почта"}
+                  {channel === "push" ? "На телефоне" : "Почта"}
                 </span>
               </Checkbox>
             ))}
           </fieldset>
         );
       })}
+      {!resource.data.channels.pushAvailable && (
+        <p className="field-hint">Уведомления на телефоне пока недоступны. Ваш выбор сохранится.</p>
+      )}
+      {!resource.data.channels.emailAvailable ? (
+        <p className="field-hint">Уведомления на почту пока недоступны.</p>
+      ) : !resource.data.channels.emailAddressAvailable ? (
+        <p className="field-hint">Добавьте почту в профиле, чтобы получать письма.</p>
+      ) : null}
       <Button
         variant="primary"
         type="submit"
@@ -158,7 +151,7 @@ function Preferences({
 const statusLabels: Record<string, string> = {
   pending: "В очереди",
   sending: "Отправляется",
-  accepted: "Принято провайдером",
+  accepted: "Передано службе доставки",
   delivered: "Доставлено",
   failed: "Ошибка отправки",
   unknown: "Результат неизвестен",

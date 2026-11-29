@@ -277,6 +277,8 @@ export type ReadingPeriod = z.infer<typeof readingPeriodInput> & {
   updatedAt: string;
 };
 export type ReadingSubmission = z.infer<typeof readingInput> & {
+  rawDelta?:number;
+  consumption?:number;
   id: string;
   propertyId: string;
   submittedBy: string;

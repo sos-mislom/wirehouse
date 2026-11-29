@@ -53,6 +53,7 @@ export function createSpreadsheetService({}) {
     for (const sheet of sheets) {
       const rows = parseSpreadsheetRows(
         `<Workbook><Worksheet><Table>${sheet.rows}</Table></Worksheet></Workbook>`,
+        {typed:true},
       );
       const worksheet = workbook.addWorksheet(
         String(sheet.name).slice(0, 31) || "Sheet",
@@ -93,7 +94,7 @@ export function createSpreadsheetService({}) {
       .toLowerCase()
       .replace(/ё/g, "е");
 
-  const parseSpreadsheetRows = (text) => {
+  const parseSpreadsheetRows = (text,{typed=false}={}) => {
     const rows = [];
     const rowMatches = String(text).matchAll(/<Row\b[^>]*>([\s\S]*?)<\/Row>/gi);
     for (const rowMatch of rowMatches) {
@@ -112,9 +113,10 @@ export function createSpreadsheetService({}) {
         const dataMatch = cellMatch[2].match(
           /<Data\b[^>]*>([\s\S]*?)<\/Data>/i,
         );
-        cells.push(
-          decodeXmlEntities(dataMatch?.[1]?.replace(/<[^>]+>/g, "") ?? ""),
-        );
+        const value=decodeXmlEntities(dataMatch?.[1]?.replace(/<[^>]+>/g, "") ?? "");
+        const numberCell=typed&&/<Data\b[^>]*\bss:Type="Number"/i.test(cellMatch[2]);
+        if(numberCell&&!Number.isFinite(Number(value)))throw new Error('Invalid numeric spreadsheet cell');
+        cells.push(numberCell?Number(value):value);
       }
       if (cells.some((cell) => String(cell).trim())) {
         rows.push(cells);

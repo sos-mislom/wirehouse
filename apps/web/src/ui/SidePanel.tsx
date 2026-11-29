@@ -27,6 +27,7 @@ export function SidePanel({
   children,
   footer,
   chrome,
+  headerActions,
   onClose,
   open = true,
   busy = false,
@@ -38,6 +39,7 @@ export function SidePanel({
   children: ReactNode;
   footer?: ReactNode;
   chrome?: ReactNode;
+  headerActions?: ReactNode;
   onClose: () => void;
   open?: boolean;
   busy?: boolean;
@@ -173,13 +175,15 @@ export function SidePanel({
             !chrome && description ? `${id}-description` : undefined
           }
         >
-          <header className="ui-side-panel__header">
+          <header className={`ui-side-panel__header${headerActions ? " ui-side-panel__header--actions" : ""}`}>
             <div>
               <h2 id={`${id}-title`} tabIndex={-1} data-panel-title="">
                 {title}
               </h2>
               {description && <p id={`${id}-description`}>{description}</p>}
             </div>
+            <div className="ui-side-panel__header-actions">
+            {headerActions}
             <IconButton
               label="Закрыть панель"
               disabled={busy}
@@ -198,6 +202,7 @@ export function SidePanel({
                 <path d="m6 6 12 12M18 6 6 18" />
               </svg>
             </IconButton>
+            </div>
           </header>
           {confirmClose && (
             <div className="ui-side-panel__confirm" role="alert">

@@ -50,6 +50,7 @@ export function routePermission(method, path) {
     return "portfolio.write";
   if (/^\/api\/notifications/.test(path)) return "workspace.read";
   if (path === "/api/diagnostics") return "workspace.read";
+  if(/^\/api\/reports\/[^/]+\/export$/.test(path))return 'workspace.read';
   // Registering one's own phone for push needs no permission beyond sign-in.
   if (/^\/api\/push\/devices(\/remove)?$/.test(path)) return "workspace.read";
   return "permissions.manage";

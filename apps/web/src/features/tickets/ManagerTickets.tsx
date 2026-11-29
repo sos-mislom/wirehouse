@@ -504,7 +504,7 @@ export function ManagerTickets() {
                     <th>{t.fields.tenant}</th>
                     <th>{t.fields.priority}</th>
                     <th>{t.fields.status}</th>
-                    <th>SLA</th>
+                    <th>Срок</th>
                   </tr>
                 </thead>
                 <tbody>

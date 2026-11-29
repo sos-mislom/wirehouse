@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { Button, IconButton } from "../../ui";
-import { SidePanel } from "../../ui/SidePanel";
+import { SidePanel, SidePanelPlacementProvider } from "../../ui/SidePanel";
 import { RoleAvatar } from "../../ui/RoleAvatar";
 import { NotificationList } from "../dashboard/NotificationList";
 import { NotificationSettingsControls } from "../dashboard/NotificationSettings";
@@ -91,10 +91,12 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
     <>
       {controls()}
       {sheet && (
+        <SidePanelPlacementProvider value="bottom">
         <SidePanel
           title={title}
           placement="bottom"
           open={open}
+          headerActions={sheet === "notifications" ? <NotificationSettingsControls /> : undefined}
           onClose={close}
           chrome={
             <header className="mobile-app-bar account-sheet-bar">
@@ -137,6 +139,7 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
             </>
           )}
         </SidePanel>
+        </SidePanelPlacementProvider>
       )}
     </>
   );

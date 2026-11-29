@@ -52,6 +52,7 @@ export type Assignment = z.infer<typeof assignmentInput> & {
   revokedAt: string | null;
   createdBy: string | null;
   revokedBy: string | null;
+  report?:{userName:string;phone:string|null;tenantName:string|null;propertyName:string|null;unitLabel:string;effectiveValidTo:string|null;state:'active'|'future'|'history'|'expired'|'revoked'};
 };
 export const accessContracts = [
   {

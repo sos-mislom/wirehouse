@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { AuditEventDetails } from "./AuditEventDetails";
 import type { AuditEvent } from "../../../../../packages/contracts/src/registry";
-import { Button } from "../../ui";
+import { IconButton } from "../../ui";
+import { ActionIcon } from "../business/ActionIcon";
 import { Feedback } from "../business/shared";
 import { Register } from "../business/Register";
 import { usePagedResource } from "../business/usePagedResource";
+import { auditActionLabel, auditEntityLabel } from "./audit-presentation";
 const entities: Record<string, string> = {
   user: "Пользователь",
   ticket: "Заявка",
@@ -82,8 +84,8 @@ export function AuditLog({ token }: { token: string }) {
             label: "Изменение",
             render: (r) => (
               <>
-                {actions[r.action] ?? r.action}
-                <small>{entities[r.entityType] ?? r.entityType}</small>
+                {auditActionLabel(r.action)}
+                <small>{auditEntityLabel(r.entityType)}</small>
               </>
             ),
           },
@@ -91,15 +93,15 @@ export function AuditLog({ token }: { token: string }) {
             key: "details",
             label: "Подробности",
             render: (r) => (
-              <Button
+              <IconButton
+                label="Состав изменений"
                 id={"audit-trigger-" + r.id}
-                variant="text"
                 aria-expanded={selected === r.id}
                 aria-controls={"audit-detail-" + r.id}
                 onClick={() => setSelected(selected === r.id ? "" : r.id)}
               >
-                Состав изменений
-              </Button>
+                <ActionIcon name="list" />
+              </IconButton>
             ),
           },
         ]}

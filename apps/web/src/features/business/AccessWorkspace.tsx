@@ -33,6 +33,7 @@ const roles = {
   manager: "Менеджер",
   worker: "Исполнитель",
 };
+const accessStates={active:'Действует',future:'Ещё не начался',history:'Только история',expired:'Завершён',revoked:'Доступ отозван'};
 const scopeNames = {
   property: "Объект",
   unit: "Помещение",
@@ -183,10 +184,11 @@ export function AccessWorkspace() {
         aria-labelledby="access-views-tab-assignments"
       >
         <Register
-          title="Контекстные права"
+          title="Доступы пользователей"
+          exportOptions={{token,kind:'access'}}
           rows={resource.data.items}
           searchText={(a) =>
-            `${users.find((u) => u.id === a.userId)?.full_name} ${roles[a.businessRole]} ${scopeLabel(a)} ${a.reason}`
+            `${a.report?.userName??users.find((u) => u.id === a.userId)?.full_name} ${a.report?.phone??''} ${a.report?.tenantName??''} ${roles[a.businessRole]} ${a.report?.unitLabel??scopeLabel(a)} ${a.reason}`
           }
           action={
             <IconButton
@@ -209,12 +211,14 @@ export function AccessWorkspace() {
               key: "user",
               label: "Пользователь",
               render: (a) =>
-                users.find((u) => u.id === a.userId)?.full_name ??
+                a.report?.userName??users.find((u) => u.id === a.userId)?.full_name ??
                 "Учетная запись",
             },
+            {key:'phone',label:'Телефон',render:a=>a.report?.phone??'—',optional:true},
+            {key:'party',label:'Контрагент',render:a=>a.report?.tenantName??'—',optional:true},
             {
               key: "role",
-              label: "Бизнес-роль",
+              label: "Роль",
               render: (a) => roles[a.businessRole],
             },
             {
@@ -222,7 +226,7 @@ export function AccessWorkspace() {
               label: "Область",
               render: (a) => (
                 <>
-                  {scopeNames[a.scopeType]} · {scopeLabel(a) ?? a.scopeId}
+                  {scopeNames[a.scopeType]} · {a.report?.unitLabel??scopeLabel(a)??'Область недоступна'}
                 </>
               ),
             },
@@ -232,9 +236,9 @@ export function AccessWorkspace() {
               render: (a) => (
                 <>
                   {date(a.validFrom)} —{" "}
-                  {a.validTo ? date(a.validTo) : "бессрочно"}
+                  {(a.report?.effectiveValidTo??a.validTo) ? date(a.report?.effectiveValidTo??a.validTo) : "бессрочно"}
                   <small>
-                    {a.revokedAt
+                    {a.report?accessStates[a.report.state]:a.revokedAt
                       ? "Доступ отозван"
                       : a.validFrom > new Date().toISOString().slice(0, 10)
                         ? "Еще не начался"
@@ -401,7 +405,7 @@ export function AccessWorkspace() {
               </Select>
             </label>
             <label>
-              Бизнес-роль
+              Роль
               <Select
                 value={role}
                 onChange={(e) => {

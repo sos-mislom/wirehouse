@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import ExcelJS from 'exceljs';
+import {Readable} from 'node:stream';
+import {reportExportFixture} from '../report-export-fixture.mjs';
+import {startBusinessHttp} from './http-fixture.mjs';
+import {fixtureSessionId} from '../session-fixtures.mjs';
+
+test('Real report exports honor current SQL session/ACL, visible columns and filtered IDs; both file formats open',{timeout:240000},async(t)=>{
+ if(!process.env.TEST_POSTGRES_URL)return t.skip('TEST_POSTGRES_URL is required');
+ const f=reportExportFixture();t.after(f.cleanup);const {call,pg}=await startBusinessHttp(t,f),dir=fs.mkdtempSync(path.resolve('.local/report-exports-pg-'));
+ const body=(ids,columns,extra={})=>({format:'xlsx',ids,columns,query:'',filters:{},...extra});
+ const exportFile=async(kind,actor,input)=>{const result=await call(`/api/reports/${kind}/export`,actor,'POST',input);assert.equal(result.status,200,JSON.stringify(result.body));const bytes=Buffer.from(result.body.contentBase64,'base64');fs.writeFileSync(path.join(dir,result.body.fileName),bytes);return{...result.body,bytes};};
+ assert.equal((await call('/api/reports/access/export',null,'POST',body([],['user']))).status,401);
+ const assignments=await call('/api/access/assignments',f.admin);assert.equal(assignments.status,200);const own=assignments.body.items.find(a=>a.userId===f.tenantUser.id&&a.scopeId===f.lease.id);assert.ok(own.report.phone);assert.equal(own.report.tenantName,f.tenant.name);assert.ok(own.report.unitLabel.includes(f.unit.number));
+ const before=(await pg.pool.query('SELECT count(*)::int n FROM warehouse.audit_log')).rows[0].n;
+ const one=await exportFile('access',f.admin,body([own.id],['user','party','scope','role','period'])),book=new ExcelJS.Workbook();await book.xlsx.load(one.bytes);assert.equal(book.worksheets[0].rowCount,2);assert.ok(!book.worksheets[0].getRow(1).values.includes('Телефон'));assert.ok(!one.bytes.toString('utf8').includes('password_hash'));
+ const csv=await exportFile('access',f.admin,body([own.id],['user','phone','party'],{format:'csv'})),csvBook=new ExcelJS.Workbook(),csvSheet=await csvBook.csv.read(Readable.from([csv.bytes]),{parserOptions:{delimiter:';'}});assert.equal(csvSheet.rowCount,2);assert.equal(csvSheet.getCell('B2').value,"'"+f.tenantUser.phone);
+ assert.equal((await call('/api/reports/access/export',f.tenantUser,'POST',body([assignments.body.items.find(a=>a.userId===f.manager.id).id],['phone']))).status,403);
+ assert.equal((await call('/api/reports/access/export',f.admin,'POST',body([own.id],['password_hash']))).status,400);
+ assert.equal((await call('/api/reports/access/export',f.admin,'POST',{...body([own.id],['phone']),rawTable:'users'})).status,400);
+ const reading=await exportFile('readings',f.tenantUser,body([f.submission.id],['meter','value','status','date'],{filters:{status:'pending'}})),readBook=new ExcelJS.Workbook();await readBook.xlsx.load(reading.bytes);assert.equal(readBook.worksheets[0].getCell('E2').value,20,'canonical coefficient-weighted consumption is exported');
+ const changed=await exportFile('readings',f.tenantUser,body([f.submission.id],['value'],{filters:{status:'accepted'}})),empty=new ExcelJS.Workbook();await empty.xlsx.load(changed.bytes);assert.equal(empty.worksheets[0].rowCount,1,'fresh status filter excludes a formerly matching row');
+ const integration=await exportFile('integration-issues',f.admin,body(null,['reason','record'],{reportId:f.report.id})),issues=new ExcelJS.Workbook();await issues.xlsx.load(integration.bytes);assert.equal(issues.worksheets[0].rowCount,71,'all report pages, not only the first50 rows');assert.equal(issues.worksheets[0].columnCount,2,'hidden differences column is absent');
+ assert.equal((await call('/api/reports/integration/export',f.manager,'POST',body([f.report.id],['source']))).status,403);
+ assert.equal((await call('/api/reports/integration-issues/export',f.admin,'POST',body(null,['record'],{reportId:'missing-report'}))).status,403);
+ const tickets=await exportFile('ticket-deadlines',f.manager,body([f.ticket.id],['number','unit'],{query:'ворот'})),ticketBook=new ExcelJS.Workbook();await ticketBook.xlsx.load(tickets.bytes);assert.equal(ticketBook.worksheets[0].rowCount,2);assert.equal(ticketBook.worksheets[0].columnCount,4);
+ assert.equal((await pg.pool.query('SELECT count(*)::int n FROM warehouse.audit_log')).rows[0].n,before,'Read-only export does not mutate business/audit state');
+ await pg.pool.query('UPDATE warehouse.auth_sessions SET revoked_at=now() WHERE id=$1',[fixtureSessionId(f.admin.id)]);assert.equal((await call('/api/reports/access/export',f.admin,'POST',body([own.id],['phone']))).status,401);
+ fs.writeFileSync(path.join(dir,'proof.json'),JSON.stringify({passed:true,currentSessionAndAcl:true,hiddenColumnsExcluded:true,filteredIdsAndFreshStatus:true,integrationAll70Issues:true,trueXlsxAndCsvOpenedWithOriginalExcelJs:true,auditUnchanged:true},null,2));console.log('Evidence directory: '+dir);
+});

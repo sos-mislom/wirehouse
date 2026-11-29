@@ -4,6 +4,7 @@ import { parseJsonBody } from "../http/body.js";
 import { saveAssignment, revokeAssignment } from "../domain/context-access.js";
 import { businessError } from "../domain/accounting.js";
 import { hasPermission } from "../../../../packages/contracts/src/permissions.ts";
+import {accessReportAssignments} from '../domain/access-report.js';
 // Public legacy participant DTO. Never spread credential or future user fields.
 export const sanitizeParticipant = (user) => ({
   id: user.id,
@@ -28,11 +29,7 @@ export function createContextAccessRoutes({ db, requireAuth, ok, json }) {
         request.method === "GET"
       ) {
         ok(response, {
-          items: db.data.user_assignments.filter(
-            (a) =>
-              hasPermission(actor, "permissions.manage") ||
-              a.userId === actor.id,
-          ),
+          items: accessReportAssignments(db,actor),
         });
         return true;
       }

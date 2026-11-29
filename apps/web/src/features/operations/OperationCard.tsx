@@ -18,6 +18,7 @@ import type { OperationsModel } from "./useOperationsModel";
 import { tabPermission } from "./shared";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { MaintenanceTeamName } from "../business/MaintenanceTeamSelect";
+import {AuditEventDetails} from '../platform/AuditEventDetails';
 export function OperationCard({
   row,
   model,
@@ -395,20 +396,7 @@ export function OperationCard({
             </>
           )}
           {tab === "audit" && (
-            <>
-              <p>
-                {row.actorName} ·{" "}
-                {new Date(row.createdAt).toLocaleString("ru-RU")}
-              </p>
-              <small>
-                {row.entityType} · {row.entityId}
-              </small>
-              <Disclosure title="Изменения">
-                <pre className="audit-values">
-                  {JSON.stringify(row.changes, null, 2)}
-                </pre>
-              </Disclosure>
-            </>
+            <AuditEventDetails event={{id:row.id,actorName:String(row.actorName??''),action:String(row.action??''),entityType:String(row.entityType??''),entityId:String(row.entityId??''),createdAt:String(row.createdAt),changes:row.changes}}/>
           )}
         </>
       )}
