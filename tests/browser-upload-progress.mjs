@@ -236,7 +236,19 @@ test(
           links: [{ entityType: "meters", entityId: "meter-a" }],
         }),
       ),
-      false,
+      true,
+    );
+    assert.deepEqual(
+      await page.evaluate(() => [
+        window.queue.isQueueable("POST", "/api/documents", {links: []}),
+        window.queue.isQueueable("POST", "/api/documents", {links: [{entityType:"meters",entityId:""}]}),
+        window.queue.isQueueable("POST", "/api/documents", {links: [{entityType:"users",entityId:"user-a"}]}),
+        window.queue.isQueueable("POST", "/api/documents", {links: [{entityType:"meters",entityId:"meter-a"},{entityType:"users",entityId:"user-a"}]}),
+        window.queue.isQueueable("POST", "/api/auth/staff/login", {email:"person@example.invalid",password:"fixture"}),
+        window.queue.isQueueable("POST", "/api/accounting/sources/source-a/token", {}),
+        window.queue.isQueueable("POST", "/api/reports/access/export", {}),
+      ]),
+      [false,false,false,false,false,false,false],
     );
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 900 });
