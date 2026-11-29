@@ -2,7 +2,7 @@
 
 Сгенерировано `node scripts/generate-openapi.mjs` из **зарегистрированных** SQL-миграций и текущего отображения бизнес-таблиц. Это схема исходников данного выпуска, а не утверждение о применённых миграциях production. Данные, контакты, хеши паролей и значения секретов не читаются.
 
-72 таблиц; 61 входят в бизнес-проекцию; 159 внешних ключей; 27 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
+74 таблиц; 63 входят в бизнес-проекцию; 162 внешних ключей; 28 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
 
 SQL-only таблицы сессий, refresh-хешей, устройств push и командных квитанций не входят в общий business snapshot. Приватные authentication receipts содержат ciphertext; refresh-токены — только хеши.
 
@@ -488,6 +488,26 @@ erDiagram
     timestamptz created_at
     bigint _sequence
   }
+  ticket_sla_escalations {
+    bigint _sequence
+    text id PK
+    text ticket_id FK
+    text key
+    text clock
+    timestamptz due_at
+    timestamptz created_at
+  }
+  ticket_sla_tracks {
+    bigint _sequence
+    text ticket_id PK,FK
+    timestamptz reaction_base_due_at
+    timestamptz completion_base_due_at
+    timestamptz reacted_at
+    timestamptz completed_at
+    timestamptz closed_at
+    jsonb pauses
+    timestamptz updated_at
+  }
   ticket_types {
     bigint _sequence
     text id PK
@@ -563,6 +583,8 @@ erDiagram
     jsonb ticket_type_snapshot
     jsonb custom_fields
     jsonb preferred_visit
+    text parent_ticket_id FK
+    text parent_relation
   }
   leases {
     text id PK
@@ -626,6 +648,8 @@ erDiagram
   tickets ||--o{ ticket_decisions : "ticket_id"
   users |o--o{ ticket_history : "created_by"
   tickets ||--o{ ticket_history : "ticket_id"
+  tickets ||--o{ ticket_sla_escalations : "ticket_id"
+  tickets ||--o{ ticket_sla_tracks : "ticket_id"
   properties ||--o{ ticket_types : "property_id"
   users |o--o{ ticket_types : "reviewer_id"
   service_teams |o--o{ ticket_types : "team_id"
@@ -641,6 +665,7 @@ erDiagram
   equipment |o--o{ tickets : "equipment_id"
   leases |o--o{ tickets : "lease_id"
   maintenance_plans |o--o{ tickets : "maintenance_plan_id"
+  tickets |o--o{ tickets : "parent_ticket_id"
   properties ||--o{ tickets : "property_id"
   service_catalog |o--o{ tickets : "service_id"
   tenants |o--o{ tickets : "tenant_id"
@@ -1250,5 +1275,6 @@ erDiagram
 | 025-meter-specifications.sql | 921251a7cecad548f4dea28b5c6b9fb762b7d90d2747937abaf4fd37172a77e3 |
 | 026-push-auth-session.sql | 153d39dd66ab1c0030052bee01844142f0d20bb0ef9e2abfcb8994546fec0f8f |
 | 027-ticket-catalog.sql | 5de685101bcdbd68fcdf470d7beb47809087561032f6fc836aab7e5639175f4a |
+| 028-ticket-oversight.sql | 561efbbe595e3ea97dbcd23947ff690c651461cd3dff73cd9927e9083b2e71a7 |
 
 Текущие типы бизнес-колонок: `apps/api/src/persistence/schema.js` и `business-schema.js`. Физические SQL-only колонки и связи: зарегистрированные файлы из `migrate.js`. Артефакт полного машинного описания: [database-schema.json](api/database-schema.json).

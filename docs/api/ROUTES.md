@@ -1,6 +1,6 @@
 # HTTP routes and DTO inventory
 
-Generated with [OpenAPI](openapi.json): 411 operations, 355 paths, 206 canonical operations and 106 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
+Generated with [OpenAPI](openapi.json): 413 operations, 357 paths, 207 canonical operations and 107 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
 
 Versioned `/api/v1/...` and preserved `/api/...` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).
 
@@ -375,6 +375,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/tenants/{id}/notes` | UserAccessBearer | strict Zod | открытый JSON | [tenants.js](../../apps/api/src/routes/tenants.js) |
 | POST | `/api/ticket-types/{id}` | UserAccessBearer | strict Zod | открытый JSON | [ticket-catalog.js](../../apps/api/src/routes/ticket-catalog.js) |
 | POST | `/api/v1/ticket-types/{id}` | UserAccessBearer | strict Zod | открытый JSON | [ticket-catalog.js](../../apps/api/src/routes/ticket-catalog.js) |
+| POST | `/api/tickets/{id}/parent` | UserAccessBearer | strict Zod | открытый JSON | [ticket-oversight.js](../../apps/api/src/routes/ticket-oversight.js) |
+| POST | `/api/v1/tickets/{id}/parent` | UserAccessBearer | strict Zod | открытый JSON | [ticket-oversight.js](../../apps/api/src/routes/ticket-oversight.js) |
 | POST | `/api/tickets/{id}/workflow/decision` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/v1/tickets/{id}/workflow/decision` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/tickets/{id}/workflow/terms` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
