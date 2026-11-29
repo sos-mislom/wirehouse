@@ -21,7 +21,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 FAILURE_DIRECTORY = None
 AVAILABILITY = "InformationRegister.АР_ОбъектыПодлежащиеСдачеВАренду"
-ALLOWED = {"Catalog." + name for name in ["Организации", "Контрагенты", "СтраныМира", "КлассификаторЕдиницИзмерения", "АР_ТипыОбъектовАренды", "АР_СпособыНачисленияАренднойПлаты", "АР_ЗданияИЭтажи", "АР_ОбъектыАренды", "ДоговорыКонтрагентов", "Номенклатура", "АР_Счетчики"]} | {"Document.АР_ЗаключениеДоговораАренды", "Document.АР_АктСнятияПоказанийСчетчика", AVAILABILITY}
+ALLOWED = {"Catalog." + name for name in ["Организации", "Контрагенты", "СтраныМира", "КлассификаторЕдиницИзмерения", "ВидыНоменклатуры", "АР_ТипыОбъектовАренды", "АР_СпособыНачисленияАренднойПлаты", "АР_ЗданияИЭтажи", "АР_ОбъектыАренды", "ДоговорыКонтрагентов", "Номенклатура", "АР_Счетчики"]} | {"Document.АР_ЗаключениеДоговораАренды", "Document.АР_АктСнятияПоказанийСчетчика", AVAILABILITY}
 
 
 class SeedError(RuntimeError):
@@ -56,7 +56,7 @@ def decimal(value, scale=0):
     return {"kind": "decimal", "integer": value, "scale": scale}
 
 
-def build_seed(dataset, native_plan, *, tranche="minimal"):
+def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisites=None):
     if dataset["namespace"] != native_plan["namespace"] or dataset["schemaVersion"] != 1:
         raise SeedError("DATASET_PLAN_NAMESPACE_MISMATCH")
     if tranche not in {"minimal", "medium"}:
@@ -76,6 +76,14 @@ def build_seed(dataset, native_plan, *, tranche="minimal"):
     area_unit = add("Catalog.КлассификаторЕдиницИзмерения", "unit/055", "м²", {"Код": "055"}, reuseByCode="055")
     volume_unit = add("Catalog.КлассификаторЕдиницИзмерения", "unit/113", "м³", {"Код": "113"}, reuseByCode="113")
     prerequisite_refs["unit/055"], prerequisite_refs["unit/113"] = area_unit, volume_unit
+    explicit_kind = (external_prerequisites or {}).get("nomenclatureKind/service")
+    if explicit_kind:
+        if explicit_kind.get("kind") != "reference" or explicit_kind.get("metadata") != "Catalog.ВидыНоменклатуры":
+            raise SeedError("INVALID_SERVICE_KIND_REFERENCE")
+        uuid.UUID(explicit_kind["logicalId"])
+        prerequisite_refs["nomenclatureKind/service"] = explicit_kind
+    else:
+        prerequisite_refs["nomenclatureKind/service"] = add("Catalog.ВидыНоменклатуры", "nomenclature-kind/service", "Услуги", {"Услуга": True, "НаПродажу": True})
     for organization in records["organizations"]:
         prerequisite_refs["organization/" + organization["id"]] = add("Catalog.Организации", "organization/" + organization["key"], organization["name"], {"ИНН": organization["inn"], "КПП": organization["inn"][:4] + "01001", "НаименованиеПолное": organization["name"], "НаименованиеСокращенное": organization["name"], "ЮридическоеФизическоеЛицо": enumeration("ЮридическоеФизическоеЛицо", "ЮридическоеЛицо")})
     for tenant in records["tenants"]:
@@ -404,7 +412,8 @@ def main():
     if digest(dataset) != manifest["datasetSha256"]:
         raise SeedError("DATASET_HASH_MISMATCH")
     native_plan = json.loads((args.package / "native-plan.json").read_text(encoding="utf-8"))
-    seed = build_seed(dataset, native_plan, tranche=args.tranche)
+    prerequisite_envelope = json.loads(args.prerequisites.read_text(encoding="utf-8")) if args.prerequisites else {}
+    seed = build_seed(dataset, native_plan, tranche=args.tranche, external_prerequisites=prerequisite_envelope.get("values", {}))
     args.output.mkdir(parents=True, exist_ok=True)
     plan_path = args.output / "execution-plan.json"
     if plan_path.exists() and digest(json.loads(plan_path.read_text(encoding="utf-8"))) != digest(seed):
@@ -423,7 +432,7 @@ def main():
     copy_root = ntpath.normcase(ntpath.normpath(str(args.copy_root.resolve())))
     if identity[0] != "file" or identity[1] != copy_root or ntpath.basename(copy_root).casefold() != "rental-copy":
         raise SeedError("ONLY_EXPLICIT_RENTAL_COPY_ALLOWED")
-    prerequisites = json.loads(args.prerequisites.read_text(encoding="utf-8")) if args.prerequisites else {}
+    prerequisites = prerequisite_envelope
     if not prerequisites.get("approvedNoVatFictionalScenario"):
         raise SeedError("EXPLICIT_FICTIONAL_TAX_SCENARIO_REQUIRED")
     prerequisites = prerequisites.get("values", {})
@@ -440,15 +449,6 @@ def main():
             rub = handle.application.Catalogs.Валюты.FindByCode("643")
             if rub.IsEmpty(): raise SeedError("NATIVE_RUB_643_REQUIRED")
             prerequisites["currency/RUB"] = reference("Catalog.Валюты", adapter.native_id(rub))
-        if "nomenclatureKind/service" not in prerequisites:
-            query = handle.application.NewObject("Query")
-            query.Text = "SELECT DISTINCT ВидНоменклатуры AS ServiceKind FROM Catalog.Номенклатура WHERE NOT DeletionMark AND Услуга"
-            selection = query.Execute().Select()
-            found = []
-            while selection.Next():
-                if not selection.ServiceKind.IsEmpty(): found.append(adapter.native_id(selection.ServiceKind))
-            if len(found) != 1: raise SeedError("EXPLICIT_NATIVE_SERVICE_KIND_GUID_REQUIRED")
-            prerequisites["nomenclatureKind/service"] = reference("Catalog.ВидыНоменклатуры", found[0])
         result = execute(seed, adapter, journal, max_new=args.max_new)
         save_json(args.output / "result.json", result)
         save_json(args.output / "resolved-mappings.json", resolved_mappings(seed, dataset, native_plan, journal))
