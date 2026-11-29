@@ -34,10 +34,10 @@ test(
     import{MessageTime}from'../../../apps/web/src/ui/MessageTime.tsx';
     import{RoleAvatar}from'../../../apps/web/src/ui/RoleAvatar.tsx';
     import{snapshotComment}from'../../../apps/web/src/shared/comment-composer.ts';
-    import'../../../apps/web/src/styles.css';import'../../../apps/web/src/ui/conversation.css';import'./harness.css';
+    import'../../../apps/web/src/styles.css';import'../../../apps/web/src/ui/conversation.css';import'../../../apps/web/src/features/tickets/workspace.css';import'../../../apps/web/src/features/tickets/ticket-conversation.css';import'./harness.css';
     window.commands=[];
-    function Example({role}){const[draft,setDraft]=useState({content:'',audience:'internal'});return <main><h1>Чат</h1><div className="conversation-body" role="log" aria-label="Сообщения"><article className="conversation-message"><strong className="conversation-author"><RoleAvatar role="manager" size={24}/><span>Андрей Соколов</span>{role!=='tenant'&&<CommentAudienceLabel audience="client"/>}</strong><p>Осмотр проведём завтра к десяти. Ответственный на месте?</p><MessageTime at="2026-11-29T10:20:00Z" locale="ru"/></article>{role!=='tenant'&&<article className="conversation-message conversation-message--outgoing"><strong className="conversation-author"><RoleAvatar role="worker" size={24}/><span>Алексей Крылов</span><CommentAudienceLabel audience="internal"/></strong><p>Нужно взять запасной выключатель из мастерской.</p><MessageTime at="2026-11-29T10:21:00Z" locale="ru"/></article>}</div><form className="conversation-compose" onSubmit={event=>{event.preventDefault();window.commands.push(snapshotComment(draft,role));setDraft(current=>({...current,content:''}));}}>{role!=='tenant'&&<CommentAudience value={draft.audience} onChange={audience=>setDraft(current=>({...current,audience}))}/>}<Textarea aria-label="Сообщение" rows={1} value={draft.content} onChange={event=>setDraft(current=>({...current,content:event.target.value}))}/><IconButton variant="primary" label="Отправить" type="submit" disabled={!draft.content.trim()}><ActionIcon name="send"/></IconButton></form></main>}
-    function App(){const[role,setRole]=useState('manager');window.changeRole=setRole;return <Example key={role} role={role}/>;}createRoot(document.getElementById('root')).render(<App/>);
+    function Example({role}){const[draft,setDraft]=useState({content:'',audience:'internal'});return <main><h1>Чат</h1><div className="conversation-body" role="log" aria-label="Сообщения"><article className="conversation-message"><strong className="conversation-author"><RoleAvatar role="manager" size={24}/><span>Андрей Соколов</span>{role!=='tenant'&&<CommentAudienceLabel audience="client"/>}</strong><p>Осмотр проведём завтра к десяти. Ответственный на месте?</p><MessageTime at="2026-11-29T10:20:00Z" locale="ru"/></article>{role!=='tenant'&&<article className="conversation-message conversation-message--outgoing"><strong className="conversation-author"><RoleAvatar role="worker" size={24}/><span>Алексей Крылов</span><CommentAudienceLabel audience="internal"/></strong><p>Нужно взять запасной выключатель из мастерской.</p><MessageTime at="2026-11-29T10:21:00Z" locale="ru"/></article>}</div><form className="conversation-compose ticket-comment-compose" onSubmit={event=>{event.preventDefault();window.commands.push(snapshotComment(draft,role));setDraft(current=>({...current,content:''}));}}>{role!=='tenant'&&<CommentAudience value={draft.audience} onChange={audience=>setDraft(current=>({...current,audience}))}/>}<Textarea aria-label="Сообщение" rows={1} value={draft.content} onChange={event=>setDraft(current=>({...current,content:event.target.value}))}/><IconButton variant="primary" label="Отправить" type="submit" disabled={!draft.content.trim()}><ActionIcon name="send"/></IconButton></form></main>}
+    function App(){const[role,setRole]=useState('manager');window.changeRole=setRole;return <div className="ticket-record"><Example key={role} role={role}/></div>;}createRoot(document.getElementById('root')).render(<App/>);
   `,
     );
     fs.writeFileSync(
@@ -137,6 +137,7 @@ test(
             .querySelector(".conversation-audience")
             ?.getBoundingClientRect()
             .toJSON(),
+          textbox: document.querySelector('textarea').getBoundingClientRect().toJSON(),
           button: document
             .querySelector("button[type=submit]")
             .getBoundingClientRect()
@@ -147,6 +148,10 @@ test(
           `${role}/${width} overflow`,
         );
         assert.ok(geometry.button.height >= 44);
+        assert.ok(geometry.textbox.width >= geometry.composer.width - 82,
+          `${role}/${width}: message input must retain the main composer row`);
+        assert.ok(Math.abs(geometry.textbox.bottom - geometry.button.bottom) <= 1);
+        if (geometry.selector) assert.ok(geometry.selector.bottom <= geometry.textbox.top);
         assert.ok(geometry.composer.bottom <= 801);
         if (geometry.selector)
           assert.ok(geometry.selector.width >= geometry.composer.width - 26);

@@ -331,17 +331,6 @@
 .ticket-record .ticket-maintenance-remark {
   margin-top: 24px;
 }
-.ticket-record .ticket-comment-compose {
-  display: flex;
-  align-items: end;
-  gap: 12px;
-  margin: 0 0 24px;
-}
-.ticket-record .ticket-comment-compose textarea {
-  min-width: 0;
-  flex: 1;
-  resize: vertical;
-}
 .ticket-record .comment-list {
   display: grid;
   gap: 12px;
