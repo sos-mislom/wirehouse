@@ -300,9 +300,9 @@ test("Post-import local hydration uses normal domain paths, preserves work and c
           version: 1,
           name: party.name,
           inn: party.inn,
-          contactName: party.contactName,
-          phone: party.phone,
-          email: party.email,
+          contactName: "",
+          phone: "",
+          email: "",
         };
       }),
     );
@@ -392,6 +392,17 @@ test("Post-import local hydration uses normal domain paths, preserves work and c
   const inputs = createPrivatePersonInputs(f.dataset);
   const result = await hydrateCrm(db, f.dataset, f.index, bootstrap, inputs);
   assert.equal(result.credentials.length, 23);
+  assert.ok(
+    db.data.tenants.every(
+      (tenant) => tenant.phone === "" && tenant.contact_name === "",
+    ),
+  );
+  assert.equal(
+    result.credentials.find(
+      (credential) => credential.persona === "tenant_representative",
+    ).phone,
+    r.people.find((person) => person.persona === "tenant_representative").phone,
+  );
   assert.equal(db.data.tickets.length, 36);
   assert.equal(db.data.equipment.length, 18);
   assert.equal(db.data.maintenance_plans.length, 12);
