@@ -16,7 +16,9 @@ import {
 
 test(
   "Actual legacy/v1 HTTP and WebSocket paths retain cookie/CSRF, signed files, ACL, one receipt and request/trace identity",
-  { timeout: 180000 },
+  // Includes creating and migrating an isolated DB over the test transport.
+  // Each HTTP request and WebSocket phase keeps its own shorter deadline.
+  { timeout: 360000 },
   async (t) => {
     const started = performance.now();
     const mark = (name) =>
@@ -57,19 +59,31 @@ test(
         bearer = user ? token(user) : undefined,
       } = {},
     ) => {
-      const response = await fetch(app.base + route, {
-        method,
-        signal: AbortSignal.timeout(30_000),
-        headers: {
-          "Content-Type": "application/json",
-          "X-Trace-ID": traceId,
-          "X-Request-ID": "untrusted-fixed-id",
-          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
-          ...(key ? { "Idempotency-Key": key } : {}),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      return { response, body: await response.json() };
+      const name = method + " " + route.replace(
+        /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g,
+        ":id",
+      );
+      mark(name + " start");
+      try {
+        const response = await fetch(app.base + route, {
+          method,
+          signal: AbortSignal.timeout(30_000),
+          headers: {
+            "Content-Type": "application/json",
+            "X-Trace-ID": traceId,
+            "X-Request-ID": "untrusted-fixed-id",
+            ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+            ...(key ? { "Idempotency-Key": key } : {}),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        const result = { response, body: await response.json() };
+        mark(name + " status " + response.status);
+        return result;
+      } catch (error) {
+        mark(name + " error " + error.name);
+        throw error;
+      }
     };
     const v1 = await raw("/api/v1/properties"),
       legacy = await raw("/api/properties");
