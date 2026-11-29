@@ -3,6 +3,7 @@ import { RequestError, preloadedBody } from "./body.js";
 import { contextCan, requireContext } from "../domain/context-access.js";
 import { requiredRecord } from "../domain/accounting.js";
 import { canReviewRoutedTicket } from "../domain/dispatch.js";
+import { canReadCommentAudience } from "../domain/comment-audience.js";
 
 const keyPattern = /^[A-Za-z0-9_-]{16,128}$/;
 /** @type {[string, RegExp][]} */
@@ -85,6 +86,19 @@ export function authorizeIdempotentReplay(
   if (ticket) {
     const id = ticket[1];
     requireContext(db, actor, "workspace.read", "tickets", id);
+    if (/\/comments$/.test(url.pathname)) {
+      const comment = requiredRecord(db, "ticket_comments", receipt.item.id);
+      if (
+        comment.ticket_id !== id ||
+        !canReadCommentAudience(actor, comment) ||
+        !canReadCommentAudience(actor, receipt.item)
+      )
+        throw new RequestError(
+          "Внутренняя переписка доступна только сотрудникам",
+          403,
+          "CONTEXT_PERMISSION_DENIED",
+        );
+    }
     if (/\/workflow\/decision$/.test(url.pathname)) {
       const body = JSON.parse(preloadedBody(request));
       const workflow = db.data.ticket_workflows.find(

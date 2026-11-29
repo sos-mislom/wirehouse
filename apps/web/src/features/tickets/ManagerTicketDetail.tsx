@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MessageTime } from "../../ui/MessageTime";
+import {
+  CommentAudience,
+  CommentAudienceLabel,
+} from "../../ui/CommentAudience";
 import { RoleAvatar } from "../../ui/RoleAvatar";
 import { useViewportSpace } from "../../ui/useViewportSpace";
 import { apiRequest } from "../../api/client";
@@ -470,6 +474,12 @@ export function TicketRecord({
                         : "You"
                       : (comment.authorName ?? "—")}
                   </span>
+                  {session.user.role !== "tenant" && (
+                    <CommentAudienceLabel
+                      audience={comment.audience}
+                      locale={locale}
+                    />
+                  )}
                 </strong>
                 <p>{comment.content}</p>
                 <MessageTime at={comment.createdAt} locale={locale} />
@@ -486,6 +496,16 @@ export function TicketRecord({
             void handleCommentSubmit(event);
           }}
         >
+          {session.user.role !== "tenant" && (
+            <CommentAudience
+              value={commentForm.audience}
+              locale={locale}
+              disabled={busyAction === "ticket-comment"}
+              onChange={(audience) =>
+                setCommentForm((current) => ({ ...current, audience }))
+              }
+            />
+          )}
           <Textarea
             ref={composer}
             name="content"

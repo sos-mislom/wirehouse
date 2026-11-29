@@ -78,6 +78,14 @@ export function useWorkspaceState() {
     id: string;
     requestId: string;
   } | null>(null);
+  const [accountingNotification, setAccountingNotification] = useState<{
+    id: string;
+    requestId: string;
+  } | null>(null);
+  const [documentNotification, setDocumentNotification] = useState<{
+    id: string;
+    requestId: string;
+  } | null>(null);
   const [ticketNotification, setTicketNotification] = useState<{
     id: string;
     view: "work" | "discussion";
@@ -218,8 +226,12 @@ export function useWorkspaceState() {
     title: "",
     description: "",
   });
-  const [commentForm, setCommentForm] = useState({
+  const [commentForm, setCommentForm] = useState<{
+    content: string;
+    audience: "internal" | "client";
+  }>({
     content: "",
+    audience: "internal",
   });
   const [tenantNoteForm, setTenantNoteForm] = useState({
     title: "",
@@ -229,8 +241,12 @@ export function useWorkspaceState() {
   const [expandedTenantNoteIds, setExpandedTenantNoteIds] = useState<
     Record<string, boolean>
   >({});
-  const [chatDraft, setChatDraft] = useState({
+  const [chatDraft, setChatDraft] = useState<{
+    content: string;
+    audience: "internal" | "client";
+  }>({
     content: "",
+    audience: "internal",
   });
   const [billingPaymentForm, setBillingPaymentForm] = useState({
     amount: "",
@@ -328,6 +344,10 @@ export function useWorkspaceState() {
     setServiceRecordId,
     readingNotification,
     setReadingNotification,
+    accountingNotification,
+    setAccountingNotification,
+    documentNotification,
+    setDocumentNotification,
     ticketNotification,
     setTicketNotification,
     ticketFrom,

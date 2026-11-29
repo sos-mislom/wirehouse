@@ -13,6 +13,7 @@ export function presentTicket(db, actor, ticket) {
   );
   return {
     ...ticket,
+    commentCount: db.listTicketComments(ticket.id, actor).length,
     ...ticketExecutionFor(db, ticket.id),
     financialAccess,
     workLogs: financialAccess

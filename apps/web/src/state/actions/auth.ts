@@ -40,11 +40,14 @@ export function useAuthActions(
     | "setSelectedUnitId"
     | "setServiceRecordId"
     | "setReadingNotification"
+    | "setAccountingNotification"
+    | "setDocumentNotification"
     | "setTicketNotification"
     | "setTenantDetailTab"
     | "setSelectedChatTenantId"
     | "setChatMessages"
     | "setChatDraft"
+    | "setCommentForm"
     | "setStaffCreateForm"
   > &
     Pick<ReturnType<typeof useDataActions>, "hydrateSession">,
@@ -78,11 +81,14 @@ export function useAuthActions(
     setSelectedUnitId,
     setServiceRecordId,
     setReadingNotification,
+    setAccountingNotification,
+    setDocumentNotification,
     setTicketNotification,
     setTenantDetailTab,
     setSelectedChatTenantId,
     setChatMessages,
     setChatDraft,
+    setCommentForm,
     setStaffCreateForm,
   } = deps;
   const handleStaffLogin = async (event: FormEvent) => {
@@ -384,13 +390,17 @@ export function useAuthActions(
     setSelectedUnitId("");
     setServiceRecordId("");
     setReadingNotification(null);
+    setAccountingNotification(null);
+    setDocumentNotification(null);
     setTicketNotification(null);
     setTenantDetailTab("info");
     setSelectedChatTenantId("");
     setChatMessages([]);
     setChatDraft({
       content: "",
+      audience: "internal",
     });
+    setCommentForm({ content: "", audience: "internal" });
     setStaffCreateForm({
       fullName: "",
       email: "",

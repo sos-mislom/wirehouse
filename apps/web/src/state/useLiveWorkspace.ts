@@ -213,6 +213,7 @@ export function useLiveWorkspace(m: WorkspaceModel) {
         authorName: comment.authorName ?? "—",
         authorRole: comment.authorRole,
         sourceChannel: comment.sourceChannel,
+        audience: comment.audience,
         content: comment.content,
         createdAt: comment.createdAt,
         direction: m.isTenant

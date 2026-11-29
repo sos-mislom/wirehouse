@@ -9,6 +9,7 @@ import {
 } from "../../../../packages/contracts/src/domain.js";
 import { parseJsonBody } from "../http/body.js";
 import { validateTicketLinks } from "../operations.js";
+import { resolveCommentAudience } from "../domain/comment-audience.js";
 export function createTicketsRoutes({
   requireAuth,
   getScopedTickets,
@@ -182,7 +183,9 @@ export function createTicketsRoutes({
 
       if (method === "GET") {
         ok(response, {
-          items: db.listTicketComments(ticketId).map(normalizeTicketComment),
+          items: db
+            .listTicketComments(ticketId, user)
+            .map(normalizeTicketComment),
         });
         return true;
       }
@@ -196,16 +199,21 @@ export function createTicketsRoutes({
         }
 
         try {
+          const audience = resolveCommentAudience(user, body.audience);
           const createdRecord = db.createTicketComment({
             ticketId,
             authorId: user.id,
             content: body.content,
+            audience,
           });
-          const delivery = await deliverTicketCommentToTenant({
-            ticket,
-            author: user,
-            content: String(body.content),
-          });
+          const delivery =
+            audience === "client"
+              ? await deliverTicketCommentToTenant({
+                  ticket,
+                  author: user,
+                  content: String(body.content),
+                })
+              : { delivered: false, channels: [], errors: [] };
           await notifyTicketEvent({
             ticket,
             type: "ticket_comment_added",
@@ -213,7 +221,9 @@ export function createTicketsRoutes({
             message: String(body.content).slice(0, 240),
             tone: "info",
             actor: user,
-            includeTenant: user.role !== "tenant",
+            audience,
+            commentId: createdRecord.id,
+            includeTenant: audience === "client",
           });
           created(response, {
             item:

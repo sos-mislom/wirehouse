@@ -1,4 +1,8 @@
-import { startTransition, type FormEvent } from "react";
+import { startTransition, useRef, type FormEvent } from "react";
+import {
+  snapshotComment,
+  clearSubmittedComment,
+} from "../../shared/comment-composer";
 import {
   isOpenTicket,
   MAX_ATTACHMENT_BYTES,
@@ -95,6 +99,10 @@ export function useTicketsActions(
     tickets,
     busyAction,
   } = deps;
+  const currentCommentScope = useRef("");
+  currentCommentScope.current = `${session?.token ?? ""}/${selectedTicket?.id ?? ""}`;
+  const currentChatScope = useRef("");
+  currentChatScope.current = `${session?.token ?? ""}/${selectedChatTargetTicket?.id ?? ""}`;
   const handleCreateTicket = async (event: FormEvent) => {
     event.preventDefault();
     if (!session || !overview) {
@@ -351,6 +359,14 @@ export function useTicketsActions(
 
     setBusyAction("ticket-comment");
     setError("");
+    const submittedDraft = { ...commentForm },
+      submittedScope = currentCommentScope.current;
+    const clearSubmitted = () => {
+      if (currentCommentScope.current === submittedScope)
+        setCommentForm((current) =>
+          clearSubmittedComment(current, submittedDraft),
+        );
+    };
 
     try {
       const result = await apiRequest<{
@@ -359,11 +375,9 @@ export function useTicketsActions(
       }>(`/api/tickets/${selectedTicket.id}/comments`, {
         method: "POST",
         token: session.token,
-        body: commentForm,
+        body: snapshotComment(submittedDraft, session.user.role),
       });
-      setCommentForm({
-        content: "",
-      });
+      clearSubmitted();
       setNotice(
         formatDeliveryNotice(t.messages.commentAdded, result.delivery, locale),
       );
@@ -381,7 +395,7 @@ export function useTicketsActions(
       // Queued offline: the text is saved on the phone, so clear the field;
       // a second tap would otherwise queue or send the same comment again.
       if ((caughtError as { code?: string }).code === "QUEUED_OFFLINE")
-        setCommentForm({ content: "" });
+        clearSubmitted();
       setError(
         caughtError instanceof Error
           ? caughtError.message
@@ -497,6 +511,14 @@ export function useTicketsActions(
     setBusyAction("chat-submit");
     setError("");
     let accepted = false;
+    const submittedDraft = { ...chatDraft },
+      submittedScope = currentChatScope.current;
+    const clearSubmitted = () => {
+      if (currentChatScope.current === submittedScope)
+        setChatDraft((current) =>
+          clearSubmittedComment(current, submittedDraft),
+        );
+    };
 
     try {
       const result = await apiRequest<{
@@ -506,19 +528,22 @@ export function useTicketsActions(
         method: "POST",
         token: session.token,
         body: {
-          content: chatDraft.content.trim(),
+          ...snapshotComment(submittedDraft, session.user.role),
+          content: submittedDraft.content.trim(),
         },
       });
       accepted = true;
-      setChatDraft({
-        content: "",
-      });
+      clearSubmitted();
       setNotice(
         formatDeliveryNotice(t.messages.commentAdded, result.delivery, locale),
       );
       await refreshWorkspace(selectedChatTargetTicket.id);
       return true;
     } catch (caughtError) {
+      if ((caughtError as { code?: string }).code === "QUEUED_OFFLINE") {
+        clearSubmitted();
+        accepted = true;
+      }
       setError(
         caughtError instanceof Error ? caughtError.message : "Chat send failed",
       );

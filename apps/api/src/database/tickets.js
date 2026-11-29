@@ -8,6 +8,10 @@ import {
 } from "../domain/documents.js";
 import { LeasesDatabase } from "./leases.js";
 import {
+  canReadCommentAudience,
+  resolveCommentAudience,
+} from "../domain/comment-audience.js";
+import {
   addHours,
   buildChecklistItems,
   clone,
@@ -357,9 +361,10 @@ export class TicketsDatabase extends LeasesDatabase {
     return clone(item);
   }
 
-  listTicketComments(ticketId) {
+  listTicketComments(ticketId, actor) {
     const rows = this.data.ticket_comments
       .filter((comment) => comment.ticket_id === ticketId)
+      .filter((comment) => !actor || canReadCommentAudience(actor, comment))
       .map((comment) => {
         const author = this.getById("users", comment.author_id);
         return {
@@ -389,6 +394,7 @@ export class TicketsDatabase extends LeasesDatabase {
       ticket_id: payload.ticketId,
       author_id: payload.authorId,
       source_channel: payload.sourceChannel ?? "web",
+      audience: resolveCommentAudience(author, payload.audience),
       content: payload.content,
       created_at: nowIso(),
     };
@@ -396,7 +402,7 @@ export class TicketsDatabase extends LeasesDatabase {
     this.data.ticket_comments.push(record);
 
     const storedTicket = this.getById("tickets", payload.ticketId);
-    if (storedTicket) {
+    if (storedTicket && record.audience === "client") {
       storedTicket.updated_at = nowIso();
     }
 

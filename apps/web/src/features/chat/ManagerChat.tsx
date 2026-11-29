@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useViewportSpace } from "../../ui/useViewportSpace";
 import { MessageTime } from "../../ui/MessageTime";
+import {
+  CommentAudience,
+  CommentAudienceLabel,
+} from "../../ui/CommentAudience";
 import { RoleAvatar } from "../../ui/RoleAvatar";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { formatChannel, getChatRoleLabel } from "../../shared/format";
@@ -148,6 +152,10 @@ export function ManagerChat() {
                         getChatRoleLabel(message.authorRole, locale, isTenant)}
                       {message.ticketNumber ? ` · ${message.ticketNumber}` : ""}
                     </span>
+                    <CommentAudienceLabel
+                      audience={message.audience}
+                      locale={locale}
+                    />
                     {message.sourceChannel !== "web" && (
                       <span className="conversation-channel">
                         {formatChannel(message.sourceChannel, locale)}
@@ -167,6 +175,14 @@ export function ManagerChat() {
             className="mvp-chat-form conversation-compose"
             onSubmit={handleChatSubmit}
           >
+            <CommentAudience
+              value={chatDraft.audience}
+              locale={locale}
+              disabled={busyAction === "chat-submit"}
+              onChange={(audience) =>
+                setChatDraft((current) => ({ ...current, audience }))
+              }
+            />
             {selectedChatTickets.length > 1 ? (
               <Select
                 className="chat-target-select"
@@ -186,7 +202,11 @@ export function ManagerChat() {
             ) : null}
             <Textarea
               ref={composer}
-              aria-label="Сообщение арендатору"
+              aria-label={
+                chatDraft.audience === "internal"
+                  ? "Сообщение сотрудникам"
+                  : "Сообщение арендатору"
+              }
               name="content"
               onChange={handleFieldChange(setChatDraft)}
               placeholder={locale === "ru" ? "Сообщение" : "Message"}

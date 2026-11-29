@@ -48,6 +48,7 @@ export type ChatMessage = {
   authorName: string;
   authorRole: string | null;
   sourceChannel: string;
+  audience: "internal" | "client";
   content: string;
   createdAt: string;
   direction: "incoming" | "outgoing";

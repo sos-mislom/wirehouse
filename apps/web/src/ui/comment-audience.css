@@ -1,0 +1,12 @@
+.conversation-compose > .conversation-audience {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.conversation-author > .conversation-audience-label {
+  flex: 0 1 auto;
+  margin-left: auto;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
