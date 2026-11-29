@@ -156,12 +156,22 @@ export function contextCan(
     return false;
   if (type === "personal_accounts" && !readPermissions.has(permission)) {
     const account = db.getById(type, id);
+    // Current staff may maintain an account's document archive after closure.
+    // This does not reopen its financial, reading or work actions.
+    const archiveWrite =
+      permission === "documents.write" &&
+      ["admin", "manager"].includes(actor.role) &&
+      account &&
+      (account.status === "closed" ||
+        (account.status === "active" && account.validTo && account.validTo < at));
     if (
       !account ||
-      account.status !== "active" ||
       account.validFrom > at ||
-      (account.validTo && account.validTo < at) ||
-      !db.getById("accounting_sources", account.sourceId)?.active
+      !db.getById("accounting_sources", account.sourceId)?.active ||
+      (!archiveWrite &&
+        (account.status !== "active" ||
+          (account.validTo && account.validTo < at))) ||
+      (archiveWrite && !entityContext(db, type, id))
     )
       return false;
   }
