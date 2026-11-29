@@ -28,6 +28,7 @@ export function Register<T extends { id: string }>({
   pagination,
   loading = false,
   details,
+  searchable = true,
 }: {
   title: string;
   rows: T[];
@@ -39,6 +40,8 @@ export function Register<T extends { id: string }>({
     align?: "start" | "end";
   }[];
   loading?: boolean;
+  /** Bounded read-only summaries can omit search while retaining view settings. */
+  searchable?: boolean;
   details?: { rowId: string; render: (row: T) => ReactNode };
   selectedId?: string;
   onSelect?: (row: T) => void;
@@ -92,10 +95,12 @@ export function Register<T extends { id: string }>({
   }, [title, density, hidden, pageSize, pagination?.limit]);
   const visible = pagination
       ? rows
-      : rows.filter((r) =>
-          searchText!(r)
-            .toLocaleLowerCase("ru")
-            .includes(query.toLocaleLowerCase("ru")),
+      : rows.filter(
+          (r) =>
+            !searchable ||
+            searchText!(r)
+              .toLocaleLowerCase("ru")
+              .includes(query.toLocaleLowerCase("ru")),
         ),
     total = pagination ? pagination.total : visible.length,
     size = pagination?.limit ?? pageSize,
@@ -107,7 +112,7 @@ export function Register<T extends { id: string }>({
     offset = pagination?.offset ?? (currentPage - 1) * size,
     pending = pagination?.loading ?? loading,
     pageRows = pagination ? visible : visible.slice(offset, offset + size),
-    searching = Boolean(pagination ? pagination.query : query),
+    searching = searchable && Boolean(pagination ? pagination.query : query),
     narrowed = searching || filtersActive === true,
     // Nothing exists yet: a search field and filters over an empty set only
     // add noise (a tenant without accounts saw four controls and "0").
@@ -121,6 +126,16 @@ export function Register<T extends { id: string }>({
     else setPage(next);
     document.getElementById(id + "-heading")?.focus();
   };
+  const settingsButton = (
+    <IconButton
+      label={`Вид таблицы: ${title}`}
+      aria-expanded={settingsOpen}
+      aria-controls={id + "-settings"}
+      onClick={() => setSettingsOpen(!settingsOpen)}
+    >
+      <ActionIcon name="settings" />
+    </IconButton>
+  );
   return (
     <section
       className={`data-register data-register--${density}`}
@@ -136,30 +151,28 @@ export function Register<T extends { id: string }>({
             aria-hidden="true"
           />
         </h3>
-        {action}
+        {!searchable && !filters && !nothingToFilter ? (
+          <div className="mvp-actions">
+            {action}
+            {settingsButton}
+          </div>
+        ) : (
+          action
+        )}
       </div>
-      {!nothingToFilter && (
-        <FilterBar
-          actions={
-            <IconButton
-              label={`Вид таблицы: ${title}`}
-              aria-expanded={settingsOpen}
-              aria-controls={id + "-settings"}
-              onClick={() => setSettingsOpen(!settingsOpen)}
-            >
-              <ActionIcon name="settings" />
-            </IconButton>
-          }
-        >
-          <FilterSearch
-            label={`Поиск: ${title}`}
-            value={pagination?.query ?? query}
-            onChange={(value) => {
-              if (pagination) pagination.setQuery(value);
-              else setQuery(value);
-              setPage(1);
-            }}
-          />
+      {!nothingToFilter && (searchable || filters) && (
+        <FilterBar actions={settingsButton}>
+          {searchable && (
+            <FilterSearch
+              label={`Поиск: ${title}`}
+              value={pagination?.query ?? query}
+              onChange={(value) => {
+                if (pagination) pagination.setQuery(value);
+                else setQuery(value);
+                setPage(1);
+              }}
+            />
+          )}
           {filters}
         </FilterBar>
       )}
