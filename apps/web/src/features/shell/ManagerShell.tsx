@@ -14,6 +14,7 @@ import { ManagerScreen } from "./ManagerScreen";
 import { AccountMenu } from "./AccountMenu";
 import { RoleAvatar } from "../../ui/RoleAvatar";
 import { OfflineBanner } from "./OfflineBanner";
+import "./manager-mobile-composition.css";
 export function ManagerShell({
   accountCloseRequest = 0,
 }: {
@@ -93,11 +94,6 @@ export function ManagerShell({
       <main className="mvp-shell">
         <header className="mobile-app-bar">
           <h1>{managerUi.nav[activeManagerNav]}</h1>
-          <div
-            className="mobile-app-bar__actions"
-            ref={setMobileActionTarget}
-            inert={mobileNavOpen || undefined}
-          />
           <IconButton
             label={mobileNavOpen ? "Закрыть меню" : "Меню"}
             ref={mobileMenuButton}
@@ -108,7 +104,6 @@ export function ManagerShell({
           >
             <NavigationIcon name={mobileNavOpen ? "close" : "menu"} />
           </IconButton>
-          <span id="manager-server-connection" />
           <AccountMenu closeRequest={accountCloseRequest} />
         </header>
         {mobileNavOpen && (
@@ -179,6 +174,12 @@ export function ManagerShell({
           data-mobile-title-in-bar={mobileTitleInBar || undefined}
           inert={mobileNavOpen || undefined}
         >
+          <div
+            className="manager-page-actions"
+            role="group"
+            aria-label="Действия страницы"
+            ref={setMobileActionTarget}
+          />
           <OfflineBanner />
           {error ? (
             <div className="banner banner--error" role="alert">

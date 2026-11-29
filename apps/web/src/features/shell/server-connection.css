@@ -1,20 +1,25 @@
-.server-connection-trigger.server-connection-trigger {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+.server-connection-indicator {
+  display: inline-flex;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  align-items: center;
   color: var(--ui-muted);
-  border: 1.5px solid var(--ui-border);
-  border-radius: var(--radius-md);
 }
-.server-connection-trigger[data-connection-state="online"] {
+.server-connection-indicator[data-connection-state="online"] {
   color: var(--success);
-  border-color: var(--success);
 }
-.server-connection-trigger[data-connection-state="offline"] {
+.server-connection-indicator[data-connection-state="offline"] {
   color: var(--warning-ink);
-  border-color: var(--warning);
 }
-.server-connection-trigger svg,
+.server-connection-indicator svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
 .server-connection-details svg {
   width: 22px;
   height: 22px;
@@ -23,7 +28,7 @@
   stroke-width: 1.7;
   stroke-linecap: round;
 }
-.server-connection-trigger[data-connection-state="connecting"] svg {
+.server-connection-indicator[data-connection-state="connecting"] svg {
   animation: server-connection-check 1.2s ease-in-out 3;
 }
 @keyframes server-connection-check {
@@ -66,7 +71,7 @@
   right: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .server-connection-trigger svg {
+  .server-connection-indicator svg {
     animation: none !important;
   }
   .server-connection-disclosure {

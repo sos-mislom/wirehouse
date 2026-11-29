@@ -14,7 +14,12 @@ test(
     const base = path.resolve(".local/viewport-notice-tests");
     fs.mkdirSync(base, { recursive: true });
     const directory = fs.mkdtempSync(path.join(base, "run-"));
-    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    t.after(() => {
+      assert.ok(
+        fs.realpathSync(directory).startsWith(fs.realpathSync(base) + path.sep),
+      );
+      fs.rmSync(directory, { recursive: true, force: true });
+    });
     fs.writeFileSync(
       path.join(directory, "index.html"),
       '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.jsx"></script>',
@@ -26,13 +31,13 @@ test(
  import{useViewportSpace}from'../../../apps/web/src/ui/useViewportSpace.ts';import{WorkspaceTabs}from'../../../apps/web/src/ui/WorkspaceTabs.tsx';
  import{CommentAudience}from'../../../apps/web/src/ui/CommentAudience.tsx';
  import{Textarea,IconButton}from'../../../apps/web/src/ui/index.tsx';
- import{OfflineBanner}from'../../../apps/web/src/features/shell/OfflineBanner.tsx';
+ import{OfflineBanner}from'../../../apps/web/src/features/shell/OfflineBanner.tsx';import{ServerConnectionIndicator}from'../../../apps/web/src/features/shell/ServerConnectionIndicator.tsx';
  import{serverConnection}from'../../../apps/web/src/platform/server-connection.ts';
  const fixtureToken='x.'+btoa(JSON.stringify({sub:'fixture',sid:'one'}))+'.x',connection=serverConnection.bind(fixtureToken);
  window.setServerState=state=>state==='online'?serverConnection.http(fixtureToken,true):state==='offline'?serverConnection.http(fixtureToken,false):connection.connecting();
  import'../../../apps/web/src/styles.css';import'../../../apps/web/src/ui/conversation.css';import'../../../apps/web/src/features/tickets/workspace.css';import'../../../apps/web/src/features/tickets/ticket-conversation.css';import'./harness.css';
  function App(){const[notice,setNotice]=useState(false),ref=useRef(null);useViewportSpace(ref);window.setNotice=setNotice;return <>
-  <header className="mobile-app-bar"><h1>Задание</h1><span id="personal-server-connection"/><IconButton label="Уведомления">♧</IconButton><IconButton label="Профиль">◯</IconButton></header>
+  <header className="mobile-app-bar"><h1>Задание</h1><IconButton label="Уведомления">♧</IconButton><ServerConnectionIndicator/><IconButton label="Профиль">◯</IconButton></header>
   <main className="workspace-main">
    <OfflineBanner/>
    {notice&&<div className={notice==='inline'?'banner banner--error':'banner banner--notice'} role="status">Комментарий добавлен. Ответственный получил сообщение.</div>}
@@ -95,33 +100,58 @@ test(
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.getByRole("textbox", { name: "Сообщение" }).waitFor();
-    const connectionButton = page.locator(".server-connection-trigger");
+    const connectionButton = page.locator(".server-connection-indicator");
     assert.equal(
       await connectionButton.getAttribute("data-connection-state"),
       "connecting",
     );
-    await connectionButton.click();
-    await page.getByText("Проверяем соединение.").waitFor();
-    await connectionButton.click();
+    assert.equal(await connectionButton.evaluate((e) => e.tagName), "SPAN");
+    assert.equal(await connectionButton.getAttribute("tabindex"), null);
+    assert.ok((await connectionButton.boundingBox()).width <= 18);
+    assert.equal(
+      await page
+        .locator(".server-connection-disclosure")
+        .getAttribute("data-expanded"),
+      "false",
+    );
     await page.evaluate(() => window.setServerState("offline"));
     await page.waitForFunction(
       () =>
-        document.querySelector(".server-connection-trigger").dataset
+        document.querySelector(".server-connection-indicator").dataset
           .connectionState === "offline",
     );
-    await connectionButton.click();
     await page
       .getByText(
         "Заявки, комментарии и фото сохраняются на телефоне и отправятся после восстановления связи.",
       )
       .waitFor();
     await page
-      .getByRole("button", { name: "Свернуть состояние связи" })
+      .getByRole("button", { name: "Скрыть сообщение о связи" })
       .click();
+    await page.evaluate(() => window.setServerState("offline"));
+    assert.equal(
+      await page
+        .locator(".server-connection-disclosure")
+        .getAttribute("data-expanded"),
+      "false",
+      "The same outage remains dismissed",
+    );
     await page.evaluate(() => window.setServerState("online"));
     await page.waitForFunction(
       () =>
-        document.querySelector(".server-connection-trigger").dataset
+        document.querySelector(".server-connection-indicator").dataset
+          .connectionState === "online",
+    );
+    await page.evaluate(() => window.setServerState("offline"));
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".server-connection-disclosure").dataset
+          .expanded === "true",
+    );
+    await page.evaluate(() => window.setServerState("online"));
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".server-connection-indicator").dataset
           .connectionState === "online",
     );
     await page.waitForFunction(
@@ -187,8 +217,14 @@ test(
                     .querySelector(".mobile-primary-nav")
                     .getBoundingClientRect(),
                   bottom = n.height ? n.top : innerHeight;
-                const pane = document.querySelector('.viewport-workspace').getBoundingClientRect();
-                return r.bottom <= bottom - 10 && b.bottom <= bottom - 10 && Math.abs(pane.bottom-(bottom-12))<2;
+                const pane = document
+                  .querySelector(".viewport-workspace")
+                  .getBoundingClientRect();
+                return (
+                  r.bottom <= bottom - 10 &&
+                  b.bottom <= bottom - 10 &&
+                  Math.abs(pane.bottom - (bottom - 12)) < 2
+                );
               },
               undefined,
               { timeout: 4000 },
@@ -256,7 +292,14 @@ test(
           else
             assert.ok(
               Math.abs(geometry.input.bottom - baselineBottom) <= 1,
-              "Success feedback never moves the composer: "+JSON.stringify({width,height,notice,baselineBottom,geometry}),
+              "Success feedback never moves the composer: " +
+                JSON.stringify({
+                  width,
+                  height,
+                  notice,
+                  baselineBottom,
+                  geometry,
+                }),
             );
           assert.ok(
             geometry.input.width >= 200,
@@ -301,10 +344,25 @@ test(
       "none",
     );
     await connectionButton.click();
-    await page.getByText("Проверяем соединение.").waitFor();
+    assert.equal(
+      await page
+        .locator(".server-connection-disclosure")
+        .getAttribute("data-expanded"),
+      "false",
+    );
     await connectionButton.click();
-    await page.waitForFunction(()=>document.querySelector('.server-connection-disclosure').getBoundingClientRect().height===0);
-    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector(".server-connection-disclosure")
+          .getBoundingClientRect().height === 0,
+    );
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
     const stable = await page.evaluate(() => window.viewportMeasureWrites);
     await page.waitForTimeout(200);
     assert.equal(

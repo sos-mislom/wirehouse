@@ -17,12 +17,36 @@ import { NavigationIcon } from "../features/shell/NavigationIcon";
 import { useWorkspaceContext } from "./WorkspaceContext";
 import "./personal-shell.css";
 import { DocumentRegistry } from "../features/business/DocumentRegistry";
-import { AnnouncementDetail } from '../features/operations/AnnouncementDetail';
+import { AnnouncementDetail } from "../features/operations/AnnouncementDetail";
 
 function NotificationDocumentTarget() {
-  const { documentNotification, setDocumentNotification,announcementNotification,setAnnouncementNotification,session } = useWorkspaceContext();
-  return <>{documentNotification&&<DocumentRegistry targetOnly targetDocumentId={documentNotification.id}
-    targetRequestId={documentNotification.requestId} onTargetClose={() => setDocumentNotification(null)} />}{session&&announcementNotification&&<AnnouncementDetail key={`${session.user.id}:${announcementNotification.requestId}`} token={session.token} id={announcementNotification.id} onClose={()=>setAnnouncementNotification(null)}/>}</>;
+  const {
+    documentNotification,
+    setDocumentNotification,
+    announcementNotification,
+    setAnnouncementNotification,
+    session,
+  } = useWorkspaceContext();
+  return (
+    <>
+      {documentNotification && (
+        <DocumentRegistry
+          targetOnly
+          targetDocumentId={documentNotification.id}
+          targetRequestId={documentNotification.requestId}
+          onTargetClose={() => setDocumentNotification(null)}
+        />
+      )}
+      {session && announcementNotification && (
+        <AnnouncementDetail
+          key={`${session.user.id}:${announcementNotification.requestId}`}
+          token={session.token}
+          id={announcementNotification.id}
+          onClose={() => setAnnouncementNotification(null)}
+        />
+      )}
+    </>
+  );
 }
 export function WorkspaceRouter() {
   const [accountCloseRequest, setAccountCloseRequest] = useState(0);
@@ -60,7 +84,11 @@ export function WorkspaceRouter() {
     refreshWorkspace,
     tickets,
   } = useWorkspaceContext();
-  useClientDiagnostics(session && overview && isRoleAllowedInApp(session.user.role) ? session.token : undefined);
+  useClientDiagnostics(
+    session && overview && isRoleAllowedInApp(session.user.role)
+      ? session.token
+      : undefined,
+  );
   usePushNotifications(
     session && overview && isRoleAllowedInApp(session.user.role)
       ? session.token
@@ -93,7 +121,12 @@ export function WorkspaceRouter() {
       </main>
     );
   if (isManagerShell) {
-    return <><ManagerShell accountCloseRequest={accountCloseRequest} /><NotificationDocumentTarget /></>;
+    return (
+      <>
+        <ManagerShell accountCloseRequest={accountCloseRequest} />
+        <NotificationDocumentTarget />
+      </>
+    );
   }
   const sectionIcons = {
     overview: "dashboard",
@@ -139,7 +172,6 @@ export function WorkspaceRouter() {
           {activeWorkspaceSection === "service" && (
             <span id="personal-service-header-actions" />
           )}
-          <span id="personal-server-connection" />
           <AccountMenu closeRequest={accountCloseRequest} />
         </header>
         <aside id="workspace-navigation" className="sidebar">

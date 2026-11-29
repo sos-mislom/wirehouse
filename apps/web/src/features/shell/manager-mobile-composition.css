@@ -1,0 +1,24 @@
+.manager-page-actions {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .mvp-shell > .mobile-app-bar h1 {
+    margin: 0;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: normal;
+    text-overflow: clip;
+    text-wrap: balance;
+  }
+  .manager-page-actions:has(> .mvp-actions > *) {
+    display: flex;
+    justify-content: flex-end;
+    margin-block-end: 8px;
+  }
+  .manager-page-actions > .mvp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}

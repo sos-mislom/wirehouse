@@ -245,7 +245,10 @@
   border-top: 0;
 }
 /* Сбрасываем раскладку строк из прежних правил главной. */
-.dashboard-page.dashboard-workspace .dashboard-ticket-list > :where(button) > :where(*) {
+.dashboard-page.dashboard-workspace
+  .dashboard-ticket-list
+  > :where(button)
+  > :where(*) {
   grid-column: auto;
   grid-row: auto;
 }
@@ -302,7 +305,8 @@
   color: var(--warning-ink);
   font-weight: 600;
 }
-.dashboard-page.dashboard-workspace .dashboard-ticket-sla[data-tone="critical"] {
+.dashboard-page.dashboard-workspace
+  .dashboard-ticket-sla[data-tone="critical"] {
   color: var(--danger);
   font-weight: 600;
 }
@@ -389,7 +393,9 @@
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  .dashboard-page.dashboard-workspace .dashboard-filter-bar .filter-bar-controls {
+  .dashboard-page.dashboard-workspace
+    .dashboard-filter-bar
+    .filter-bar-controls {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     justify-content: stretch;
   }
@@ -425,14 +431,16 @@
   .dashboard-page.dashboard-workspace .dashboard-tickets {
     padding: 14px 14px 4px;
   }
-  .dashboard-page.dashboard-workspace .dashboard-filter-bar .filter-bar-controls {
+  .dashboard-page.dashboard-workspace
+    .dashboard-filter-bar
+    .filter-bar-controls {
     grid-template-columns: minmax(0, 1fr);
   }
   .dashboard-workspace .dashboard-ticket-head {
     display: none;
   }
   .dashboard-page.dashboard-workspace .dashboard-ticket-list > button {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 12px;
     padding: 12px 2px;
   }
@@ -440,7 +448,57 @@
     grid-column: 1 / -1;
   }
   .dashboard-page.dashboard-workspace .dashboard-ticket-assignee {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 13px;
+  }
+  .dashboard-page.dashboard-workspace
+    .dashboard-ticket-list
+    > button
+    > .metro-mini {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .dashboard-page.dashboard-workspace
+    .dashboard-ticket-list
+    > button
+    > .dashboard-ticket-sla {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .dashboard-page.dashboard-workspace .dashboard-list-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .dashboard-page.dashboard-workspace .dashboard-list-title {
+    grid-column: 1;
+  }
+  .dashboard-page.dashboard-workspace .dashboard-list-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .dashboard-page.dashboard-workspace .dashboard-filter-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .dashboard-page.dashboard-workspace .dashboard-filter-bar .filter-bar-main {
+    display: block;
+    width: 100%;
+  }
+  .dashboard-page.dashboard-workspace
+    .dashboard-filter-bar
+    .filter-bar-controls {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-page.dashboard-workspace .dashboard-filter-bar .filter-search {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
   }
 }
 

@@ -8,6 +8,7 @@ import { NotificationSettingsControls } from "../dashboard/NotificationSettings"
 import { SessionManager } from "../auth/SessionManager";
 import { sessionIdentity } from "../../platform/session-identity";
 import { NavigationIcon } from "./NavigationIcon";
+import { ServerConnectionIndicator } from "./ServerConnectionIndicator";
 import "./account-menu.css";
 
 type AccountSheet = "notifications" | "profile";
@@ -75,15 +76,18 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
           </small>
         )}
       </IconButton>
-      <IconButton
-        label="Профиль"
-        className="account-trigger account-profile-button"
-        aria-haspopup="dialog"
-        aria-expanded={sheet === "profile" && open}
-        onClick={() => toggle("profile")}
-      >
-        <RoleAvatar role={session.user.role} size={32} />
-      </IconButton>
+      <span className="account-profile-controls">
+        <ServerConnectionIndicator />
+        <IconButton
+          label="Профиль"
+          className="account-trigger account-profile-button"
+          aria-haspopup="dialog"
+          aria-expanded={sheet === "profile" && open}
+          onClick={() => toggle("profile")}
+        >
+          <RoleAvatar role={session.user.role} size={32} />
+        </IconButton>
+      </span>
     </>
   );
   const title = sheet === "profile" ? "Профиль" : "Уведомления";
@@ -92,53 +96,60 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
       {controls()}
       {sheet && (
         <SidePanelPlacementProvider value="bottom">
-        <SidePanel
-          title={title}
-          placement="bottom"
-          open={open}
-          headerActions={sheet === "notifications" ? <NotificationSettingsControls /> : undefined}
-          onClose={close}
-          chrome={
-            <header className="mobile-app-bar account-sheet-bar">
-              <span className="account-sheet-context">
-                {pageTitle === title ? "" : pageTitle}
-              </span>
-              {controls(true)}
-            </header>
-          }
-        >
-          {sheet === "notifications" ? (
-            <NotificationList onOpen={close} />
-          ) : (
-            <>
-              <div className="account-profile">
-                <RoleAvatar role={session.user.role} size={48} />
-                <div>
-                  <strong>{session.user.fullName}</strong>
-                  <small>{t.roles[session.user.role]}</small>
+          <SidePanel
+            title={title}
+            placement="bottom"
+            open={open}
+            headerActions={
+              sheet === "notifications" ? (
+                <NotificationSettingsControls />
+              ) : undefined
+            }
+            onClose={close}
+            chrome={
+              <header className="mobile-app-bar account-sheet-bar">
+                <span className="account-sheet-context">
+                  {pageTitle === title ? "" : pageTitle}
+                </span>
+                {controls(true)}
+              </header>
+            }
+          >
+            {sheet === "notifications" ? (
+              <NotificationList onOpen={close} />
+            ) : (
+              <>
+                <div className="account-profile">
+                  <RoleAvatar role={session.user.role} size={48} />
+                  <div>
+                    <strong>{session.user.fullName}</strong>
+                    <small>{t.roles[session.user.role]}</small>
+                  </div>
                 </div>
-              </div>
-              <NotificationSettingsControls profile />
-              <SessionManager />
-              {isManagerShell && (
+                <NotificationSettingsControls profile />
+                <SessionManager />
+                {isManagerShell && (
+                  <Button
+                    className="account-profile-action"
+                    onClick={() => {
+                      close();
+                      setManagerScreen("profile");
+                    }}
+                  >
+                    <NavigationIcon name="profile" />
+                    Настройки профиля
+                  </Button>
+                )}
                 <Button
                   className="account-profile-action"
-                  onClick={() => {
-                    close();
-                    setManagerScreen("profile");
-                  }}
+                  onClick={handleLogout}
                 >
-                  <NavigationIcon name="profile" />
-                  Настройки профиля
+                  <NavigationIcon name="logout" />
+                  {locale === "ru" ? "Выйти из аккаунта" : "Sign out"}
                 </Button>
-              )}
-              <Button className="account-profile-action" onClick={handleLogout}>
-                <NavigationIcon name="logout" />
-                {locale === "ru" ? "Выйти из аккаунта" : "Sign out"}
-              </Button>
-            </>
-          )}
-        </SidePanel>
+              </>
+            )}
+          </SidePanel>
         </SidePanelPlacementProvider>
       )}
     </>

@@ -3,6 +3,12 @@
   width: 44px;
   height: 44px;
 }
+.account-profile-controls {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
 .mvp-shell > .mobile-app-bar {
   gap: 8px;
 }
