@@ -119,7 +119,8 @@ const correct = (f, actor, doc, patch = {}) =>
 test("An accepted reading photo is corrected with an audit trail while its evidence, amounts and exchange remain intact", () => {
   const f = prepare();
   try {
-    const before = structuredClone(f.submission),
+    const storedBefore = structuredClone(f.db.getById("reading_submissions", f.submission.id)),
+      before = structuredClone(readingsWorkspace(f.db, f.manager).submissions.find(row => row.id === f.submission.id)),
       readings = structuredClone(f.db.data.resource_readings),
       outbox = structuredClone(f.db.data.exchange_outbox),
       replacement = photo(f, f.manager, f.meter.id),
@@ -129,6 +130,14 @@ test("An accepted reading photo is corrected with an audit trail while its evide
     const { photoDocumentId, updatedAt, photoCorrections, ...rest } = result,
       { photoDocumentId: oldPhotoId, updatedAt: oldTime, ...oldRest } = before;
     assert.deepEqual(rest, oldRest);
+    assert.equal(result.rawDelta, 20);
+    assert.equal(result.consumption, 20);
+    const {photoDocumentId:storedPhoto,updatedAt:storedTime,...storedRest}=f.db.getById("reading_submissions",f.submission.id),
+      {photoDocumentId:previousStoredPhoto,updatedAt:previousStoredTime,...previousStoredRest}=storedBefore;
+    assert.equal(storedPhoto,replacement.id);
+    assert.notEqual(storedTime,previousStoredTime);
+    assert.equal(previousStoredPhoto,f.original.id);
+    assert.deepEqual(storedRest,previousStoredRest,"Only the actual photo pointer and version change in persistence; view projections never become stored accounting fields");
     assert.deepEqual(f.db.data.resource_readings, readings);
     assert.deepEqual(f.db.data.exchange_outbox, outbox);
     assert.equal(outbox[0].payload.photoDocumentId, f.original.id);
