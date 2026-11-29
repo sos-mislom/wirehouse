@@ -1,13 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import net from "node:net";
+import crypto from "node:crypto";
 import { fixture } from "../fixtures.mjs";
-import { postgresFixture } from "./helpers.mjs";
+import { startBusinessHttp } from "./http-fixture.mjs";
 import { createFixtureAccessToken as createToken } from "../session-fixtures.mjs";
-
-const secret = "wirehouse-test-secret";
 
 test("A repeated command with the same Idempotency-Key is answered from the stored response and runs once", async (t) => {
   const f = fixture();
@@ -23,49 +19,43 @@ test("A repeated command with the same Idempotency-Key is answered from the stor
     title: "Проверить щит",
     description: "Проверка",
   });
-  const socket = net.createServer();
-  socket.listen(0, "127.0.0.1");
-  await once(socket, "listening");
-  const port = socket.address().port;
-  await new Promise((r) => socket.close(r));
-  const pg = await postgresFixture(f.db.data);
-  const child = spawn(process.execPath, ["apps/api/src/index.js"], {
-    env: {
-      ...process.env,
-      API_HOST: "127.0.0.1",
-      API_PORT: String(port),
-      DATABASE_URL: pg.url,
-      REDIS_URL: "",
-      JWT_ACCESS_SECRET: secret,
-      NOTIFICATION_CHANNELS: "in_app",
-      TELEGRAM_BOT_TOKEN: "",
-      VK_GROUP_TOKEN: "",
-      WAREHOUSE_DOCUMENTS_PATH: `${f.dir}/documents`,
-      WAREHOUSE_TICKET_ATTACHMENTS_PATH: `${f.dir}/tickets`,
-    },
-    stdio: ["ignore", "pipe", "pipe"],
+  const { pg, base, secret } = await startBusinessHttp(t, f, {
+    startupTimeoutMs: 90_000,
   });
-  let output = "";
-  child.stdout.on("data", (d) => (output += d));
-  child.stderr.on("data", (d) => (output += d));
-  t.after(async () => {
-    if (child.exitCode === null) {
-      child.kill("SIGTERM");
-      await once(child, "exit");
-    }
-    await pg.cleanup();
-  });
-  const base = `http://127.0.0.1:${port}`;
-  for (let ready = false, deadline = Date.now() + 30_000; !ready;) {
-    if (child.exitCode !== null || Date.now() > deadline) throw Error(output);
-    ready = await fetch(`${base}/health`)
-      .then((r) => r.ok)
-      .catch(() => false);
-    if (!ready) await new Promise((r) => setTimeout(r, 50));
-  }
   const tokenFor = (user) =>
     createToken({ sub: user.id, role: user.role }, secret);
-  const workerToken = tokenFor(f.worker);
+  const loginWorker = async () => {
+    const response = await fetch(base + "/api/auth/staff/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: f.worker.email,
+        password: "test-password-123",
+        client: {
+          transport: "native",
+          deviceId: crypto.randomUUID(),
+          deviceLabel: "Проверка повторной команды",
+        },
+      }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(body));
+    assert.equal(body.user.id, f.worker.id);
+    assert.ok(body.token);
+    assert.ok(body.sessionId);
+    const session = (
+      await pg.pool.query(
+        "SELECT user_id,revoked_at,expires_at>now() AS active FROM warehouse.auth_sessions WHERE id=$1",
+        [body.sessionId],
+      )
+    ).rows[0];
+    assert.equal(session?.user_id, f.worker.id);
+    assert.equal(session.revoked_at, null);
+    assert.equal(session.active, true);
+    return body;
+  };
+  let workerSession = await loginWorker();
+  let workerToken = workerSession.token;
   const comments = `/api/tickets/${ticket.id}/comments`;
   const post = async (body, key, token = workerToken) => {
     const r = await fetch(`${base}${comments}`, {
@@ -158,14 +148,10 @@ test("A repeated command with the same Idempotency-Key is answered from the stor
       const retryKey = "renewed-session-key-0001";
       const first = await post(body, retryKey);
       assert.equal(first.status, 201);
-      // Both tokens are valid and belong to the same immutable user; changing
-      // the nonce models a genuinely new login instead of reusing the old JWT.
-      const renewed = createToken(
-        { sub: f.worker.id, login: "renewed" },
-        secret,
-      );
-      assert.notEqual(renewed, workerToken);
-      const replay = await post(body, retryKey, renewed);
+      const renewed = await loginWorker();
+      assert.notEqual(renewed.sessionId, workerSession.sessionId);
+      assert.notEqual(renewed.token, workerToken);
+      const replay = await post(body, retryKey, renewed.token);
       assert.equal(replay.status, 201);
       assert.equal(replay.replayed, "true");
       assert.deepEqual(replay.body, first.body);
@@ -178,7 +164,8 @@ test("A repeated command with the same Idempotency-Key is answered from the stor
     async () => {
       const body = { content: "Активный сотрудник" };
       const retryKey = "deactivated-user-key-001";
-      assert.equal((await post(body, retryKey)).status, 201);
+      const first = await post(body, retryKey);
+      assert.equal(first.status, 201);
       const before = await storedCount();
       assert.equal((await post(body, retryKey, "")).status, 401);
       await pg.pool.query(
@@ -196,7 +183,24 @@ test("A repeated command with the same Idempotency-Key is answered from the stor
           [f.worker.id],
         );
       }
-      assert.equal((await post(body, retryKey)).replayed, "true");
+      // Reactivating an account must not resurrect its revoked SQL session.
+      const revoked = (
+        await pg.pool.query(
+          "SELECT revoked_at,revoke_reason FROM warehouse.auth_sessions WHERE id=$1",
+          [workerSession.sessionId],
+        )
+      ).rows[0];
+      assert.ok(revoked.revoked_at);
+      assert.equal(revoked.revoke_reason, "account_changed");
+      const stale = await post(body, retryKey);
+      assert.equal(stale.status, 401);
+      assert.equal(stale.replayed, null);
+      workerSession = await loginWorker();
+      workerToken = workerSession.token;
+      const replay = await post(body, retryKey);
+      assert.equal(replay.status, 201);
+      assert.equal(replay.replayed, "true");
+      assert.deepEqual(replay.body, first.body);
       assert.equal(await storedCount(), before);
     },
   );
@@ -206,8 +210,9 @@ test("A repeated command with the same Idempotency-Key is answered from the stor
     async () => {
       const body = { content: "Короткая сессия" };
       const retryKey = "expired-original-key-001";
+      const shortSession = await loginWorker();
       const short = createToken(
-        { sub: f.worker.id, login: "short" },
+        { sub: f.worker.id, sid: shortSession.sessionId },
         secret,
         10,
       );
@@ -398,11 +403,9 @@ test("A repeated command with the same Idempotency-Key is answered from the stor
       assert.ok(first.body.item.id);
       assert.ok(first.body.item.number);
       assert.equal(first.body.item.financialAccess, false);
-      const renewed = createToken(
-        { sub: f.worker.id, login: "new-ticket-session" },
-        secret,
-      );
-      const replay = await call(renewed);
+      const renewed = await loginWorker();
+      assert.notEqual(renewed.sessionId, workerSession.sessionId);
+      const replay = await call(renewed.token);
       assert.equal(replay.status, 201);
       assert.equal(replay.replayed, "true");
       assert.deepEqual(replay.body, first.body);
@@ -419,7 +422,7 @@ test("A repeated command with the same Idempotency-Key is answered from the stor
         [ids],
       );
       try {
-        const denied = await call(renewed);
+        const denied = await call(renewed.token);
         assert.equal(denied.status, 403);
         assert.equal(denied.replayed, null);
         assert.equal(await count(), before + 1);

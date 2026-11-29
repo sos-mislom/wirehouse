@@ -156,7 +156,9 @@ test("HTTP notifications persist real reading decisions and mobile task changes 
     return r.body.items;
   };
   await start();
-  const submitted = await call("/api/readings/submissions", tenant, "POST", {
+  // A staff-entered reading notifies the tenant and responsible staff. The
+  // submitting actor is intentionally excluded from their own notification.
+  const submitted = await call("/api/readings/submissions", f.admin, "POST", {
     meterId: meter.id,
     periodId: period.id,
     accountId: account.id,
@@ -165,6 +167,28 @@ test("HTTP notifications persist real reading decisions and mobile task changes 
   });
   assert.equal(submitted.status, 200, JSON.stringify(submitted.body));
   const reading = submitted.body.item;
+  const submittedEvent = (
+    await pg.pool.query(
+      "SELECT id,created_by FROM warehouse.notification_events WHERE entity_id=$1 AND type='reading_submitted'",
+      [reading.id],
+    )
+  ).rows;
+  assert.equal(submittedEvent.length, 1);
+  assert.equal(submittedEvent[0].created_by, f.admin.id);
+  assert.equal(
+    (await inbox(f.admin)).filter((n) => n.entityId === reading.id).length,
+    0,
+  );
+  const delivered = (
+    await pg.pool.query(
+      "SELECT recipient_user_id FROM warehouse.notification_deliveries WHERE notification_id=$1 AND channel='in_app' ORDER BY recipient_user_id",
+      [submittedEvent[0].id],
+    )
+  ).rows.map((row) => row.recipient_user_id);
+  assert.deepEqual(
+    delivered,
+    [f.manager.id, f.worker.id, tenant.id].sort(),
+  );
   for (const user of [f.manager, f.worker, tenant]) {
     const items = (await inbox(user)).filter(
       (n) => n.entityType === "reading_submission" && n.entityId === reading.id,
