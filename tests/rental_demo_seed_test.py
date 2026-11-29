@@ -1,4 +1,5 @@
 import copy
+import datetime as dt
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -40,6 +41,11 @@ class Adapter:
 
 
 class SeedPolicyTests(unittest.TestCase):
+    def test_typed_date_uses_com_date_factory_without_global_native_date_method(self):
+        calls = []
+        result = MODULE.com_date("2026-11-29", lambda value: calls.append(value) or value)
+        self.assertEqual(result, dt.datetime(2026, 11, 29))
+        self.assertEqual(calls, [dt.datetime(2026, 11, 29)])
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="wirehouse-native-seed-")
         self.addCleanup(self.directory.cleanup)

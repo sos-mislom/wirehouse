@@ -56,6 +56,14 @@ def decimal(value, scale=0):
     return {"kind": "decimal", "integer": value, "scale": scale}
 
 
+def com_date(iso, factory=None):
+    date = dt.date.fromisoformat(iso[:10])
+    if factory is None:
+        from pywintypes import Time
+        factory = Time
+    return factory(dt.datetime(date.year, date.month, date.day))
+
+
 def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisites=None):
     if dataset["namespace"] != native_plan["namespace"] or dataset["schemaVersion"] != 1:
         raise SeedError("DATASET_PLAN_NAMESPACE_MISMATCH")
@@ -220,8 +228,7 @@ class NativeAdapter:
         if kind == "decimal":
             return self.app.Number(str(Decimal(value["integer"]).scaleb(-value["scale"])))
         if kind == "date":
-            date = dt.date.fromisoformat(value["iso"][:10])
-            return self.app.Date(date.year, date.month, date.day)
+            return com_date(value["iso"])
         if kind == "resolved_prerequisite":
             if value["key"] not in self.prerequisites:
                 raise SeedError("PREREQUISITE_REQUIRED:" + value["key"])
