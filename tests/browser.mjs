@@ -1767,14 +1767,34 @@ try {
     name: "Поиск по номеру, тексту, помещению, заявителю",
     exact: true,
   });
-  await ticketSearch.fill("does-not-exist-wh-20261028");
+  const missingTicketQuery = "does-not-exist-wh-20261028";
+  const missingTicketSearch = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === "GET" &&
+      url.pathname === "/api/search" &&
+      url.searchParams.get("kind") === "tickets" &&
+      url.searchParams.get("q") === missingTicketQuery;
+  });
+  await ticketSearch.fill(missingTicketQuery);
+  const missingTicketResult = await missingTicketSearch;
+  assert.equal(missingTicketResult.status(), 200);
+  assert.deepEqual((await missingTicketResult.json()).ids, []);
+  await page.waitForFunction(() =>
+    document.querySelector('#ticket-list-panel-tickets')?.getAttribute('aria-busy') === 'false' &&
+    document.querySelectorAll('.kanban-ticket').length === 0,
+  );
   assert.equal(await page.locator(".kanban-ticket").count(), 0);
   await ticketSearch.fill("");
+  await page.locator(".kanban-ticket").filter({ hasText: proofTicket.title }).waitFor();
   await page
-    .getByRole("tab", { name: "Службы и маршруты", exact: true })
+    .getByRole("tab", { name: "Типы и службы", exact: true })
     .click();
   await page
-    .getByRole("heading", { name: "Служба исполнителей", exact: true })
+    .getByRole("tab", { name: "Службы", exact: true })
+    .click();
+  await page
+    .getByRole("region", { name: "Службы", exact: true })
+    .getByRole("heading", { name: /^Службы(?:\s|$)/ })
     .waitFor();
   await page.getByRole("tab", { name: /^Заявки(?:\s|$)/ }).click();
   await page
