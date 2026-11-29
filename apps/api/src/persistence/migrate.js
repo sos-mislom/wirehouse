@@ -96,6 +96,48 @@ async function withMigrationLock(pool, fn) {
   }
 }
 
+async function flushMigrationConstraints(client) {
+  // Later DDL can touch tables populated by an earlier migration. Validate its
+  // deferred FK/constraint-trigger work first, while keeping the whole upgrade
+  // atomic. Restore declared initial timing for the next migration, rather than
+  // making initially-immediate constraints deferred as a side effect.
+  const { rows } = await client.query(
+    `SELECT DISTINCT n.nspname AS schema, c.conname AS name
+       FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace
+      WHERE c.condeferrable AND c.condeferred
+      ORDER BY n.nspname, c.conname`,
+  );
+  await client.query("SET CONSTRAINTS ALL IMMEDIATE");
+  if (rows.length) {
+    const quote = (value) => '"' + value.replaceAll('"', '""') + '"';
+    await client.query(
+      `SET CONSTRAINTS ${rows.map((row) => `${quote(row.schema)}.${quote(row.name)}`).join(",")} DEFERRED`,
+    );
+  }
+}
+
+async function executeMigration(client, migration) {
+  if (migration.name !== "022-document-versions.sql") {
+    await client.query(migration.sql);
+    return;
+  }
+  // This already-published script backfills document families between two ALTERs.
+  // On populated databases its new deferred FKs queue events even for unchanged
+  // nullable references. Keep the recorded SQL/checksum intact and validate the
+  // backfill before the second ALTER, still inside the same upgrade transaction.
+  const checkpoint = "UPDATE warehouse.entity_documents SET family_id=id;";
+  const parts = migration.sql.split(checkpoint);
+  if (
+    migration.checksum !==
+      "816141bbcccc76df5ff443ec073071a761c9642bcb304ad43b95e538d8ddd092" ||
+    parts.length !== 2
+  )
+    throw new Error("Unrecognized document-version migration checkpoint");
+  await client.query(parts[0] + checkpoint);
+  await flushMigrationConstraints(client);
+  await client.query(parts[1]);
+}
+
 export async function migrate(pool) {
   return withMigrationLock(pool, async (client) => {
     await client.query(
@@ -119,7 +161,10 @@ export async function migrate(pool) {
 
     for (const migration of expected)
       if (!applied.some((row) => row.name === migration.name)) {
-        await client.query(migration.sql);
+        // A fresh transaction has no pending migration writes before its first
+        // script; do not override the timing of constraints it will create.
+        if (schemaChanged) await flushMigrationConstraints(client);
+        await executeMigration(client, migration);
         await client.query(
           "INSERT INTO warehouse.schema_migrations (name,checksum) VALUES ($1,$2)",
           [migration.name, migration.checksum],
