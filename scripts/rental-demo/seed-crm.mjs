@@ -307,6 +307,31 @@ export async function runCrmSeed(options) {
         productionWrites: false,
       };
     }
+    if (options.phase === "initial-workflow") {
+      const { initializeTicketConditions } =
+        await import("./initial-workflow.mjs");
+      const hydration = await readOptional(
+        path.join(options.output, "hydration.private.json"),
+      );
+      if (!hydration) throw Error("VERIFIED_HYDRATION_REQUIRED");
+      const result = await db.requestScope(
+        { source: "rental-fixture-conditions" },
+        () => initializeTicketConditions(db, dataset, hydration, bootstrap),
+      );
+      await atomicJson(
+        path.join(options.output, "initial-workflow.private.json"),
+        result,
+      );
+      return {
+        status: "applied",
+        phase: options.phase,
+        applied: result.applied,
+        preserved: result.preserved,
+        performedWorkClaimed: false,
+        wholeRequirementsPassed: false,
+        productionWrites: false,
+      };
+    }
     if (options.phase === "prebind-source2") {
       const { saveExternalLink } =
         await import("../../apps/api/src/domain/accounting.js");

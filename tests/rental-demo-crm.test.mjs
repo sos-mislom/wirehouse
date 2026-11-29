@@ -26,6 +26,7 @@ import {
   createPrivatePersonInputs,
 } from "../scripts/rental-demo/hydrate-crm.mjs";
 import { attachCrmDocuments } from "../scripts/rental-demo/attach-crm-documents.mjs";
+import { initializeTicketConditions } from "../scripts/rental-demo/initial-workflow.mjs";
 
 function receiptFixture() {
   const dataset = createRentalDataset(),
@@ -618,4 +619,47 @@ test("Post-import local hydration uses normal domain paths, preserves work and c
   );
   assert.equal(repeatDocuments.created, 0);
   assert.equal(repeatDocuments.preserved, documents.created);
+  const conditions = await initializeTicketConditions(
+    db,
+    f.dataset,
+    result,
+    bootstrap,
+  );
+  assert.ok(
+    conditions.outcomes.some(
+      (outcome) =>
+        outcome.paid && outcome.approvedVersion === outcome.termsVersion,
+    ),
+  );
+  assert.ok(
+    conditions.outcomes.some(
+      (outcome) => outcome.state === "awaiting_approval",
+    ),
+  );
+  assert.equal(
+    conditions.outcomes.filter((outcome) => outcome.status === "rejected")
+      .length,
+    2,
+  );
+  assert.equal(
+    conditions.outcomes.filter((outcome) => outcome.status === "waiting_tenant")
+      .length,
+    4,
+  );
+  assert.ok(
+    conditions.outcomes.every(
+      (outcome) =>
+        !["in_progress", "completed", "closed"].includes(outcome.status),
+    ),
+  );
+  assert.equal(conditions.performedWorkClaimed, false);
+  const decisions = db.data.ticket_decisions.length;
+  const againConditions = await initializeTicketConditions(
+    db,
+    f.dataset,
+    result,
+    bootstrap,
+  );
+  assert.equal(againConditions.applied, 0);
+  assert.equal(db.data.ticket_decisions.length, decisions);
 });
