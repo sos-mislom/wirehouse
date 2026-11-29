@@ -150,6 +150,30 @@ class SeedPolicyTests(unittest.TestCase):
         self.assertEqual(receipt["before"], "2026-04-30T00:00:00")
         self.assertEqual(receipt["expectedCalendarDate"], "2026-05-01")
 
+    def test_carry_preserves_only_matching_confirmed_definitions_and_verifies_dropped_intent_absence(self):
+        other = {**self.row, "key": "structure", "logicalId": str(uuid.uuid5(uuid.UUID(self.namespace), "structure")), "fields": {}}
+        seed = {**self.seed, "rows": [self.row, other]}
+        previous = copy.deepcopy(self.journal.data)
+        previous["entries"] = {"meter": {"definitionHash": MODULE.digest(self.row), "status": "created", "nativeId": self.row["logicalId"]}, "structure": {"definitionHash": "old-folder-definition", "status": "intent", "nativeId": other["logicalId"]}}
+        adapter = Adapter()
+        result = MODULE.carry_checkpoint(seed, adapter, self.journal, previous)
+        self.assertEqual(result["preservedEntries"], 1)
+        self.assertEqual(result["omittedUnwrittenIntents"][0]["key"], "structure")
+        self.assertEqual(set(self.journal.data["entries"]), {"meter"})
+        self.assertEqual(adapter.calls, [("find", "structure")])
+        self.assertEqual(previous["entries"]["structure"]["status"], "intent")
+
+    def test_carry_rejects_changed_created_definitions_or_existing_unconfirmed_guid(self):
+        previous = copy.deepcopy(self.journal.data)
+        previous["entries"]["meter"] = {"definitionHash": "old-definition", "status": "created", "nativeId": self.row["logicalId"]}
+        with self.assertRaisesRegex(MODULE.SeedError, "CARRY_CHANGED_CREATED_RECORD"):
+            MODULE.carry_checkpoint(self.seed, Adapter(), self.journal, previous)
+        previous["entries"]["meter"]["status"] = "intent"
+        adapter = Adapter()
+        adapter.records[self.row["logicalId"]] = Record(self.row)
+        with self.assertRaisesRegex(MODULE.SeedError, "CARRY_CHANGED_RECORD_EXISTS"):
+            MODULE.carry_checkpoint(self.seed, adapter, self.journal, previous)
+
 
 if __name__ == "__main__":
     unittest.main()

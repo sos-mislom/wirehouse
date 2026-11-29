@@ -88,6 +88,12 @@ def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisite
     namespace = uuid.UUID(dataset["namespace"])
     identity = lambda key: str(uuid.uuid5(namespace, "native/" + key))
     rows = copy.deepcopy(native_plan["rows"])
+    # Vendor metadata marks these AR structure attributes ForItem. The actual
+    # rental root remains an AR_ОбъектыАренды item, with its own real area.
+    for item in rows:
+        if item["metadata"] == "Catalog.АР_ЗданияИЭтажи" and item["method"] == "CreateFolder":
+            for name in ["ПолноеНаименование", "ОбщаяПлощадь", "ПолезнаяПлощадь"]:
+                item["fields"].pop(name, None)
     additions, prerequisite_refs = [], {}
 
     def add(metadata, key, description, fields, **options):
@@ -197,6 +203,30 @@ class Journal:
     def update(self, key, **values):
         self.data["entries"][key] = {**self.data["entries"].get(key, {}), **values}
         save_json(self.filename, self.data)
+
+
+def carry_checkpoint(seed, adapter, journal, previous):
+    if previous["namespace"] != journal.data["namespace"] or previous["baseIdentityHash"] != journal.data["baseIdentityHash"]:
+        raise SeedError("CARRY_CHECKPOINT_SCOPE_MISMATCH")
+    rows = {r["key"]: r for r in seed["rows"]}
+    carried, omitted = {}, []
+    for key, entry in previous["entries"].items():
+        row = rows.get(key)
+        if row is None: raise SeedError("CARRY_UNEXPECTED_RECORD:" + key)
+        if entry["definitionHash"] == digest(row):
+            if entry.get("status") not in {"created", "preserved"}: raise SeedError("CARRY_UNCONFIRMED_RECORD:" + key)
+            carried[key] = copy.deepcopy(entry)
+            adapter.aliases[row["logicalId"]] = entry["nativeId"]
+        else:
+            if entry.get("status") != "intent": raise SeedError("CARRY_CHANGED_CREATED_RECORD:" + key)
+            if adapter.find(row) is not None: raise SeedError("CARRY_CHANGED_RECORD_EXISTS:" + key)
+            omitted.append({"key": key, "previousDefinitionHash": entry["definitionHash"], "newDefinitionHash": digest(row), "reason": "changed_unwritten_intent_exact_guid_absence_verified"})
+    if journal.data["entries"] and journal.data["entries"] != carried:
+        raise SeedError("CARRY_DESTINATION_NOT_EMPTY")
+    journal.data["entries"] = carried
+    journal.data["carry"] = {"previousCheckpointHash": digest(previous), "preservedEntries": len(carried), "omittedUnwrittenIntents": omitted}
+    save_json(journal.filename, journal.data)
+    return journal.data["carry"]
 
 
 class NativeAdapter:
@@ -457,6 +487,7 @@ def main():
     parser.add_argument("--prerequisites", type=Path)
     parser.add_argument("--max-new", type=int)
     parser.add_argument("--repair-owned-contract-date", action="store_true", help="Explicit one-field repair of our unposted contract's calendar date; requires an original intent and exact other fields")
+    parser.add_argument("--carry-checkpoint", type=Path, help="Preserve exact confirmed definitions from a prior plan; changed unwritten intents require native GUID absence")
     args = parser.parse_args()
     FAILURE_DIRECTORY = args.output
     dataset = json.loads((args.package / "dataset.json").read_text(encoding="utf-8"))
@@ -501,6 +532,9 @@ def main():
             rub = handle.application.Catalogs.Валюты.FindByCode("643")
             if rub.IsEmpty(): raise SeedError("NATIVE_RUB_643_REQUIRED")
             prerequisites["currency/RUB"] = reference("Catalog.Валюты", adapter.native_id(rub))
+        if args.carry_checkpoint:
+            previous = json.loads(args.carry_checkpoint.read_text(encoding="utf-8"))
+            carry_checkpoint(seed, adapter, journal, previous)
         result = execute(seed, adapter, journal, max_new=args.max_new, repair_owned_contract_date=args.repair_owned_contract_date)
         save_json(args.output / "result.json", result)
         save_json(args.output / "resolved-mappings.json", resolved_mappings(seed, dataset, native_plan, journal))

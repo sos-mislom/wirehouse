@@ -95,10 +95,7 @@ export function createNativeSeedPlan(dataset) {
       "Catalog.АР_ЗданияИЭтажи",
       `structure/${property.key}`,
       property.name,
-      {
-        ОбщаяПлощадь: decimal(property.totalArea),
-        ПолезнаяПлощадь: decimal(property.rentableArea),
-      },
+      {},
       { method: "CreateFolder" },
     );
     propertyRefs.set(
