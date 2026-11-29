@@ -87,6 +87,18 @@ def com_undefined(factory=None):
     return VARIANT(pythoncom.VT_EMPTY, None)
 
 
+def fill_reading_rows(document, phase, undefined_factory=com_undefined):
+    phase("fill_native_reading_rows")
+    # Both optional arguments must be native Undefined over COM. The vendor's
+    # row generator only supplies tariffs; its separate history method reloads
+    # the whole table, so never retain a row reference before that call.
+    document.ЗаполнитьСтрокиПоказания(undefined_factory(), undefined_factory())
+    phase("fill_native_previous_readings")
+    document.ЗаполнитьНачальныеПоказания()
+    phase("verify_native_previous_reading")
+    return document.Показания
+
+
 def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisites=None):
     if dataset["namespace"] != native_plan["namespace"] or dataset["schemaVersion"] != 1:
         raise SeedError("DATASET_PLAN_NAMESPACE_MISMATCH")
@@ -340,11 +352,7 @@ class NativeAdapter:
             obj.ОкончаниеПериода = self.resolve({"kind": "date", "iso": data["endsOn"]})
             obj.СпособЗаполнения = 1
             obj.ВидПериода = getattr(self.app.Enums.ДоступныеПериодыОтчета, "ПроизвольныйПериод")
-            phase("fill_native_reading_rows")
-            # The vendor distinguishes Undefined from Null in both optional
-            # arguments. An omitted COM argument is not a BSL default value.
-            obj.ЗаполнитьСтрокиПоказания(com_undefined(), com_undefined())
-            table = obj.Показания
+            table = fill_reading_rows(obj, phase)
             matches = []
             for index in range(table.Count()):
                 item = table.Get(index)
@@ -354,6 +362,10 @@ class NativeAdapter:
                 raise SeedError("NATIVE_GENERATED_READING_ROW_NOT_UNIQUE")
             line = matches[0]
             if not decimal_matches(line.ПоказаниеНаНачалоПериода, data["previous"]):
+                FAILURE_CONTEXT["fictionalPreviousReading"] = {
+                    "actual": str(line.ПоказаниеНаНачалоПериода),
+                    "expected": str(Decimal(data["previous"]["integer"]).scaleb(-data["previous"]["scale"])),
+                }
                 raise SeedError("NATIVE_GENERATED_PREVIOUS_MISMATCH")
             # Remove unrelated auto-filled rows without synthesizing our row.
             for index in reversed(range(table.Count())):

@@ -42,6 +42,26 @@ class Adapter:
 
 
 class SeedPolicyTests(unittest.TestCase):
+    def test_native_history_is_filled_before_reading_table_references_are_taken(self):
+        calls = []
+        class NativeReading:
+            history_ready = False
+            def ЗаполнитьСтрокиПоказания(self, building, service):
+                calls.append(("generate", building, service))
+            def ЗаполнитьНачальныеПоказания(self):
+                calls.append(("history",))
+                self.history_ready = True
+            @property
+            def Показания(self):
+                self_assert = self.history_ready
+                if not self_assert: raise AssertionError("table read before native history reload")
+                calls.append(("table",))
+                return [{"previous": Decimal("196.492")}]
+        table = MODULE.fill_reading_rows(NativeReading(), lambda name: calls.append(("phase", name)), lambda: "nativeUndefined")
+        self.assertEqual(table[0]["previous"], Decimal("196.492"))
+        self.assertEqual([item[0] for item in calls], ["phase", "generate", "phase", "history", "phase", "table"])
+        self.assertEqual(calls[1], ("generate", "nativeUndefined", "nativeUndefined"))
+
     def test_typed_numeric_transport_is_decimal_without_binary_float_calculation(self):
         self.assertEqual(MODULE.com_number(196492, 3, lambda value: value), Decimal("196.492"))
         self.assertEqual(MODULE.com_number(1234567891, 2, lambda value: value), Decimal("12345678.91"))
