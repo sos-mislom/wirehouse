@@ -12,6 +12,14 @@ import {
   verifyQaDatabase,
 } from "../scripts/rental-demo/seed-crm.mjs";
 import { WarehouseDatabase } from "../apps/api/src/database.js";
+import {
+  processExchange,
+  saveExternalLink,
+} from "../apps/api/src/domain/accounting.js";
+import {
+  hydrateCrm,
+  createPrivatePersonInputs,
+} from "../scripts/rental-demo/hydrate-crm.mjs";
 
 function receiptFixture() {
   const dataset = createRentalDataset(),
@@ -197,4 +205,219 @@ test("QA bootstrap uses normal random identities, durable credentials and preser
     }),
     "wirehouse_rental_20261129_ab12",
   );
+});
+
+test("Post-import local hydration uses normal domain paths, preserves work and cannot fabricate native finance", async () => {
+  const f = receiptFixture(),
+    db = new WarehouseDatabase(),
+    r = f.dataset.records;
+  const bootstrap = await bootstrapCrm(
+    db,
+    f.dataset,
+    f.index,
+    null,
+    async () => {},
+  );
+  const nativeId = (collection, id) =>
+    f.index.entities.find(
+      (item) => item.collection === collection && item.logicalId === id,
+    ).nativeId;
+  for (const [sourceIndex, source] of bootstrap.sources.entries()) {
+    const expected = f.index.sources[sourceIndex];
+    const properties = r.properties.filter(
+      (property) => property.organizationId === expected.organizationId,
+    );
+    const propertyIds = new Set(properties.map((property) => property.id));
+    const send = (kind, items) => {
+      const event = processExchange(
+        db,
+        source.sourceId,
+        {
+          messageId: crypto.randomUUID(),
+          environment: "test",
+          schemaVersion: 1,
+          kind,
+          items,
+        },
+        "test",
+      );
+      assert.equal(event.status, "applied", event.error);
+    };
+    send(
+      "properties",
+      properties.map((p) => ({
+        externalId: nativeId("properties", p.id),
+        version: 1,
+        name: p.name,
+        address: p.address,
+        totalArea: p.totalArea,
+        rentableArea: p.rentableArea,
+        warehouseClass: p.warehouseClass,
+      })),
+    );
+    send(
+      "units",
+      r.units
+        .filter((unit) => propertyIds.has(unit.propertyId))
+        .map((unit) => ({
+          externalId: nativeId("units", unit.id),
+          version: 1,
+          propertyExternalId: nativeId("properties", unit.propertyId),
+          number: unit.number,
+          floor: unit.floor,
+          area: unit.area,
+          type: unit.type,
+          building: r.buildings.find(
+            (building) => building.id === unit.buildingId,
+          ).name,
+          entrance: r.entrances.find(
+            (entrance) => entrance.id === unit.entranceId,
+          ).name,
+        })),
+    );
+    if (sourceIndex)
+      for (const binding of secondSourcePartyBindings(
+        f.index,
+        db.data,
+        bootstrap.sources,
+      ))
+        saveExternalLink(db, binding);
+    const parties = f.index.entities.filter(
+      (item) =>
+        item.collection === "tenants" &&
+        item.sourceLogicalId === expected.logicalId,
+    );
+    send(
+      "tenants",
+      parties.map((item) => {
+        const party = r.tenants.find((tenant) => tenant.id === item.logicalId);
+        return {
+          externalId: item.nativeId,
+          version: 1,
+          name: party.name,
+          inn: party.inn,
+          contactName: party.contactName,
+          phone: party.phone,
+          email: party.email,
+        };
+      }),
+    );
+    send(
+      "leases",
+      r.leases
+        .filter(
+          (lease) =>
+            lease.accountingMaster === "one_c" &&
+            propertyIds.has(lease.propertyId),
+        )
+        .map((lease) => ({
+          externalId: nativeId("leases", lease.id),
+          version: 1,
+          tenantExternalId: nativeId("tenants", lease.tenantId),
+          unitExternalId: nativeId("units", lease.unitId),
+          contractNumber: lease.contractNumber,
+          startDate: lease.startDate,
+          endDate: lease.endDate,
+          stage: lease.stage,
+          ratePerSqm: lease.ratePerSqmMinor / 100,
+          deposit: lease.depositMinor / 100,
+          indexationPct: lease.indexationPct,
+        })),
+    );
+    send(
+      "meters",
+      r.meters
+        .filter(
+          (meter) =>
+            propertyIds.has(meter.propertyId) &&
+            f.index.entities.some(
+              (item) =>
+                item.collection === "meters" && item.logicalId === meter.id,
+            ),
+        )
+        .map((meter) => ({
+          externalId: nativeId("meters", meter.id),
+          version: 1,
+          propertyExternalId: nativeId("properties", meter.propertyId),
+          unitExternalId: nativeId("units", meter.unitId),
+          name: meter.name,
+          resource: meter.resource,
+          scope: meter.scope,
+          serialNumber: meter.serialNumber,
+          initialValue:
+            Math.max(
+              ...r.readings
+                .filter(
+                  (reading) =>
+                    reading.meterId === meter.id &&
+                    reading.status === "accepted",
+                )
+                .map((reading) => reading.valueMilli),
+            ) / 1000,
+          tariff: meter.tariffMinor / 100,
+          active: meter.active,
+        })),
+    );
+    send(
+      "accounts",
+      r.accounts
+        .filter((account) => account.sourceId === source.sourceLogicalId)
+        .map((account) => ({
+          externalId: account.externalId,
+          version: 1,
+          leaseExternalId: nativeId("leases", account.leaseId),
+          number: account.number,
+          validFrom: account.validFrom,
+          validTo: account.validTo,
+          status: account.status,
+        })),
+    );
+  }
+  // Unit occupancy is recomputed normally when the four local contracts are
+  // created. Their geometry and all imported source fields stay untouched.
+  const unitSourceFields = () =>
+    db.data.units.map(({ status, updated_at, ...unit }) => unit);
+  const beforeNative = contentHash({
+    properties: db.data.properties,
+    units: unitSourceFields(),
+    tenants: db.data.tenants,
+    accounts: db.data.personal_accounts,
+    nativeLeases: db.data.leases,
+    nativeMeters: db.data.meters,
+  });
+  const inputs = createPrivatePersonInputs(f.dataset);
+  const result = await hydrateCrm(db, f.dataset, f.index, bootstrap, inputs);
+  assert.equal(result.credentials.length, 23);
+  assert.equal(db.data.tickets.length, 36);
+  assert.equal(db.data.equipment.length, 18);
+  assert.equal(db.data.maintenance_plans.length, 12);
+  assert.equal(db.data.ticket_comments.length, 72);
+  assert.equal(db.data.account_statements.length, 0);
+  assert.equal(db.data.billing_payments.length, 0);
+  assert.equal(db.data.notification_events.length, 0);
+  assert.equal(result.wholeRequirementsPassed, false);
+  assert.equal(
+    beforeNative,
+    contentHash({
+      properties: db.data.properties,
+      units: unitSourceFields(),
+      tenants: db.data.tenants,
+      accounts: db.data.personal_accounts,
+      nativeLeases: db.data.leases.filter(
+        (lease) =>
+          !r.leases
+            .filter((item) => item.accountingMaster !== "one_c")
+            .some(
+              (item) => result.identities[`leases/${item.id}`] === lease.id,
+            ),
+      ),
+      nativeMeters: db.data.meters,
+    }),
+  );
+  db.data.tickets[0].title = "Сохранено во время показа";
+  const repeated = await hydrateCrm(db, f.dataset, f.index, bootstrap, inputs);
+  assert.equal(repeated.created, 0);
+  assert.equal(db.data.tickets[0].title, "Сохранено во время показа");
+  assert.equal(db.data.users.length, 23);
+  assert.equal(db.data.tickets.length, 36);
 });

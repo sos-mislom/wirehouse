@@ -227,6 +227,44 @@ export async function runCrmSeed(options) {
       bootstrap.baseIdentityHash !== index.baseIdentityHash
     )
       throw Error("VERIFIED_BOOTSTRAP_REQUIRED");
+    if (options.phase === "hydrate") {
+      const { hydrateCrm, createPrivatePersonInputs } =
+        await import("./hydrate-crm.mjs");
+      const inputsPath = path.join(
+        options.output,
+        "people-inputs.private.json",
+      );
+      const inputs =
+        (await readOptional(inputsPath)) ?? createPrivatePersonInputs(dataset);
+      if (inputs.namespace !== dataset.namespace)
+        throw Error("PEOPLE_INPUT_SCOPE_MISMATCH");
+      await atomicJson(inputsPath, inputs);
+      const result = await db.requestScope(
+        { source: "rental-fixture-hydrate" },
+        async () => {
+          const value = await hydrateCrm(db, dataset, index, bootstrap, inputs);
+          await atomicJson(
+            path.join(options.output, "hydration.intent.private.json"),
+            value,
+          );
+          return value;
+        },
+      );
+      await atomicJson(
+        path.join(options.output, "hydration.private.json"),
+        result,
+      );
+      return {
+        status: "applied",
+        phase: options.phase,
+        created: result.created,
+        preserved: result.preserved,
+        roles: result.credentials.length,
+        externalDelivery: false,
+        productionWrites: false,
+        wholeRequirementsPassed: false,
+      };
+    }
     if (options.phase === "prebind-source2") {
       const { saveExternalLink } =
         await import("../../apps/api/src/domain/accounting.js");
