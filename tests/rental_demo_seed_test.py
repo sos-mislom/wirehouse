@@ -1,0 +1,114 @@
+import copy
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+import uuid
+
+SOURCE = Path(__file__).resolve().parents[1] / "scripts/rental-demo/seed-native.py"
+SPEC = importlib.util.spec_from_file_location("rental_seed_under_test", SOURCE)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class Record:
+    def __init__(self, row):
+        self.Ref = row["logicalId"]
+        self.definition = copy.deepcopy(row)
+
+
+class Adapter:
+    def __init__(self):
+        self.records, self.calls, self.aliases = {}, [], {}
+        self.fail_after_write = False
+    def find(self, row):
+        self.calls.append(("find", row["key"]))
+        return self.records.get(row["logicalId"])
+    def verify(self, obj, row):
+        return obj.definition == row
+    def native_id(self, ref):
+        return ref
+    def create(self, row):
+        self.calls.append(("create/Fill/CheckFilling", row["key"]))
+        return Record(row)
+    def write(self, obj, row):
+        self.calls.append(("Write", row["key"]))
+        self.records[row["logicalId"]] = obj
+        if self.fail_after_write:
+            self.fail_after_write = False
+            raise TimeoutError("unknown native write outcome")
+
+
+class SeedPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory(prefix="wirehouse-native-seed-")
+        self.addCleanup(self.directory.cleanup)
+        self.namespace = str(uuid.uuid5(uuid.NAMESPACE_DNS, "wirehouse-native-seed-unit"))
+        self.row = {"metadata": "Catalog.АР_Счетчики", "key": "meter", "logicalId": str(uuid.uuid5(uuid.UUID(self.namespace), "meter")), "description": "Водомер", "fields": {"НомерСчетчика": "ПУ-101"}, "method": "CreateItem"}
+        self.seed = {"namespace": self.namespace, "rows": [self.row]}
+        self.path = Path(self.directory.name) / "checkpoint.json"
+        self.journal = MODULE.Journal(self.path, self.namespace, ("file", "d:\\private\\rental-copy"))
+
+    def test_create_then_repeat_preserves_without_rewrite(self):
+        adapter = Adapter()
+        first = MODULE.execute(self.seed, adapter, self.journal)
+        self.assertEqual(first["created"], 1)
+        self.assertFalse(first["allRequirementsPassed"])
+        count = len([c for c in adapter.calls if c[0] == "Write"])
+        second = MODULE.execute(self.seed, adapter, self.journal)
+        self.assertEqual(second["preserved"], 1)
+        self.assertEqual(count, len([c for c in adapter.calls if c[0] == "Write"]))
+
+    def test_uncertain_write_recovers_exact_guid_without_reposting(self):
+        adapter = Adapter()
+        adapter.fail_after_write = True
+        with self.assertRaisesRegex(MODULE.SeedError, "OUTCOME_UNKNOWN"):
+            MODULE.execute(self.seed, adapter, self.journal)
+        self.assertEqual(self.journal.data["entries"]["meter"]["status"], "write_outcome_unknown")
+        reopened = MODULE.Journal(self.path, self.namespace, ("file", "d:\\private\\rental-copy"))
+        result = MODULE.execute(self.seed, adapter, reopened)
+        self.assertEqual(result["preserved"], 1)
+        self.assertEqual(len([c for c in adapter.calls if c[0] == "Write"]), 1)
+
+    def test_uncertain_conflicting_object_is_not_adopted(self):
+        adapter = Adapter()
+        adapter.fail_after_write = True
+        with self.assertRaises(MODULE.SeedError):
+            MODULE.execute(self.seed, adapter, self.journal)
+        adapter.records[self.row["logicalId"]].definition["description"] = "Чужой прибор"
+        with self.assertRaisesRegex(MODULE.SeedError, "CONTENT_CONFLICT"):
+            MODULE.execute(self.seed, adapter, self.journal)
+
+    def test_existing_progress_is_preserved_without_reset(self):
+        adapter = Adapter()
+        MODULE.execute(self.seed, adapter, self.journal)
+        adapter.records[self.row["logicalId"]].definition["description"] = "Изменено в демонстрации"
+        result = MODULE.execute(self.seed, adapter, self.journal)
+        self.assertEqual(result["preserved"], 1)
+        self.assertTrue(self.journal.data["entries"]["meter"]["existingProgressPreserved"])
+        self.assertEqual(adapter.records[self.row["logicalId"]].definition["description"], "Изменено в демонстрации")
+
+    def test_unowned_guid_changed_recipe_and_wrong_copy_fail_closed(self):
+        adapter = Adapter()
+        adapter.records[self.row["logicalId"]] = Record(self.row)
+        with self.assertRaisesRegex(MODULE.SeedError, "UNOWNED_NATIVE_GUID"):
+            MODULE.execute(self.seed, adapter, self.journal)
+        adapter.records.clear()
+        MODULE.execute(self.seed, adapter, self.journal)
+        changed = copy.deepcopy(self.seed)
+        changed["rows"][0]["description"] = "Другая версия набора"
+        with self.assertRaisesRegex(MODULE.SeedError, "CHECKPOINT_CONTENT_CONFLICT"):
+            MODULE.execute(changed, adapter, self.journal)
+        with self.assertRaisesRegex(MODULE.SeedError, "CHECKPOINT_SCOPE_MISMATCH"):
+            MODULE.Journal(self.path, self.namespace, ("file", "d:\\original-base"))
+
+    def test_partial_tranche_does_not_claim_completion(self):
+        adapter = Adapter()
+        result = MODULE.execute(self.seed, adapter, self.journal, max_new=0)
+        self.assertEqual(result["created"], 0)
+        self.assertFalse(result["completedSelectedRows"])
+        self.assertEqual(adapter.calls, [("find", "meter")])
+
+
+if __name__ == "__main__":
+    unittest.main()
