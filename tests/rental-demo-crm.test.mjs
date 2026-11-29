@@ -408,7 +408,19 @@ test("Post-import local hydration uses normal domain paths, preserves work and c
   assert.equal(db.data.maintenance_plans.length, 12);
   assert.equal(db.data.ticket_comments.length, 72);
   assert.equal(db.data.account_statements.length, 0);
-  assert.equal(db.data.billing_payments.length, 0);
+  assert.equal(db.data.billing_invoices.length, 9);
+  assert.equal(db.data.billing_payments.length, 6);
+  const localLeaseIds = new Set(
+    r.leases
+      .filter((lease) => lease.accountingMaster === "local")
+      .map((lease) => result.identities[`leases/${lease.id}`]),
+  );
+  assert.ok(
+    db.data.billing_invoices.every((invoice) =>
+      localLeaseIds.has(invoice.lease_id),
+    ),
+  );
+  assert.equal(result.nativeFinancialBalancesSeeded, false);
   assert.equal(db.data.notification_events.length, 0);
   assert.equal(result.wholeRequirementsPassed, false);
   assert.equal(

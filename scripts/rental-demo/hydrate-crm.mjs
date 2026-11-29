@@ -261,6 +261,37 @@ export async function hydrateCrm(db, dataset, index, bootstrap, inputs) {
     };
     await ensure("leases", lease, body, () => db.createLease(body));
   }
+  for (const invoice of r.invoices) {
+    const lease = r.leases.find((lease) => lease.id === invoice.leaseId);
+    if (
+      invoice.accountingMaster !== "local" ||
+      lease?.accountingMaster !== "local"
+    )
+      throw Error("LOCAL_INVOICE_MUST_NOT_REPLACE_NATIVE_LEDGER");
+    const body = {
+      leaseId: local("leases", invoice.leaseId),
+      period: invoice.period,
+      rentAmount: invoice.rentMinor / 100,
+      variableAmount: invoice.variableMinor / 100,
+      totalAmount: invoice.totalMinor / 100,
+      dueDate: invoice.dueDate,
+    };
+    await ensure("billing_invoices", invoice, body, () =>
+      db.createBillingInvoice(body),
+    );
+  }
+  for (const payment of r.payments) {
+    const body = {
+      invoiceId: local("billing_invoices", payment.invoiceId),
+      amount: payment.amountMinor / 100,
+      paidAt: payment.paidAt.slice(0, 10),
+      method: payment.method,
+      reference: payment.reference,
+    };
+    await ensure("billing_payments", payment, body, () =>
+      db.createBillingPayment(body),
+    );
+  }
   for (const assignment of r.assignments) {
     const table = {
       property: "properties",
@@ -511,6 +542,8 @@ export async function hydrateCrm(db, dataset, index, bootstrap, inputs) {
     ...counts,
     identities,
     credentials,
+    nativeFinancialBalancesSeeded: false,
+    localBilling: { invoices: r.invoices.length, payments: r.payments.length },
     workflowOutcomes: outcomes,
     pending: [
       "native resource bindings beyond the verified water tranche",
