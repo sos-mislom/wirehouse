@@ -200,3 +200,125 @@ export function secondSourcePartyBindings(index, state, sourceMappings) {
           ];
     });
 }
+
+/** Additional resources are accepted only after every real utility row passed. */
+export function withUtilityIdentities(index, plan, checkpoint, parentPlan) {
+  if (
+    plan.namespace !== index.namespace ||
+    checkpoint.namespace !== index.namespace ||
+    plan.baseIdentityHash !== index.baseIdentityHash ||
+    checkpoint.baseIdentityHash !== index.baseIdentityHash ||
+    plan.parentPlanHash !== contentHash(parentPlan)
+  )
+    throw Error("UTILITY_IDENTITY_SCOPE_MISMATCH");
+  const aliases = { ...plan.parentAliases };
+  for (const row of plan.rows) {
+    const receipt = checkpoint.entries[row.key];
+    if (
+      !receipt ||
+      !["created", "preserved"].includes(receipt.status) ||
+      receipt.definitionHash !== contentHash(row) ||
+      !uuid.test(receipt.nativeId)
+    )
+      throw Error("VERIFIED_COMPLETE_UTILITY_RECEIPT_REQUIRED");
+    aliases[row.logicalId] = receipt.nativeId.toLowerCase();
+  }
+  const extended = structuredClone(index);
+  for (const item of plan.meterMappings) {
+    if (
+      !extended.sources.some(
+        (source) => source.logicalId === item.sourceLogicalId,
+      ) ||
+      item.meter.scope !== "individual" ||
+      !aliases[item.nativeReference.logicalId]
+    )
+      throw Error("UTILITY_METER_SOURCE_MISMATCH");
+    const nativeId = aliases[item.nativeReference.logicalId];
+    const old = extended.entities.find(
+      (entity) =>
+        entity.collection === "meters" && entity.logicalId === item.meter.id,
+    );
+    if (
+      old &&
+      (old.nativeId !== nativeId ||
+        old.sourceLogicalId !== item.sourceLogicalId)
+    )
+      throw Error("UTILITY_METER_IDENTITY_CONFLICT");
+    if (!old)
+      extended.entities.push({
+        collection: "meters",
+        logicalId: item.meter.id,
+        key: item.meter.key,
+        nativeId,
+        sourceLogicalId: item.sourceLogicalId,
+      });
+    extended.unconnectedMeters = extended.unconnectedMeters.filter(
+      (id) => id !== item.meter.id,
+    );
+  }
+  extended.additionalFictionalMeters = plan.additionalFictionalMeters ?? [];
+  extended.utilityReceiptVerified = true;
+  return extended;
+}
+
+/** Pure merge for configure_rental: it never invokes 1C or sends a message. */
+export function mergeUtilityProfiles(core, additions) {
+  if (
+    core.configured ||
+    core.queueStarted ||
+    additions.configured ||
+    additions.queueStarted
+  )
+    throw Error("UNSUBMITTED_PROFILE_INPUTS_REQUIRED");
+  const merged = structuredClone(core);
+  for (const meter of additions.meters) {
+    const source = merged.profiles.find(
+      (source) => source.sourceLogicalId === meter.sourceLogicalId,
+    );
+    if (!source) throw Error("UTILITY_PROFILE_SOURCE_NOT_FOUND");
+    const { profile, accounts, meters } = source.mapping;
+    const unit = profile.units.find(
+      (unit) => unit.externalId === meter.unitExternalId,
+    );
+    const account = accounts.find(
+      (account) => account.externalId === meter.accountExternalId,
+    );
+    const lease =
+      account &&
+      profile.leases.find(
+        (lease) => lease.externalId === account.leaseExternalId,
+      );
+    if (
+      !profile.properties.some(
+        (property) => property.externalId === meter.propertyExternalId,
+      ) ||
+      !unit ||
+      unit.propertyExternalId !== meter.propertyExternalId ||
+      !lease ||
+      lease.unitExternalId !== unit.externalId ||
+      !uuid.test(meter.serviceId) ||
+      !uuid.test(meter.externalId) ||
+      meter.scope !== "individual" ||
+      !["electricity", "heating"].includes(meter.resource)
+    )
+      throw Error("UTILITY_PROFILE_CONTEXT_MISMATCH");
+    const { sourceLogicalId, logicalId, ...input } = meter;
+    const old = profile.meters.find(
+      (old) => old.externalId === meter.externalId,
+    );
+    if (old && contentHash(old) !== contentHash(input))
+      throw Error("UTILITY_PROFILE_ALREADY_HAS_DIFFERENT_BINDING");
+    if (!old) {
+      profile.meters.push(input);
+      meters.push({
+        externalId: input.externalId,
+        accountExternalId: input.accountExternalId,
+        initialValue: input.initialValue,
+        active: input.active,
+      });
+    }
+  }
+  merged.additionalFictionalMeters = additions.additionalFictionalMeters ?? [];
+  merged.sharedAllocationProven = false;
+  return merged;
+}

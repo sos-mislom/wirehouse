@@ -9,6 +9,8 @@ import {
   nativeIdentityIndex,
   resolveImportedIdentities,
   secondSourcePartyBindings,
+  withUtilityIdentities,
+  mergeUtilityProfiles,
 } from "../scripts/rental-demo/crm-identity.mjs";
 import {
   bootstrapCrm,
@@ -153,6 +155,135 @@ test("Shared-party reference binding never merges by INN/name or splits a native
   assert.throws(
     () => secondSourcePartyBindings(f.index, f.state, f.sources),
     /SHARED_NATIVE_PARTY_SPLIT/,
+  );
+});
+
+test("Utility identity/profile additions require complete receipts and the same source account/unit", () => {
+  const f = receiptFixture();
+  const meter = f.dataset.records.meters.find(
+    (meter) => meter.resource === "electricity" && meter.accountId,
+  );
+  const property = f.index.entities.find(
+    (item) =>
+      item.collection === "properties" && item.logicalId === meter.propertyId,
+  );
+  const nativeReference = {
+    logicalId: f.plan.rows.find((row) => row.key === `meter/${meter.key}`)
+      .logicalId,
+  };
+  const row = {
+    key: "utility/agreement",
+    logicalId: uuidV5(f.index.namespace, "utility-agreement"),
+    fields: {},
+  };
+  const plan = {
+    namespace: f.index.namespace,
+    baseIdentityHash: f.index.baseIdentityHash,
+    parentPlanHash: contentHash(f.plan),
+    parentAliases: Object.fromEntries(
+      f.plan.rows.map((row) => [row.logicalId, row.logicalId]),
+    ),
+    rows: [row],
+    meterMappings: [
+      { sourceLogicalId: property.sourceLogicalId, meter, nativeReference },
+    ],
+    additionalFictionalMeters: [],
+  };
+  const checkpoint = {
+    namespace: f.index.namespace,
+    baseIdentityHash: f.index.baseIdentityHash,
+    entries: {
+      [row.key]: {
+        status: "created",
+        definitionHash: contentHash(row),
+        nativeId: row.logicalId,
+      },
+    },
+  };
+  const extended = withUtilityIdentities(f.index, plan, checkpoint, f.plan);
+  assert.ok(
+    extended.entities.some(
+      (item) => item.collection === "meters" && item.logicalId === meter.id,
+    ),
+  );
+  assert.ok(!extended.unconnectedMeters.includes(meter.id));
+  assert.ok(
+    f.index.unconnectedMeters.includes(meter.id),
+    "Pure extension must not mutate the water index",
+  );
+  checkpoint.entries[row.key].status = "write_outcome_unknown";
+  assert.throws(
+    () => withUtilityIdentities(f.index, plan, checkpoint, f.plan),
+    /VERIFIED_COMPLETE_UTILITY_RECEIPT_REQUIRED/,
+  );
+  const account = f.dataset.records.accounts.find(
+    (account) => account.id === meter.accountId,
+  );
+  const lease = f.index.entities.find(
+    (item) =>
+      item.collection === "leases" && item.logicalId === account.leaseId,
+  );
+  const unit = f.index.entities.find(
+    (item) => item.collection === "units" && item.logicalId === meter.unitId,
+  );
+  const core = {
+    configured: false,
+    queueStarted: false,
+    profiles: [
+      {
+        sourceLogicalId: property.sourceLogicalId,
+        mapping: {
+          profile: {
+            properties: [{ externalId: property.nativeId }],
+            units: [
+              {
+                externalId: unit.nativeId,
+                propertyExternalId: property.nativeId,
+              },
+            ],
+            leases: [
+              { externalId: lease.nativeId, unitExternalId: unit.nativeId },
+            ],
+            meters: [],
+          },
+          accounts: [
+            { externalId: account.externalId, leaseExternalId: lease.nativeId },
+          ],
+          meters: [],
+        },
+      },
+    ],
+  };
+  const additions = {
+    configured: false,
+    queueStarted: false,
+    meters: [
+      {
+        sourceLogicalId: property.sourceLogicalId,
+        logicalId: meter.id,
+        externalId: nativeReference.logicalId,
+        propertyExternalId: property.nativeId,
+        unitExternalId: unit.nativeId,
+        accountExternalId: account.externalId,
+        serviceId: row.logicalId,
+        resource: "electricity",
+        scope: "individual",
+        initialValue: 18050,
+        active: true,
+      },
+    ],
+  };
+  const merged = mergeUtilityProfiles(core, additions);
+  assert.equal(merged.profiles[0].mapping.profile.meters.length, 1);
+  assert.equal(
+    mergeUtilityProfiles(merged, additions).profiles[0].mapping.meters.length,
+    1,
+  );
+  assert.equal(core.profiles[0].mapping.profile.meters.length, 0);
+  additions.meters[0].accountExternalId = "foreign-account";
+  assert.throws(
+    () => mergeUtilityProfiles(core, additions),
+    /UTILITY_PROFILE_CONTEXT_MISMATCH/,
   );
 });
 

@@ -6,6 +6,7 @@ import { contentHash } from "./identity.mjs";
 import {
   nativeIdentityIndex,
   secondSourcePartyBindings,
+  withUtilityIdentities,
 } from "./crm-identity.mjs";
 
 export function verifyQaDatabase(context) {
@@ -170,7 +171,16 @@ export async function runCrmSeed(options) {
   const checkpoint = JSON.parse(
     await fs.readFile(options.nativeCheckpoint, "utf8"),
   );
-  const index = nativeIdentityIndex(dataset, plan, checkpoint);
+  let index = nativeIdentityIndex(dataset, plan, checkpoint);
+  if (Boolean(options.utilityPlan) !== Boolean(options.utilityCheckpoint))
+    throw Error("UTILITY_PLAN_AND_CHECKPOINT_REQUIRED_TOGETHER");
+  if (options.utilityPlan)
+    index = withUtilityIdentities(
+      index,
+      JSON.parse(await fs.readFile(options.utilityPlan, "utf8")),
+      JSON.parse(await fs.readFile(options.utilityCheckpoint, "utf8")),
+      plan,
+    );
   if (!options.apply) {
     await atomicJson(
       path.join(options.output, "crm-native-identity-plan.json"),
@@ -360,6 +370,8 @@ if (
       "--context": "context",
       "--output": "output",
       "--phase": "phase",
+      "--utility-plan": "utilityPlan",
+      "--utility-checkpoint": "utilityCheckpoint",
     };
     if (!fields[key] || !process.argv[i + 1])
       throw Error("UNKNOWN_OR_MISSING_CRM_SEED_ARGUMENT");
