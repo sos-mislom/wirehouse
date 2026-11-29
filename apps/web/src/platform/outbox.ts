@@ -1,4 +1,21 @@
 import { isMobileApp } from "../mobile-product";
+import { getAccessToken, onSessionChange } from "../api/session";
+import {
+  isNativeRecordRuntime,
+  recordIdentity,
+  recordError,
+} from "./secure-records";
+import {
+  addProtectedCommand,
+  loadProtectedOutbox,
+  removeProtectedCommand,
+  updateProtectedCommand,
+  resetProtectedOutboxMemory,
+  outboxProtectionState,
+  type ProtectedContext,
+  type OutboxIo,
+} from "./protected-outbox-store";
+export { outboxProtectionState };
 
 // Offline queue for a worker's commands in the mobile app. When the server
 // cannot be reached, a supported command is saved on the phone and sent in
@@ -69,19 +86,38 @@ const automaticReplayForMs = 23 * 60 * 60 * 1000;
 let database: Promise<IDBDatabase> | undefined;
 let entries: OutboxEntry[] = [];
 let loaded: Promise<void> | undefined;
+let generation = 0;
+let nativeSession = "";
+let mutation: Promise<void> = Promise.resolve();
+function mutate<T>(operation: () => Promise<T>) {
+  const pending = mutation.then(operation);
+  mutation = pending.then(
+    () => undefined,
+    () => undefined,
+  );
+  return pending;
+}
 const listeners = new Set<() => void>();
 const sentListeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
 function open() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
-    request.onupgradeneeded = () =>
-      request.result.createObjectStore(storeName, {
-        keyPath: "seq",
-        autoIncrement: true,
-      });
-    request.onsuccess = () => resolve(request.result);
+    const request = indexedDB.open(
+      databaseName,
+      isNativeRecordRuntime() ? 2 : 1,
+    );
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(storeName))
+        request.result.createObjectStore(storeName, {
+          keyPath: "seq",
+          autoIncrement: true,
+        });
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
   }).catch((error) => {
     database = undefined;
@@ -103,7 +139,144 @@ function write<T>(use: (store: IDBObjectStore) => IDBRequest<T> | void) {
   );
 }
 
-function load() {
+const protectedIo: OutboxIo = {
+  all: () =>
+    open().then(
+      (db) =>
+        new Promise<unknown[]>((resolve, reject) => {
+          const request = db
+            .transaction(storeName)
+            .objectStore(storeName)
+            .getAll();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+    ),
+  reserve: async (row) => Number(await write((store) => store.add(row))),
+  replace: (seq, previous, next, current) =>
+    compareStored(seq, previous, next, current),
+  remove: (seq, previous, current) =>
+    compareStored(seq, previous, undefined, current),
+};
+async function compareStored(
+  seq: number,
+  previous: unknown,
+  next?: unknown,
+  current = () => true,
+) {
+  await open().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction(storeName, "readwrite"),
+          store = transaction.objectStore(storeName);
+        let conflict = false;
+        const request = store.get(seq);
+        request.onsuccess = () => {
+          if (
+            !current() ||
+            JSON.stringify(request.result) !== JSON.stringify(previous)
+          ) {
+            conflict = true;
+            transaction.abort();
+            return;
+          }
+          if (next === undefined) store.delete(seq);
+          else store.put(next);
+        };
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () =>
+          reject(
+            conflict
+              ? recordError("SECURE_QUEUE_CONCURRENT_CHANGE")
+              : transaction.error,
+          );
+      }),
+  );
+}
+function resetNativeSession(identity: string) {
+  if (identity === nativeSession) return;
+  generation++;
+  nativeSession = identity;
+  entries = [];
+  loaded = undefined;
+  resetProtectedOutboxMemory();
+  emit();
+}
+function protectedContext(token = getAccessToken() ?? ""): ProtectedContext {
+  const identity = recordIdentity(token),
+    current = recordIdentity(getAccessToken() ?? "");
+  if (
+    identity.owner !== current.owner ||
+    identity.sessionId !== current.sessionId
+  )
+    throw recordError("AUTH_OPERATION_SUPERSEDED");
+  resetNativeSession(`${identity.owner}:${identity.sessionId}`);
+  const started = generation;
+  return {
+    identity,
+    current: () => {
+      if (started !== generation) return false;
+      try {
+        const now = recordIdentity(getAccessToken() ?? "");
+        return (
+          now.owner === identity.owner && now.sessionId === identity.sessionId
+        );
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+onSessionChange((change) => {
+  if (!isNativeRecordRuntime()) return;
+  if (!change) {
+    resetNativeSession("");
+    return;
+  }
+  try {
+    const identity = recordIdentity(change.token);
+    resetNativeSession(`${identity.owner}:${identity.sessionId}`);
+  } catch {
+    resetNativeSession("");
+  }
+});
+async function persist(entry: OutboxEntry, add = false) {
+  if (!isNativeRecordRuntime())
+    return Number(
+      await write((store) => (add ? store.add(entry) : store.put(entry))),
+    );
+  const context = protectedContext();
+  if (entry.owner !== context.identity.owner)
+    throw recordError("SECURE_OWNER_MISMATCH");
+  if (add) return addProtectedCommand(protectedIo, entry, context);
+  await updateProtectedCommand(protectedIo, entry, context);
+  return entry.seq!;
+}
+async function removeStored(entry: OutboxEntry) {
+  if (!isNativeRecordRuntime()) {
+    await write((store) => store.delete(entry.seq!));
+    return;
+  }
+  await removeProtectedCommand(protectedIo, entry, protectedContext());
+}
+
+function load(token?: string) {
+  if (isNativeRecordRuntime()) {
+    if (!token && !getAccessToken()) return Promise.resolve();
+    const context = protectedContext(token);
+    loaded ??= loadProtectedOutbox(protectedIo, context)
+      .then((saved) => {
+        if (!context.current()) throw recordError("AUTH_OPERATION_SUPERSEDED");
+        entries = saved;
+        emit();
+      })
+      .catch((error) => {
+        loaded = undefined;
+        throw error;
+      });
+    return loaded;
+  }
   loaded ??= open()
     .then(
       (db) =>
@@ -127,7 +300,8 @@ function load() {
 export const outboxStatus = {
   subscribe(listener: () => void) {
     listeners.add(listener);
-    if (isMobileApp && typeof indexedDB !== "undefined") void load();
+    if (isMobileApp && typeof indexedDB !== "undefined")
+      void load().catch(() => undefined);
     return () => {
       listeners.delete(listener);
     };
@@ -144,7 +318,7 @@ export function onOutboxSent(listener: () => void) {
 
 export async function hasPendingCommands(token: string | undefined) {
   if (!token || !isMobileApp || typeof indexedDB === "undefined") return false;
-  await load();
+  await load(token);
   const owner = tokenOwner(token);
   return entries.some((e) => e.owner === owner && e.status === "pending");
 }
@@ -154,52 +328,65 @@ export async function enqueueCommand(
     token: string;
   },
 ) {
-  await load();
-  const owner = tokenOwner(command.token);
-  const body = JSON.stringify(command.body);
-  // A repeated tap on the same action while offline is queued once.
-  if (
-    entries.some(
-      (e) =>
-        e.owner === owner &&
-        e.status === "pending" &&
-        e.method === command.method &&
-        e.path === command.path &&
-        JSON.stringify(e.body) === body,
+  const snapshot = structuredClone(command.body);
+  return mutate(async () => {
+    await load(command.token);
+    const owner = tokenOwner(command.token);
+    const body = JSON.stringify(snapshot);
+    // A repeated tap on the same action while offline is queued once.
+    if (
+      entries.some(
+        (e) =>
+          e.owner === owner &&
+          e.status === "pending" &&
+          e.method === command.method &&
+          e.path === command.path &&
+          JSON.stringify(e.body) === body,
+      )
     )
-  )
-    return;
-  const entry: OutboxEntry = {
-    owner,
-    method: command.method,
-    path: command.path,
-    body: command.body,
-    key: command.key,
-    createdAt: Date.now(),
-    status: "pending",
-  };
-  entry.seq = Number(await write((store) => store.add(entry)));
-  entries = [...entries, entry];
-  emit();
+      return;
+    const entry: OutboxEntry = {
+      owner,
+      method: command.method,
+      path: command.path,
+      body: snapshot,
+      key: command.key,
+      createdAt: Date.now(),
+      status: "pending",
+    };
+    const started = generation;
+    entry.seq = await persist(entry, true);
+    if (isNativeRecordRuntime() && started !== generation)
+      throw recordError("AUTH_OPERATION_SUPERSEDED");
+    entries = [...entries, entry];
+    emit();
+  });
 }
 
 export async function dismissCommand(seq: number) {
-  await write((store) => {
-    store.delete(seq);
+  return mutate(async () => {
+    const entry = entries.find((entry) => entry.seq === seq);
+    if (!entry) return;
+    const started = generation;
+    await removeStored(entry);
+    if (isNativeRecordRuntime() && started !== generation) return;
+    entries = entries.filter((e) => e.seq !== seq);
+    emit();
   });
-  entries = entries.filter((e) => e.seq !== seq);
-  emit();
 }
 
 export async function discardCommands(token: string) {
-  await load();
-  const owner = tokenOwner(token);
-  const mine = entries.filter((e) => e.owner === owner);
-  await write((store) => {
-    for (const e of mine) if (e.seq !== undefined) store.delete(e.seq);
+  return mutate(async () => {
+    await load(token);
+    const owner = tokenOwner(token);
+    const mine = entries.filter((e) => e.owner === owner);
+    const started = generation;
+    for (const entry of mine)
+      if (entry.seq !== undefined) await removeStored(entry);
+    if (isNativeRecordRuntime() && started !== generation) return;
+    entries = entries.filter((e) => e.owner !== owner);
+    emit();
   });
-  entries = entries.filter((e) => e.owner !== owner);
-  emit();
 }
 
 const nextPending = (owner: string, afterSeq: number) =>
@@ -213,15 +400,31 @@ type Send = (
 ) => Promise<{ item?: { updatedAt?: string } } | undefined>;
 
 let flushing: Promise<void> | undefined;
+let flushingIdentity = "";
 
 // Sends the signed-in person's pending commands in order. Stops at the first
 // command that cannot reach the server; a command the server rejects (task
 // reassigned, already closed) is marked failed with the reason and skipped.
-export function flushOutbox(token: string, send: Send) {
+export function flushOutbox(token: string, send: Send): Promise<void> {
   if (!isMobileApp || typeof indexedDB === "undefined")
     return Promise.resolve();
+  let identity = tokenOwner(token);
+  if (isNativeRecordRuntime()) {
+    try {
+      const owner = recordIdentity(token);
+      identity = `${owner.owner}:${owner.sessionId}`;
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+  if (flushing && flushingIdentity !== identity) {
+    return flushing.catch(() => undefined).then(() => flushOutbox(token, send));
+  }
+  if (!flushing) flushingIdentity = identity;
   flushing ??= (async () => {
-    await load();
+    await load(token);
+    const context = isNativeRecordRuntime() ? protectedContext(token) : null;
+    const alive = () => !context || context.current();
     const owner = tokenOwner(token);
     // Decisions queued one after another carry the task version seen offline;
     // once our own earlier decision moved it, later ones follow that version.
@@ -236,6 +439,7 @@ export function flushOutbox(token: string, send: Send) {
       sentBefore: number;
     }[] = [];
     const attempt = async (entry: OutboxEntry) => {
+      if (!alive()) return "stop" as const;
       const decision = entry.path.match(
         /^\/api\/tickets\/([^/]+)\/workflow\/decision$/,
       );
@@ -250,12 +454,20 @@ export function flushOutbox(token: string, send: Send) {
       if (body !== entry.body) {
         // A lost response must retry the exact same body, including after the
         // app restarts. Persist the advanced version before sending its key.
-        await write((store) => store.put({ ...entry, body }));
-        entry.body = body;
+        const persisted = await mutate(async () => {
+          if (!alive()) return false;
+          await persist({ ...entry, body });
+          if (!alive()) return false;
+          entry.body = body;
+          return true;
+        });
+        if (!persisted) return "stop" as const;
       }
       try {
         const result = await send(entry, body);
+        if (!alive()) return "stop" as const;
         await dismissCommand(entry.seq!);
+        if (!alive()) return "stop" as const;
         sent++;
         if (decision && queuedVersion && result?.item?.updatedAt)
           versions.set(decision[1], {
@@ -287,16 +499,20 @@ export function flushOutbox(token: string, send: Send) {
         status: "failed",
         error: error instanceof Error ? error.message : "Ошибка отправки",
       };
-      await write((store) => store.put(failed));
-      entries = entries.map((e) => (e.seq === entry.seq ? failed : e));
-      emit();
+      await mutate(async () => {
+        if (!alive()) return;
+        await persist(failed);
+        if (!alive()) return;
+        entries = entries.map((e) => (e.seq === entry.seq ? failed : e));
+        emit();
+      });
     };
     let lastSeq = -1;
     let stopped = false;
     // Re-read the list each time: commands queued during sending go last.
     for (
       let entry = nextPending(owner, lastSeq);
-      entry;
+      entry && alive();
       entry = nextPending(owner, lastSeq)
     ) {
       lastSeq = entry.seq!;
@@ -326,9 +542,10 @@ export function flushOutbox(token: string, send: Send) {
       if (retry === "stop") break;
       if (retry !== "sent") await markFailed(entry, retry);
     }
-    if (sent) sentListeners.forEach((listener) => listener());
+    if (sent && alive()) sentListeners.forEach((listener) => listener());
   })().finally(() => {
     flushing = undefined;
+    flushingIdentity = "";
   });
   return flushing;
 }
@@ -338,7 +555,14 @@ export function flushOutbox(token: string, send: Send) {
 export function rememberTicketNumber(seq: number, ticketNumber: string) {
   const entry = entries.find((e) => e.seq === seq);
   if (!entry || entry.ticketNumber === ticketNumber) return;
-  const updated = { ...entry, ticketNumber };
-  entries = entries.map((e) => (e.seq === seq ? updated : e));
-  void write((store) => store.put(updated)).catch(() => undefined);
+  const started = generation;
+  void mutate(async () => {
+    if (isNativeRecordRuntime() && started !== generation) return;
+    const current = entries.find((item) => item.seq === seq);
+    if (!current) return;
+    const updated = { ...current, ticketNumber };
+    await persist(updated);
+    if (isNativeRecordRuntime() && started !== generation) return;
+    entries = entries.map((item) => (item.seq === seq ? updated : item));
+  }).catch(() => undefined);
 }

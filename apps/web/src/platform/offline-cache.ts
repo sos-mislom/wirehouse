@@ -1,4 +1,13 @@
 import { isMobileApp } from "../mobile-product";
+import { sessionIdentity } from "./session-identity";
+import { getAccessToken, onSessionChange } from "../api/session";
+import {
+  isNativeRecordRuntime,
+  recordIdentity,
+  opaqueRecordKey,
+  sealRecord,
+  unsealRecord,
+} from "./secure-records";
 
 // Read-only offline mode for the mobile app. Every successful GET is kept in
 // IndexedDB; when the server cannot be reached the last saved response is
@@ -12,6 +21,7 @@ type Saved = {
   savedAt: number;
   payload: unknown;
 };
+type ProtectedSaved = Omit<Saved, "payload"> & { secure: 1; sealed: string };
 
 const databaseName = "wirehouse-offline";
 const storeName = "responses";
@@ -25,6 +35,7 @@ let writesSincePrune = 0;
 // Rows are tagged with a fingerprint of the session token, so another
 // session never sees them even before the sign-out wipe has finished.
 const fingerprint = (token: string) => {
+  token = sessionIdentity(token);
   let hash = 0x811c9dc5;
   for (let i = 0; i < token.length; i++)
     hash = Math.imul(hash ^ token.charCodeAt(i), 0x01000193);
@@ -39,12 +50,22 @@ export const isCacheablePath = (path: string) =>
 
 function open() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
-    request.onupgradeneeded = () =>
-      request.result
-        .createObjectStore(storeName, { keyPath: "path" })
-        .createIndex("savedAt", "savedAt");
-    request.onsuccess = () => resolve(request.result);
+    const request = indexedDB.open(
+      databaseName,
+      isNativeRecordRuntime() ? 2 : 1,
+    );
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(storeName))
+        request.result
+          .createObjectStore(storeName, { keyPath: "path" })
+          .createIndex("savedAt", "savedAt");
+      else if (isNativeRecordRuntime())
+        request.transaction!.objectStore(storeName).clear();
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
   }).catch((error) => {
     database = undefined;
@@ -76,6 +97,44 @@ export function saveResponse(
 ) {
   if (!token || !isCacheablePath(path)) return;
   const started = generation;
+  if (isNativeRecordRuntime()) {
+    void (async () => {
+      if (!sameNativeSession(token)) return;
+      const identity = recordIdentity(token);
+      const key = await opaqueRecordKey(
+        `${identity.owner}:${identity.sessionId}\0${path}`,
+      );
+      const owner = await opaqueRecordKey(
+        `cache-owner:${identity.owner}:${identity.sessionId}`,
+      );
+      const savedAt = Date.now();
+      const sealed = await sealRecord(
+        { scope: "cache", ...identity, key },
+        JSON.stringify({
+          path,
+          owner: `${identity.owner}:${identity.sessionId}`,
+          savedAt,
+          payload,
+        } satisfies Saved),
+      );
+      if (started !== generation || !sameNativeSession(token)) return;
+      await run("readwrite", (store) => {
+        if (started === generation && sameNativeSession(token))
+          store.put({
+            path: key,
+            owner,
+            savedAt,
+            secure: 1,
+            sealed,
+          } satisfies ProtectedSaved);
+      });
+      if (++writesSincePrune >= 50) {
+        writesSincePrune = 0;
+        await prune();
+      }
+    })().catch(() => undefined);
+    return;
+  }
   void run("readwrite", (store) => {
     if (started !== generation) return;
     store.put({
@@ -99,7 +158,43 @@ export async function readSavedResponse(
   token: string | undefined,
 ) {
   if (!token || !isCacheablePath(path)) return undefined;
+  const started = generation;
   try {
+    if (isNativeRecordRuntime()) {
+      if (!sameNativeSession(token)) return undefined;
+      const identity = recordIdentity(token);
+      const key = await opaqueRecordKey(
+        `${identity.owner}:${identity.sessionId}\0${path}`,
+      );
+      const owner = await opaqueRecordKey(
+        `cache-owner:${identity.owner}:${identity.sessionId}`,
+      );
+      const saved = await run<ProtectedSaved>("readonly", (store) =>
+        store.get(key),
+      );
+      if (
+        !saved ||
+        saved.secure !== 1 ||
+        saved.owner !== owner ||
+        started !== generation ||
+        !sameNativeSession(token)
+      )
+        return undefined;
+      const data = await unsealRecord(
+        { scope: "cache", ...identity, key },
+        saved.sealed,
+      );
+      const opened = JSON.parse(data) as Saved;
+      if (
+        started !== generation ||
+        !sameNativeSession(token) ||
+        opened.path !== path ||
+        opened.owner !== `${identity.owner}:${identity.sessionId}` ||
+        !Number.isFinite(opened.savedAt)
+      )
+        return undefined;
+      return opened;
+    }
     const saved = (await run<Saved>("readonly", (store) => store.get(path))) as
       Saved | undefined;
     return saved?.owner === fingerprint(token) ? saved : undefined;
@@ -107,6 +202,32 @@ export async function readSavedResponse(
     return undefined;
   }
 }
+
+function sameNativeSession(token: string) {
+  try {
+    const requested = recordIdentity(token),
+      current = recordIdentity(getAccessToken() ?? "");
+    return (
+      requested.owner === current.owner &&
+      requested.sessionId === current.sessionId
+    );
+  } catch {
+    return false;
+  }
+}
+let activeNativeCacheSession = "";
+onSessionChange((change) => {
+  if (!isNativeRecordRuntime()) return;
+  const identity = change ? sessionIdentity(change.token) : "";
+  if (identity === activeNativeCacheSession) return;
+  const previous = activeNativeCacheSession;
+  activeNativeCacheSession = identity;
+  // A process restart restores an existing secure session without publishing
+  // an event. Its first rotation must keep that family's encrypted cache.
+  // Both the lookup and the native AAD still require the exact current SID.
+  if (!identity || previous) wipeSavedResponses();
+  else generation++;
+});
 
 // Filters and searches create many paths; keep only the most recent ones.
 function prune() {

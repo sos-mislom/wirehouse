@@ -6,6 +6,7 @@ import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
+import android.util.Base64;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -33,6 +34,7 @@ public class SecureSessionPlugin extends Plugin {
     private static final Object LOCK = new Object();
     private static final String[] FIELDS = {"token", "refreshToken", "sessionId", "userId", "expiresAt"};
     private static final int MAX_BYTES = 65536;
+    private static final int MAX_RECORD_BYTES = 32 * 1024 * 1024;
 
     private AtomicFile store() {
         return new AtomicFile(new File(getContext().getNoBackupFilesDir(), "secure-session-v1.bin"));
@@ -85,6 +87,95 @@ public class SecureSessionPlugin extends Plugin {
             if (!(item instanceof String) || ((String) item).isEmpty() || ((String) item).length() > 16384) return false;
         }
         return value.toString().getBytes(StandardCharsets.UTF_8).length <= MAX_BYTES;
+    }
+
+    private JSObject storedSession() throws Exception {
+        AtomicFile file = store();
+        if (!file.getBaseFile().exists() && !new File(file.getBaseFile().getPath() + ".bak").exists()) return null;
+        byte[] plaintext = null;
+        try (FileInputStream input = file.openRead(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+            byte[] chunk = new byte[4096]; int count;
+            while ((count = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, count);
+                if (buffer.size() > MAX_BYTES + 64) throw new SecurityException("Oversized session");
+            }
+            byte[] blob = buffer.toByteArray();
+            if (blob.length < 29 || blob[0] != 1) throw new SecurityException("Invalid session envelope");
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, key(false), new GCMParameterSpec(128, Arrays.copyOfRange(blob, 1, 13)));
+            cipher.updateAAD(aad());
+            plaintext = cipher.doFinal(blob, 13, blob.length - 13);
+            JSObject value = new JSObject(new String(plaintext, StandardCharsets.UTF_8));
+            if (!valid(value)) throw new SecurityException("Invalid session record");
+            return value;
+        } finally { if (plaintext != null) Arrays.fill(plaintext, (byte) 0); }
+    }
+
+    private SecretKey recordKey(String scope, boolean create) throws Exception {
+        String name = getContext().getPackageName() + ".secure-record.v1." + scope;
+        KeyStore keys = keyStore();
+        if (keys.containsAlias(name)) return (SecretKey) keys.getKey(name, null);
+        if (!create) throw new SecurityException("Missing record key");
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        KeyGenParameterSpec.Builder builder = new KeyGenParameterSpec.Builder(name, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256).setRandomizedEncryptionRequired(true).setUserAuthenticationRequired(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) builder.setUnlockedDeviceRequired(true);
+        generator.init(builder.build());
+        return generator.generateKey();
+    }
+
+    private byte[] recordContext(PluginCall call) throws Exception {
+        String scope = call.getString("scope"), owner = call.getString("owner"), session = call.getString("sessionId", ""), record = call.getString("key");
+        if (!("cache".equals(scope) || "outbox".equals(scope)) || owner == null || owner.isEmpty() || owner.length() > 200 || owner.indexOf('\0') >= 0 || record == null || !record.matches("[A-Za-z0-9:_-]{8,200}")) throw new IllegalArgumentException("Invalid context");
+        JSObject current = storedSession();
+        if (current == null || !owner.equals(current.getString("userId")) || ("cache".equals(scope) && !session.equals(current.getString("sessionId"))) || ("outbox".equals(scope) && !session.isEmpty())) throw new SecurityException("Record owner mismatch");
+        return (getContext().getPackageName() + ":secure-record:v1\0" + scope + "\0" + owner + "\0" + session + "\0" + record).getBytes(StandardCharsets.UTF_8);
+    }
+
+    @PluginMethod
+    public void seal(PluginCall call) {
+        synchronized (LOCK) {
+            if (locked()) { call.reject("Разблокируйте устройство", "SECURE_SESSION_LOCKED"); return; }
+            byte[] plaintext = null;
+            try {
+                byte[] context = recordContext(call);
+                String data = call.getString("data");
+                if (data == null || data.length() > MAX_RECORD_BYTES) throw new IllegalArgumentException("Oversized record");
+                plaintext = data.getBytes(StandardCharsets.UTF_8);
+                if (plaintext.length > MAX_RECORD_BYTES) throw new IllegalArgumentException("Oversized record");
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, recordKey(call.getString("scope"), true)); cipher.updateAAD(context);
+                byte[] iv = cipher.getIV();
+                if (iv.length != 12) throw new SecurityException("Unexpected GCM nonce");
+                byte[] ciphertext = cipher.doFinal(plaintext);
+                ByteArrayOutputStream output = new ByteArrayOutputStream(); output.write(1); output.write(iv); output.write(ciphertext);
+                JSObject result = new JSObject(); result.put("sealed", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)); call.resolve(result);
+            } catch (SecurityException ignored) { call.reject("Войдите в нужный аккаунт", "SECURE_OWNER_MISMATCH"); }
+              catch (Exception ignored) { call.reject("Не удалось сохранить действие на устройстве", "SECURE_RECORD_SEAL_FAILED"); }
+            finally { if (plaintext != null) Arrays.fill(plaintext, (byte) 0); }
+        }
+    }
+
+    @PluginMethod
+    public void unseal(PluginCall call) {
+        synchronized (LOCK) {
+            if (locked()) { call.reject("Разблокируйте устройство", "SECURE_SESSION_LOCKED"); return; }
+            byte[] plaintext = null;
+            try {
+                byte[] context = recordContext(call);
+                String encoded = call.getString("sealed");
+                if (encoded == null || encoded.length() > (MAX_RECORD_BYTES + 64L) * 4 / 3 + 8) throw new IllegalArgumentException("Oversized record");
+                byte[] blob = Base64.decode(encoded, Base64.NO_WRAP);
+                if (blob.length < 29 || blob[0] != 1 || blob.length > MAX_RECORD_BYTES + 29) throw new IllegalArgumentException("Invalid record envelope");
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, recordKey(call.getString("scope"), false), new GCMParameterSpec(128, Arrays.copyOfRange(blob, 1, 13))); cipher.updateAAD(context);
+                plaintext = cipher.doFinal(blob, 13, blob.length - 13);
+                JSObject result = new JSObject(); result.put("data", new String(plaintext, StandardCharsets.UTF_8)); call.resolve(result);
+            } catch (SecurityException ignored) { call.reject("Войдите в нужный аккаунт", "SECURE_OWNER_MISMATCH"); }
+              catch (Exception ignored) { call.reject("Не удалось открыть сохранённое действие", "SECURE_RECORD_CORRUPT"); }
+            finally { if (plaintext != null) Arrays.fill(plaintext, (byte) 0); }
+        }
     }
 
     @PluginMethod
