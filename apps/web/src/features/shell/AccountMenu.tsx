@@ -60,7 +60,7 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
       <IconButton
         label="Уведомления"
         ref={inSheet ? undefined : bell}
-        className="account-trigger account-notifications-button"
+        className="account-trigger account-notifications-button ui-icon-button--counted"
         aria-haspopup="dialog"
         aria-expanded={sheet === "notifications" && open}
         aria-describedby={
@@ -70,7 +70,10 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
       >
         <NavigationIcon name="notifications" />
         {unread > 0 && (
-          <small id={`${id}-${inSheet ? "sheet" : "bar"}-unread`}>
+          <small
+            className="ui-icon-button__count"
+            id={`${id}-${inSheet ? "sheet" : "bar"}-unread`}
+          >
             <span className="account-unread-label">Непрочитанных: </span>
             {unread > 99 ? "99+" : unread}
           </small>

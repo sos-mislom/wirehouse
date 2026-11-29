@@ -209,7 +209,12 @@ export function ManagerDashboard() {
         <WorkspaceHeaderActionHost.Provider value={mobileActions}>
           <WorkspaceHeaderActions>
             <IconButton
-              label="Сроки и работы"
+              label={
+                overview.expiringLeaseCount > 0
+                  ? `Сроки и работы · К продлению: ${overview.expiringLeaseCount}`
+                  : "Сроки и работы"
+              }
+              className="ui-icon-button--counted"
               title={
                 overview.expiringLeaseCount > 0
                   ? `Сроки и работы · К продлению: ${overview.expiringLeaseCount}`
@@ -219,9 +224,11 @@ export function ManagerDashboard() {
             >
               <ActionIcon name="calendar" />
               {overview.expiringLeaseCount > 0 && (
-                <span className="dashboard-agenda-count">
-                  {overview.expiringLeaseCount}
-                </span>
+                <small className="ui-icon-button__count dashboard-agenda-count">
+                  {overview.expiringLeaseCount > 99
+                    ? "99+"
+                    : overview.expiringLeaseCount}
+                </small>
               )}
             </IconButton>
             {hasPermission(session.user, "tickets.write") && (
@@ -242,6 +249,17 @@ export function ManagerDashboard() {
           className="dash-status"
           role="group"
           aria-label="Открытые заявки по статусу"
+          onFocus={(event) => {
+            const strip = event.currentTarget;
+            const button = event.target;
+            if (!(button instanceof HTMLButtonElement)) return;
+            const viewport = strip.getBoundingClientRect();
+            const control = button.getBoundingClientRect();
+            if (control.left < viewport.left)
+              strip.scrollLeft -= viewport.left - control.left + 4;
+            else if (control.right > viewport.right)
+              strip.scrollLeft += control.right - viewport.right + 4;
+          }}
         >
           {statusTabs.map((tab) => (
             <button

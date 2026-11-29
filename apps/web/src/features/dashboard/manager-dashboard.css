@@ -13,21 +13,33 @@
 }
 @media (max-width: 1080px) {
   .dashboard-status-toolbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px;
     min-width: 0;
   }
   .dashboard-status-toolbar > .dash-status {
-    flex: 1;
     min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
+    gap: 4px;
+  }
+  .dashboard-status-toolbar > .dash-status > .dash-status__tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding-inline: 8px;
+    gap: 4px;
+    white-space: nowrap;
   }
   .dashboard-status-actions:has(> .mvp-actions > *) {
     display: block;
     flex: 0 0 auto;
+    padding-inline-start: 4px;
+    border-inline-start: 1px solid var(--ui-border);
   }
   .dashboard-status-actions > .mvp-actions {
     display: flex;

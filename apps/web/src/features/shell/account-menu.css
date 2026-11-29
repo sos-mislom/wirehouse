@@ -22,25 +22,10 @@
 .mvp-shell > .mobile-app-bar .mobile-app-bar__actions:empty {
   display: none;
 }
-.account-notifications-button {
-  position: relative;
-}
 .account-notifications-button[aria-expanded="true"],
 .account-profile-button[aria-expanded="true"] {
   color: var(--ui-accent);
   background: var(--primary-50);
-}
-.account-notifications-button small {
-  position: absolute;
-  inset: 0 0 auto auto;
-  min-width: 16px;
-  padding-inline: 4px;
-  border-radius: var(--radius-md);
-  color: var(--ui-bg);
-  background: var(--ui-text);
-  font-size: 12px;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
 }
 .account-unread-label {
   position: absolute;

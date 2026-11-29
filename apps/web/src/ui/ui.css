@@ -134,6 +134,21 @@ a:focus-visible {
   max-width: var(--ui-control-height);
   justify-content: center;
 }
+.ui-icon-button--counted {
+  position: relative;
+}
+.ui-icon-button__count {
+  position: absolute;
+  inset: 0 0 auto auto;
+  min-width: 16px;
+  padding-inline: 4px;
+  border-radius: var(--radius-md);
+  color: var(--ui-bg);
+  background: var(--ui-text);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
 .ui-button--plain.ui-icon-button {
   background: transparent;
   border: 0;
