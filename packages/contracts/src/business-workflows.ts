@@ -85,7 +85,7 @@ export const externalDocumentInput = documentInput.omit({ fileName: true, conten
   sizeBytes: z.number().int().min(1).max(1024 * 1024 * 1024),
 });
 export const sourceDocumentInput = documentInput.omit({links:true}).extend({
-  externalId:identity,
+  externalId:z.string().min(1).max(100).regex(/^[a-zA-Z0-9_:-]+$/),
   version:z.number().int().positive(),
   issuedOn:z.iso.date(),
   category:z.enum(["contract","appendix","invoice","act","payment","receipt","instruction","other"]),

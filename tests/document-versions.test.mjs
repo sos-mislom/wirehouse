@@ -4,7 +4,21 @@ import {fixture} from "./fixtures.mjs";
 import {registerDocument,registerDocumentVersion,registerSourceDocument,canReadDocument,listDocuments,removeExistingDocument} from "../apps/api/src/domain/documents.js";
 import {saveSource,saveExternalLink} from "../apps/api/src/domain/accounting.js";
 import {createDocumentAccess} from "../apps/api/src/services/document-access.js";
+import {sourceDocumentInput} from "../packages/contracts/src/business-workflows.ts";
+import {decodeDocumentUpload,decodeSourceDocumentUpload} from "../apps/api/src/services/document-upload.js";
 const body=(f,extra={})=>({name:"Паспорт оборудования.pdf",category:"instruction",mimeType:"application/pdf",links:[{entityType:"units",entityId:f.unit.id,phase:"general"}],accessLevel:"context",...extra});
+test("Native printed documents accept their bounded namespace and 1C line wrapping without changing byte validation",()=>{
+ const content=Buffer.from("%PDF-1.4\n"+"native print bytes ".repeat(30)+"\n%%EOF\n");
+ const canonical=content.toString("base64"),wrapped=canonical.match(/.{1,64}/g).join("\r\n")+"\r\n";
+ const data={name:"Акт аренды.pdf",fileName:"act.pdf",mimeType:"application/pdf",category:"act",externalId:"rental_accrual_act:78317a9e-28d6-4157-9c91-b34860618dea",version:1,issuedOn:"2026-11-29",contentBase64:wrapped,links:[{entityType:"leases",externalId:"native-contract"}]};
+ assert.equal(sourceDocumentInput.safeParse(data).success,true);
+ for(const externalId of ["../act", "act/other", "act?x", "act\nother", "x".repeat(101)])assert.equal(sourceDocumentInput.safeParse({...data,externalId}).success,false);
+ assert.deepEqual(decodeSourceDocumentUpload(data),content);
+ assert.deepEqual(decodeSourceDocumentUpload({...data,contentBase64:canonical}),content);
+ assert.throws(()=>decodeDocumentUpload(data),error=>error.status===400);
+ for(const contentBase64 of [wrapped+"$",wrapped+"\t",wrapped+" ",canonical.slice(0,-1),null])assert.throws(()=>decodeSourceDocumentUpload({...data,contentBase64}),error=>error.status===400);
+ assert.throws(()=>decodeSourceDocumentUpload({...data,contentBase64:Buffer.from("not a PDF").toString("base64")}),error=>error.code==="FILE_SIGNATURE_MISMATCH");
+});
 test("Technical versions preserve previous files, author, scope and a single current row",()=>{
  const f=fixture();try{
   const first=registerDocument(f.db,f.manager,body(f),"first.pdf",11,{sha256:"a".repeat(64)});

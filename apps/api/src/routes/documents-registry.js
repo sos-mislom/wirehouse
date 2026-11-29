@@ -18,7 +18,7 @@ import {
   renderServiceAct,
 } from "../domain/documents.js";
 import { createDocumentAccess } from "../services/document-access.js";
-import {decodeDocumentUpload} from "../services/document-upload.js";
+import {decodeDocumentUpload,decodeSourceDocumentUpload} from "../services/document-upload.js";
 export function createDocumentsRegistryRoutes({
   db,
   requireAuth,
@@ -59,7 +59,7 @@ export function createDocumentsRegistryRoutes({
         if(request.method!=="POST")throw businessError("Метод не поддерживается",405);
         const source=authenticateSource(db,sourceMatch[1],request.headers.authorization?.replace(/^Bearer /,""));
         if(source.environment!==exchangeEnvironment)throw businessError("Источник другой среды",409,"ENVIRONMENT_MISMATCH");
-        const body=await parseJsonBody(request),content=decodeDocumentUpload(body),sha256=crypto.createHash("sha256").update(content).digest("hex");
+        const body=await parseJsonBody(request),content=decodeSourceDocumentUpload(body),sha256=crypto.createHash("sha256").update(content).digest("hex");
         const storedName=crypto.randomUUID()+path.extname(sanitizeFilename(body.fileName)),key=fileStorage.keyFor("documents",storedName);
         await fileStorage.put({key,content,contentType:body.mimeType});
         let result;

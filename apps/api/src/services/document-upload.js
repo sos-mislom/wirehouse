@@ -1,4 +1,9 @@
 import {businessError} from "../domain/accounting.js";
+// 1C wraps Base64String output with CR/LF. Only authenticated source documents
+// accept that transport representation; decoded bytes retain the strict checks.
+export function decodeSourceDocumentUpload(body,maxBytes=12*1024*1024) {
+  return decodeDocumentUpload({...body,contentBase64:typeof body.contentBase64==="string" ? body.contentBase64.replace(/[\r\n]/g,"") : body.contentBase64},maxBytes);
+}
 export function decodeDocumentUpload(body,maxBytes=12*1024*1024) {
   if(typeof body.contentBase64!=="string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(body.contentBase64))throw businessError("Некорректное содержимое файла");
   const content=Buffer.from(body.contentBase64,"base64");

@@ -31,6 +31,7 @@ import { createOperationalMonitor } from "./services/operational-monitor.js";
 import {createBackgroundJobsService} from './services/background-jobs.js';
 import {createBackgroundJobsRoutes} from './routes/background-jobs.js';
 import {createIndexedSearchRoutes} from './routes/indexed-search.js';
+import {createReportExportRoutes} from './routes/report-exports.js';
 import { createTenantsRoutes } from "./routes/tenants.js";
 import { createTicketsRoutes } from "./routes/tickets.js";
 import { createUnitsRoutes } from "./routes/units.js";
@@ -427,6 +428,7 @@ const systemRoute = createSystemRoutes({
   });
 const routes = [
   systemRoute,
+  createReportExportRoutes({db,requireAuth,ok,json}),
   createNotificationSettingsRoutes({ db, requireAuth, ok, json, pushAvailable: notificationPush.enabled }),
   createAuthRoutes({
     authSessions,
@@ -723,9 +725,10 @@ const server = http.createServer(withRequestTrace(async (request, response) => {
     const pending = bufferedResponse(response);
     if(pathname.startsWith("/api/auth/"))authSessions.transport.configureCors(request,pending);
     const idempotencyKey = idempotencyKeyFor(request, method, url);
+    const reportRead=method==='POST'&&/^\/api\/reports\/[^/]+\/export$/.test(pathname);
     await db.requestScope(
       {
-        readOnly: method === "GET" || method === "HEAD",
+        readOnly: method === "GET" || method === "HEAD" || reportRead,
         collections:
           method === "GET" || method === "HEAD"
             ? readCollectionsFor(pathname)
