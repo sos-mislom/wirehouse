@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +13,15 @@ SPEC.loader.exec_module(MODULE)
 
 
 class CommonFixturePlanTests(unittest.TestCase):
+    def test_actual_configuration_must_match_before_any_native_write(self):
+        metadata = SimpleNamespace(Name="АрендаИУправлениеНедвижимостью", Vendor='Фирма "ЭЛИАС"', Version="3.0.211.21/3.3.3.354")
+        MODULE.require_rental_configuration(SimpleNamespace(Metadata=metadata))
+        for field in ["Name", "Vendor", "Version"]:
+            wrong = copy.copy(metadata)
+            setattr(wrong, field, "different")
+            with self.assertRaisesRegex(MODULE.SeedError, "EXACT_RENTAL_CONFIGURATION_REQUIRED"):
+                MODULE.require_rental_configuration(SimpleNamespace(Metadata=wrong))
+
     @classmethod
     def setUpClass(cls):
         source = "import{createRentalDataset}from'./scripts/rental-demo/catalog.mjs';import{createNativeSeedPlan}from'./scripts/rental-demo/native-plan.mjs';let dataset=createRentalDataset();process.stdout.write(JSON.stringify({dataset,plan:createNativeSeedPlan(dataset)}))"

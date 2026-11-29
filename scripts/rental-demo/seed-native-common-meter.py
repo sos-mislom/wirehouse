@@ -24,6 +24,11 @@ SPEC.loader.exec_module(utility)
 base, SeedError = utility.base, utility.SeedError
 
 
+def require_rental_configuration(app):
+    if str(app.Metadata.Name) != "АрендаИУправлениеНедвижимостью" or str(app.Metadata.Vendor) != 'Фирма "ЭЛИАС"' or str(app.Metadata.Version) != "3.0.211.21/3.3.3.354":
+        raise SeedError("EXACT_RENTAL_CONFIGURATION_REQUIRED")
+
+
 def build_plan(dataset, parent, receipt, *, meter_key=None, lease_keys=None, period=None):
     if dataset["namespace"] != parent["namespace"] or receipt["namespace"] != dataset["namespace"] or not receipt.get("baseIdentityHash"):
         raise SeedError("COMMON_PARENT_SCOPE_MISMATCH")
@@ -115,6 +120,7 @@ def main():
     aliases = {**plan["parentAliases"], **{row["logicalId"]: journal.data["entries"][row["key"]]["nativeId"] for row in plan["rows"] if row["key"] in journal.data["entries"]}}
     handle = connection.connect_native(args.connection, args.mode)
     try:
+        require_rental_configuration(handle.application)
         adapter = utility.UtilityAdapter(handle.application, utility.utility_prerequisites(parent), aliases)
         rub = handle.application.Catalogs.Валюты.FindByCode("643")
         if rub.IsEmpty(): raise SeedError("EXISTING_NATIVE_RUB_REQUIRED")
