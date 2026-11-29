@@ -24,8 +24,9 @@ import {
   readModelSchemas,
   routeHandler,
   scanHandlers,
-  sha256,
   supplementaryOperations,
+  canonicalSourceText,
+  sourceSha256,
 } from "./api-inventory.mjs";
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
@@ -52,6 +53,14 @@ const knownResponses = {
   }),
   "POST /api/auth/refresh": authenticationResult,
   "POST /api/auth/tenant/verify-otp": authenticationResult,
+  "POST /api/auth/tenant/password-login": {
+    oneOf: [
+      ref("WebAuthenticationResult"),
+      ref("NativeAuthenticationResult"),
+      ref("TenantPasswordMfaChallenge"),
+    ],
+  },
+  "POST /api/auth/tenant/verify-password-2fa": authenticationResult,
   "POST /api/auth/staff/verify-2fa": authenticationResult,
   "POST /api/auth/staff/enroll-2fa": authenticationResult,
   "POST /api/auth/staff/login": {
@@ -64,6 +73,7 @@ const knownResponses = {
   },
   "GET /api/auth/me": object({ user: ref("SessionUser"), sessionId: string }),
   "GET /api/auth/sessions": items("AuthSessionView"),
+  "GET /api/integrations/bot-links": ref("BotLinksStatus"),
   "GET /api/background-jobs": object({
     items: { type: "array", items: ref("BackgroundJob") },
     history: { type: "array", items: ref("BackgroundJobRun") },
@@ -128,6 +138,8 @@ const publicAuth = new Set([
   "/api/auth/password-reset/confirm",
   "/api/auth/tenant/request-otp",
   "/api/auth/tenant/verify-otp",
+  "/api/auth/tenant/password-login",
+  "/api/auth/tenant/verify-password-2fa",
 ]);
 function securityFor(template, kind) {
   if (kind === "public" || publicAuth.has(template)) return [];
@@ -186,6 +198,10 @@ export function generateOpenApi(root = projectRoot) {
       email: { anyOf: [string, { type: "null" }] },
       fullName: string,
     }),
+  });
+  schemas.TenantPasswordMfaChallenge = object({
+    mfaRequired: { const: true },
+    mfaToken: { type: "string", format: "uuid" },
   });
   schemas.MfaEnrollmentChallenge = object({
     mfaSetupRequired: { const: true },
@@ -375,42 +391,36 @@ export function generateOpenApi(root = projectRoot) {
       "Optional validated job name; includes its persisted run history. This handler ignores other query keys.",
   });
   for (const p of ["/api/announcements/options", "/api/equipment-hierarchy"])
-    operations
-      .get(`GET ${p}`)
-      .operation.parameters.push({
-        in: "query",
-        name: "propertyId",
-        required: false,
-        schema: string,
-        description:
-          "Optional property selection; current role/context access remains authoritative.",
-      });
-  operations
-    .get("GET /api/accounting/operations")
-    .operation.parameters.push({
+    operations.get(`GET ${p}`).operation.parameters.push({
       in: "query",
-      name: "sourceId",
+      name: "propertyId",
       required: false,
       schema: string,
       description:
-        "Optional source selection; requires administrator and accounting.manage.",
+        "Optional property selection; current role/context access remains authoritative.",
     });
-  operations
-    .get("GET /api/accounting/reports/{id}")
-    .operation.parameters.push(
-      {
-        in: "query",
-        name: "offset",
-        required: false,
-        schema: { type: "integer", minimum: 0, default: 0 },
-      },
-      {
-        in: "query",
-        name: "limit",
-        required: false,
-        schema: { type: "integer", minimum: 1, maximum: 200, default: 100 },
-      },
-    );
+  operations.get("GET /api/accounting/operations").operation.parameters.push({
+    in: "query",
+    name: "sourceId",
+    required: false,
+    schema: string,
+    description:
+      "Optional source selection; requires administrator and accounting.manage.",
+  });
+  operations.get("GET /api/accounting/reports/{id}").operation.parameters.push(
+    {
+      in: "query",
+      name: "offset",
+      required: false,
+      schema: { type: "integer", minimum: 0, default: 0 },
+    },
+    {
+      in: "query",
+      name: "limit",
+      required: false,
+      schema: { type: "integer", minimum: 1, maximum: 200, default: 100 },
+    },
+  );
   addQuery(
     operations.get("GET /api/accounting/exchange").operation,
     contractSchema(exchangePageQuery),
@@ -460,7 +470,7 @@ export function generateOpenApi(root = projectRoot) {
     const file = `packages/contracts/src/${name}`;
     sourceFiles.push({
       file,
-      sha256: sha256(fs.readFileSync(path.join(root, file))),
+      sha256: sourceSha256(fs.readFileSync(path.join(root, file))),
     });
   }
   for (const file of [
@@ -475,7 +485,7 @@ export function generateOpenApi(root = projectRoot) {
   ])
     sourceFiles.push({
       file,
-      sha256: sha256(fs.readFileSync(path.join(root, file))),
+      sha256: sourceSha256(fs.readFileSync(path.join(root, file))),
     });
   const representedSamples = [...operations.values()].map(
       ({ route }) => route.sample,
@@ -626,6 +636,8 @@ export function generateOpenApi(root = projectRoot) {
       handlerFiles: handlers.length,
       exactHandlerOperations,
       sourceFiles,
+      sourceHashFormat:
+        "SHA-256 of UTF-8 source text normalized to LF; runtime migration checksums are independent",
       unrepresentedLiteralPaths,
       extraction:
         "Strict input regexes expanded; bodyless/read/download endpoints reviewed against handler AST literals/anchored match expressions. Handler matching proves path presence; it is not a replacement for runtime HTTP tests.",
@@ -696,9 +708,11 @@ export function registeredMigrations(root = projectRoot) {
   if (!names?.length) throw Error("MIGRATION_REGISTRY_NOT_FOUND");
   return names.map((name) => ({
     name,
-    sql: fs.readFileSync(
-      path.join(root, "apps/api/src/persistence/migrations", name),
-      "utf8",
+    sql: canonicalSourceText(
+      fs.readFileSync(
+        path.join(root, "apps/api/src/persistence/migrations", name),
+        "utf8",
+      ),
     ),
   }));
 }
@@ -872,7 +886,7 @@ export function relationalInventory(root = projectRoot) {
     ),
     migrations: migrations.map(({ name, sql }) => ({
       name,
-      sha256: sha256(sql),
+      sha256: sourceSha256(sql),
     })),
   };
 }

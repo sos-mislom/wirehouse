@@ -1,6 +1,6 @@
 # HTTP routes and DTO inventory
 
-Generated with [OpenAPI](openapi.json): 449 operations, 393 paths, 225 canonical operations and 115 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
+Generated with [OpenAPI](openapi.json): 469 operations, 413 paths, 235 canonical operations and 118 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
 
 Versioned `/api/v1/...` and preserved `/api/...` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).
 
@@ -142,6 +142,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/import-templates/{id}` | UserAccessBearer | без DTO тела | файл | [imports.js](../../apps/api/src/routes/imports.js) |
 | GET | `/api/integrations/accounting/{id}/capabilities` | AccountingSourceBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | GET | `/api/v1/integrations/accounting/{id}/capabilities` | AccountingSourceBearer | без DTO тела | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
+| GET | `/api/integrations/bot-links` | UserAccessBearer | без DTO тела | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
+| GET | `/api/v1/integrations/bot-links` | UserAccessBearer | без DTO тела | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | GET | `/api/leases` | UserAccessBearer | без DTO тела | TS/handler-проекция | [leases.js](../../apps/api/src/routes/leases.js) |
 | POST | `/api/leases` | UserAccessBearer | strict Zod | открытый JSON | [leases.js](../../apps/api/src/routes/leases.js) |
 | GET | `/api/v1/leases` | UserAccessBearer | без DTO тела | TS/handler-проекция | [leases.js](../../apps/api/src/routes/leases.js) |
@@ -291,10 +293,14 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/auth/staff/login` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/auth/staff/verify-2fa` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/v1/auth/staff/verify-2fa` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
+| POST | `/api/auth/tenant/password-login` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
+| POST | `/api/v1/auth/tenant/password-login` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/auth/tenant/request-otp` | публичный / provider envelope | strict Zod | открытый JSON | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/v1/auth/tenant/request-otp` | публичный / provider envelope | strict Zod | открытый JSON | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/auth/tenant/verify-otp` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/v1/auth/tenant/verify-otp` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
+| POST | `/api/auth/tenant/verify-password-2fa` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
+| POST | `/api/v1/auth/tenant/verify-password-2fa` | публичный / provider envelope | strict Zod | TS/handler-проекция | [authentication.js](../../apps/api/src/routes/authentication.js) |
 | POST | `/api/billing/invoices/{id}/payments` | UserAccessBearer | strict Zod | открытый JSON | [billing.js](../../apps/api/src/routes/billing.js) |
 | POST | `/api/v1/billing/invoices/{id}/payments` | UserAccessBearer | strict Zod | открытый JSON | [billing.js](../../apps/api/src/routes/billing.js) |
 | POST | `/api/diagnostics` | UserAccessBearer | strict Zod | без тела | [observability.js](../../apps/api/src/routes/observability.js) |
@@ -399,6 +405,20 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/readings/submissions/{id}/review` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/readings/submissions/with-photo` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
 | POST | `/api/v1/readings/submissions/with-photo` | UserAccessBearer | strict Zod | открытый JSON | [business-workflows.js](../../apps/api/src/routes/business-workflows.js) |
+| POST | `/api/reports/access/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/v1/reports/access/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/reports/integration-issues/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/v1/reports/integration-issues/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/reports/integration/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/v1/reports/integration/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/reports/readings/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/v1/reports/readings/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/reports/ticket-deadlines/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/v1/reports/ticket-deadlines/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/reports/ticket-repeats/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/v1/reports/ticket-repeats/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/reports/ticket-summary/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
+| POST | `/api/v1/reports/ticket-summary/export` | UserAccessBearer | strict Zod | файл | [report-exports.js](../../apps/api/src/routes/report-exports.js) |
 | POST | `/api/structure/buildings` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/v1/structure/buildings` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/structure/entrances` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |

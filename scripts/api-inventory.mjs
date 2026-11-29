@@ -5,6 +5,14 @@ import ts from "typescript";
 
 export const sha256 = (value) =>
   crypto.createHash("sha256").update(value).digest("hex");
+// Documentation provenance is portable across Git's LF/CRLF checkouts. This
+// never changes the runtime migration checksum or any source file on disk.
+export const canonicalSourceText = (value) =>
+  (Buffer.isBuffer(value) ? value.toString("utf8") : value).replace(
+    /\r\n/g,
+    "\n",
+  );
+export const sourceSha256 = (value) => sha256(canonicalSourceText(value));
 export const projectRoot = path.resolve(import.meta.dirname, "..");
 
 // A bounded parser for anchored route regular expressions. It supports the
@@ -98,7 +106,9 @@ export function scanHandlers(root = projectRoot) {
     .map((name) => `apps/api/src/routes/${name}`);
   files.push("apps/api/src/index.js");
   return files.map((file) => {
-    const text = fs.readFileSync(path.join(root, file), "utf8"),
+    const text = canonicalSourceText(
+        fs.readFileSync(path.join(root, file), "utf8"),
+      ),
       ast = ts.createSourceFile(
         file,
         text,
@@ -213,7 +223,7 @@ export function scanHandlers(root = projectRoot) {
     visit(ast);
     return {
       file,
-      sha256: sha256(text),
+      sha256: sourceSha256(text),
       text,
       patterns,
       literals: [...literals].sort(),
@@ -269,6 +279,7 @@ export const supplementaryOperations = [
   ["authentication", "GET", "/api/auth/me"],
   ["authentication", "GET", "/api/auth/session-users"],
   ["authentication", "GET", "/api/auth/sessions"],
+  ["authentication", "GET", "/api/integrations/bot-links"],
   ["dashboard", "GET", "/api/dashboard/overview"],
   ["dashboard", "GET", "/api/notifications"],
   ["dashboard", "POST", "/api/notifications/{id}/read"],
@@ -368,6 +379,7 @@ export function readModelSchemas(root = projectRoot) {
       "auth-sessions.ts",
       "background-jobs.ts",
       "indexed-search.ts",
+      "bot-links.ts",
     ],
     declarations = new Map(),
     result = {};

@@ -9,12 +9,54 @@ import {
   projectRoot,
   scanHandlers,
   routeHandler,
+  canonicalSourceText,
+  sourceSha256,
 } from "../scripts/api-inventory.mjs";
 import {
   generateOpenApi,
   generatedArtifacts,
   relationalInventory,
+  registeredMigrations,
 } from "../scripts/generate-openapi.mjs";
+
+test("Documentation and provenance are identical for real LF and CRLF source checkouts", (t) => {
+  const parent = path.resolve(".local/openapi-line-endings");
+  fs.mkdirSync(parent, { recursive: true });
+  const temporary = fs.mkdtempSync(path.join(parent, "run-"));
+  t.after(() => {
+    assert.ok(
+      fs.realpathSync(temporary).startsWith(fs.realpathSync(parent) + path.sep),
+    );
+    fs.rmSync(temporary, { recursive: true, force: true });
+  });
+  const files = new Set(
+    generateOpenApi()["x-inventory"].sourceFiles.map((item) => item.file),
+  );
+  files.add("apps/api/src/persistence/migrate.js");
+  for (const migration of registeredMigrations())
+    files.add("apps/api/src/persistence/migrations/" + migration.name);
+  const outputs = [];
+  for (const ending of ["\n", "\r\n"]) {
+    const root = path.join(temporary, ending === "\n" ? "lf" : "crlf");
+    for (const file of files) {
+      const target = path.join(root, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(
+        target,
+        canonicalSourceText(
+          fs.readFileSync(path.join(projectRoot, file), "utf8"),
+        ).replace(/\n/g, ending),
+      );
+    }
+    outputs.push([...generatedArtifacts(root)]);
+  }
+  assert.deepEqual(outputs[0], outputs[1]);
+  assert.equal(
+    sourceSha256(Buffer.from("const x=1;\r\n")),
+    sourceSha256("const x=1;\n"),
+  );
+  assert.notEqual(sourceSha256("const x=2;\n"), sourceSha256("const x=1;\n"));
+});
 
 test("OpenAPI covers every actual strict DTO and preserves input validation rather than guessed schemas", () => {
   const spec = generateOpenApi(),
@@ -37,8 +79,12 @@ test("OpenAPI covers every actual strict DTO and preserves input validation rath
           .split("/")
           .at(-1),
         schema = spec.components.schemas[component];
-      assert.equal(schema.type, "object");
-      assert.equal(schema.additionalProperties, false, component);
+      // A discriminated input keeps every actual strict object alternative;
+      // flattening it into a guessed object would lose its validation boundary.
+      for (const branch of schema.anyOf ?? schema.oneOf ?? [schema]) {
+        assert.equal(branch.type, "object", component);
+        assert.equal(branch.additionalProperties, false, component);
+      }
       assert.ok(schema["x-runtime-validation"].includes("Cross-field"));
       assert.ok(contract.path.test(route.sample));
     }
@@ -84,6 +130,27 @@ test("OpenAPI covers every actual strict DTO and preserves input validation rath
     for (const child of Object.values(value)) walk(child);
   };
   walk(spec);
+});
+
+test("Tenant password authentication documents its public challenge without inventing a user field", () => {
+  const spec = generateOpenApi(),
+    login = spec.paths["/api/auth/tenant/password-login"].post,
+    verify = spec.paths["/api/auth/tenant/verify-password-2fa"].post;
+  assert.deepEqual(login.security, []);
+  assert.deepEqual(verify.security, []);
+  assert.deepEqual(
+    spec.components.schemas.TenantPasswordMfaChallenge.required,
+    ["mfaRequired", "mfaToken"],
+  );
+  assert.equal(
+    spec.components.schemas.TenantPasswordMfaChallenge.properties.user,
+    undefined,
+  );
+  assert.ok(
+    login.responses["200"].content["application/json"].schema.oneOf.some(
+      (s) => s.$ref === "#/components/schemas/TenantPasswordMfaChallenge",
+    ),
+  );
 });
 
 test("Current operational and source-document routes have their real methods, query DTOs and empty diagnostic response", () => {
