@@ -16,6 +16,33 @@ Procedure RequireRentalAcceptedWork(SourceId, AccountId, Data)
     If LatestKind <> "work_results" Or Latest.amount <> Data.total Then Raise "NATIVE_ACCEPTED_WORK_REQUIRED"; EndIf;
 EndProcedure
 
+Function RentalWorkServiceTerms(Contract, UnitRef, ServiceRef, AtDate, Basis)
+    // Statuses are per service. A later agreement for a new counter must not
+    // replace the legal terms of an independently configured one-off service.
+    Query = New Query("SELECT DISTINCT Регистратор AS Document FROM InformationRegister.АР_СтатусыОбъектовАренды.SliceLast(&At, Договор = &Contract AND ОбъектАренды = &Unit AND Услуга = &Service AND (Регистратор REFS Document.АР_ЗаключениеДоговораАренды OR Регистратор REFS Document.АР_ДополнительноеСоглашение))");
+    Query.SetParameter("At", EndOfDay(AtDate)); Query.SetParameter("Contract", Contract.Ref);
+    Query.SetParameter("Unit", UnitRef); Query.SetParameter("Service", ServiceRef);
+    Rows = Query.Execute().Select(); Reference = Undefined;
+    While Rows.Next() Do
+        If Reference <> Undefined And Reference <> Rows.Document Then Raise "NATIVE_WORK_TERMS_AMBIGUOUS"; EndIf;
+        Reference = Rows.Document;
+    EndDo;
+    If Reference = Undefined Then Raise "NATIVE_RENT_SERVICE_NOT_FOUND"; EndIf;
+    Doc = Reference.GetObject();
+    If Doc = Undefined Or Doc.DeletionMark Or Not Doc.Posted Then Raise "NATIVE_RENTAL_CONTRACT_NOT_POSTED"; EndIf;
+    If Doc["ДоговорКонтрагента"] <> Contract.Ref Or Doc["Организация"] <> Contract["Организация"]
+        Or Doc["Контрагент"] <> Contract.Owner Then Raise "NATIVE_WORK_TERMS_SCOPE_MISMATCH"; EndIf;
+    If Doc.Metadata().Name = "АР_ЗаключениеДоговораАренды" Then
+        If Doc.Ref <> Basis.Ref Then Raise "NATIVE_WORK_TERMS_SCOPE_MISMATCH"; EndIf;
+    Else
+        If Doc["ДокументОснование"] <> Basis.Ref Then Raise "NATIVE_WORK_TERMS_SCOPE_MISMATCH"; EndIf;
+    EndIf;
+    Line = RentalServiceLine(Doc, "ПеременнаяЧастьАренднойПлаты", NativeId(UnitRef), NativeId(ServiceRef));
+    If BegOfDay(AtDate) < BegOfDay(Line["ДатаНачалаСрокаАренды"])
+        Or BegOfDay(AtDate) > BegOfDay(Line["ДатаОкончанияСрокаАренды"]) Then Raise "NATIVE_WORK_DATE_OUTSIDE_TERMS"; EndIf;
+    Return Line;
+EndFunction
+
 Procedure CreateRentalServiceAct(SourceId, Environment, Data)
     If Data.total <= 0 Then Raise "NATIVE_WORK_TOTAL_MISMATCH"; EndIf;
     RequireRentalContractAnalytics();
@@ -41,8 +68,8 @@ Procedure CreateRentalServiceAct(SourceId, Environment, Data)
     // An operator must configure a real service authorized by this native
     // contract. A CRM estimate cannot silently amend its legal service scope.
     Rate = RentalCurrentRate(Contract.Ref, UnitRef, WorkService.Ref, ActDate);
-    Terms = RentalCurrentStatusDocument(Contract.Ref, ActDate, Basis);
-    WorkTerm = RentalServiceLine(Terms, "ПеременнаяЧастьАренднойПлаты", Lease.unitExternalId, Finance.nomenclatureId);
+    WorkTerm = RentalWorkServiceTerms(Contract, UnitRef, WorkService.Ref, ActDate, Basis);
+    If WorkTerm["СпособНачисления"] <> Rate.method Then Raise "NATIVE_WORK_TERMS_SCOPE_MISMATCH"; EndIf;
     NativeVAT = WorkTerm["СтавкаНДС"];
     Doc = Documents["АР_НачислениеАренднойПлаты"].CreateDocument();
     Doc.Fill(New Structure("Организация,Контрагент,ДоговорКонтрагента,Дата", Contract["Организация"], Contract.Owner, Contract.Ref, ActDate));

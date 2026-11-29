@@ -312,7 +312,9 @@ test("API regression: scoped finance, persisted notification reads, validation a
       200,
     );
   }
-  const completed = await call(`/api/tickets/${task.id}`, f.manager, "PUT", {
+  // The assigned worker completes the work; the manager is a recipient.
+  // The actor's own actions intentionally do not generate inbox deliveries.
+  const completed = await call(`/api/tickets/${task.id}`, f.worker, "PUT", {
     status: "completed",
   });
   assert.equal(completed.status, 200, JSON.stringify(completed.body));
@@ -324,6 +326,22 @@ test("API regression: scoped finance, persisted notification reads, validation a
     ),
     "Actual completion notification remains in the inbox after the active task alert disappears",
   );
+  const completionState = await pg.readState();
+  const completionEvent = completionState.notification_events.find(
+    (event) => event.entity_id === task.id && event.type === "ticket_updated" && event.created_by === f.worker.id,
+  );
+  assert.ok(completionEvent, "Worker completion has an actual persisted event");
+  const completionDeliveries = completionState.notification_deliveries.filter(
+    (delivery) => delivery.notification_id === completionEvent.id,
+  );
+  assert.ok(completionDeliveries.some((delivery) => delivery.recipient_user_id === f.manager.id && delivery.channel === "in_app"));
+  assert.equal(completionDeliveries.some((delivery) => delivery.recipient_user_id === f.worker.id), false);
+  const completionInboxId = overview.notifications.find(
+    (notification) => notification.entityId === task.id && notification.message.includes("Статус:"),
+  ).id;
+  await stop();
+  await start();
+  assert.ok((await call("/api/dashboard/overview")).body.notifications.some((notification) => notification.id === completionInboxId));
   assert.equal(
     (await call(`/api/tickets/${task.id}`, f.manager, "PUT", { status: "new" }))
       .status,

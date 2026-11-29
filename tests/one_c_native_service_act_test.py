@@ -31,6 +31,20 @@ class NativeWorkTests(unittest.TestCase):
         self.assertIn('Contract["АР_ВестиВзаиморасчетыПоОбъектам"]',code)
         self.assertIn('Contract["АР_ВестиВзаиморасчетыПоУслугам"]',code)
 
+    def test_paid_service_uses_its_own_dated_native_terms_not_a_later_counter_agreement(self):
+        code=(SRC/'RentalServiceActs.bsl').read_text('utf-8')
+        terms=code.split('Function RentalWorkServiceTerms(',1)[1].split('EndFunction',1)[0]
+        self.assertIn('Договор = &Contract AND ОбъектАренды = &Unit AND Услуга = &Service',terms)
+        self.assertIn('NATIVE_WORK_TERMS_AMBIGUOUS',terms)
+        self.assertIn('Doc["Контрагент"] <> Contract.Owner',terms)
+        self.assertIn('Doc["ДокументОснование"] <> Basis.Ref',terms)
+        self.assertIn('BegOfDay(Line["ДатаНачалаСрокаАренды"])',terms)
+        self.assertIn('BegOfDay(Line["ДатаОкончанияСрокаАренды"])',terms)
+        body=code.split('Procedure CreateRentalServiceAct(',1)[1].split('EndProcedure',1)[0]
+        self.assertNotIn('RentalCurrentStatusDocument(',body)
+        self.assertLess(body.index('RentalWorkServiceTerms('),body.index('.CreateDocument()'))
+        self.assertIn('WorkTerm["СпособНачисления"] <> Rate.method',body)
+
     def test_materials_units_tax_and_native_precision_are_not_silently_reinterpreted(self):
         code=(SRC/"RentalServiceActs.bsl").read_text("utf-8")
         self.assertIn('Input.kind = "material" Then Raise "NATIVE_WORK_MATERIAL_MAPPING_REQUIRED"',code)
@@ -57,6 +71,15 @@ class NativeWorkTests(unittest.TestCase):
         transport=(SRC/'NativeTransport.bsl').read_text('utf-8')
         self.assertIn('Request(Config, "/reconciliation", Body, TraceId)',transport)
         self.assertIn('Item.runId <> Body.runId',transport)
+
+    def test_manual_exchange_requests_fresh_reconciliation_only_after_capability_verification(self):
+        transport=(SRC/'NativeTransport.bsl').read_text('utf-8')
+        body=transport.split('Function RunSource(SourceId, Manual = False)',1)[1].split('EndFunction',1)[0]
+        forced='If Manual And DocumentOptions.reconciliation Then DocumentOptions.reconciliationDue = True; EndIf;'
+        self.assertLess(body.index('Incoming = Verify('),body.index(forced))
+        self.assertLess(body.index(forced),body.index('WH_Exchange.QueueAll('))
+        reconciliation=(SRC/'RentalReconciliation.bsl').read_text('utf-8')
+        self.assertLess(reconciliation.index('If Not Saved.acknowledged Then'),reconciliation.index('If Not Due Then'))
 
 
 if __name__=='__main__':unittest.main()

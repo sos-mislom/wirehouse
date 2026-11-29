@@ -291,6 +291,9 @@ Function RunSource(SourceId, Manual = False) Export
     DocumentOptions = New Structure("enabled,maxPdfBytes,reconciliation,reconciliationDue", False, 12000000, False, False);
     Try
         Incoming = Verify(Config, TraceId, DocumentOptions);
+        // An explicit "Обменять" requests a fresh complete check after this
+        // delivery pass. Scheduled runs retain the backend's 24-hour cadence.
+        If Manual And DocumentOptions.reconciliation Then DocumentOptions.reconciliationDue = True; EndIf;
         WH_Exchange.QueueAll(SourceId, Config.Environment);
         For Index = 1 To 10 Do
             If CurrentDate() >= Deadline Then Break; EndIf;
@@ -421,7 +424,8 @@ Function SemanticCode(Error)
         + "NATIVE_READING_FILLING_FAILED,METER_IDENTITY_IMMUTABLE,INVALID_ACTIVE_FLAG,STALE_VERSION,VERSION_CONFLICT,"
         + "NATIVE_WORK_FINANCE_NOT_CONFIGURED,NATIVE_WORK_SERVICE_MAPPING_REQUIRED,NATIVE_WORK_MATERIAL_MAPPING_REQUIRED,"
         + "NATIVE_WORK_PRECISION_UNSUPPORTED,NATIVE_WORK_VAT_MISMATCH,NATIVE_WORK_DOCUMENT_REJECTED,NATIVE_ACCEPTED_WORK_REQUIRED,"
-        + "NATIVE_WORK_UNIT_MAPPING_REQUIRED,NATIVE_RENT_SERVICE_NOT_FOUND";
+        + "NATIVE_WORK_UNIT_MAPPING_REQUIRED,NATIVE_RENT_SERVICE_NOT_FOUND,NATIVE_WORK_TERMS_AMBIGUOUS,"
+        + "NATIVE_WORK_TERMS_SCOPE_MISMATCH,NATIVE_WORK_DATE_OUTSIDE_TERMS";
     For Each Code In StrSplit(Codes, ",") Do
         If StrFind(Error.Description, Code) > 0 Then Return Code; EndIf;
     EndDo;
