@@ -3,14 +3,97 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
 import { createFixtureAccessToken as createToken } from "../session-fixtures.mjs";
 import { seedFixtureSessions } from "../session-fixtures.mjs";
 import { migrate } from "../../apps/api/src/persistence/migrate.js";
-import { businessTables } from "../../apps/api/src/persistence/business-schema.js";
+import { encodeRow, quote, tables } from "../../apps/api/src/persistence/schema.js";
 import { saveOperation } from "../../apps/api/src/operations.js";
 const secret = "business-integration-tests-secret-at-least-32";
+
+// This acceptance test starts at the actual pre-005 schema. Reverse-dropping a
+// current schema left later columns/functions behind and tested an impossible
+// hybrid (for example 020 dedupe_key plus a ledger claiming only 001-004).
+async function preBusinessFixture(data) {
+  const pg = await postgresFixture(undefined, {
+    applyMigration: false,
+    authenticatedSessions: false,
+  });
+  const client = await pg.pool.connect();
+  let committed = false;
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "CREATE SCHEMA warehouse; CREATE TABLE warehouse.schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())",
+    );
+    for (const name of [
+      "001-relational.sql",
+      "002-remove-legacy-state.sql",
+      "003-operations-platform.sql",
+      "004-maintenance-import.sql",
+    ]) {
+      const sql = await readFile(
+        new URL("../../apps/api/src/persistence/migrations/" + name, import.meta.url),
+        "utf8",
+      );
+      await client.query(sql);
+      await client.query(
+        "INSERT INTO warehouse.schema_migrations(name,checksum) VALUES($1,$2)",
+        [name, createHash("sha256").update(sql).digest("hex")],
+      );
+    }
+    const { rows: columns } = await client.query(
+      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='warehouse'",
+    );
+    // 003 deliberately switches constraints to immediate after its backfill.
+    // Restore the normal deferred import window, then explicitly check every
+    // constraint before commit below; none is dropped or left unchecked.
+    await client.query("SET CONSTRAINTS ALL DEFERRED");
+    for (const [name, table] of Object.entries(tables)) {
+      const legacy = new Set(
+        columns.filter((c) => c.table_name === name).map((c) => c.column_name),
+      );
+      if (!legacy.size) continue;
+      const selected = table.columns
+        .map((column, index) => ({ column, index }))
+        .filter(({ column }) => legacy.has(column.sql));
+      for (const row of data[name] ?? []) {
+        const encoded = encodeRow(name, row);
+        await client.query(
+          `INSERT INTO warehouse.${quote(name)} (${selected.map(({ column }) => quote(column.sql)).join(",")}) VALUES (${selected.map((_, index) => "$" + (index + 1)).join(",")})`,
+          selected.map(({ index }) => encoded[index]),
+        );
+      }
+    }
+    await client.query("SET CONSTRAINTS ALL IMMEDIATE");
+    await client.query("COMMIT");
+    committed = true;
+    return pg;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+    if (!committed) await pg.cleanup();
+  }
+}
+
+async function legacyDatabaseSnapshot(pool) {
+  const columns = (await pool.query(
+    "SELECT table_name,column_name,ordinal_position,data_type,udt_name,is_nullable,column_default FROM information_schema.columns WHERE table_schema='warehouse' ORDER BY table_name,ordinal_position",
+  )).rows;
+  const names = (await pool.query(
+    "SELECT table_name FROM information_schema.tables WHERE table_schema='warehouse' AND table_type='BASE TABLE' ORDER BY table_name",
+  )).rows.map((r) => r.table_name);
+  const data = (await pool.query(
+    names.map((name, index) => `SELECT $${index + 1}::text AS name,COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) AS rows FROM warehouse.${quote(name)} t`).join(" UNION ALL "),
+    names,
+  )).rows;
+  return { columns, data };
+}
 test("HTTP business workflows persist scoped accounts, duplicate-safe packages, photos and engineer decisions across processes", async (t) => {
   const f = fixture();
   t.after(f.cleanup);
@@ -555,7 +638,7 @@ test("Business migration includes existing files and converts account bindings w
     checklist: ["Осмотреть"],
     active: false,
   });
-  const pg = await postgresFixture(f.db.data);
+  const pg = await preBusinessFixture(f.db.data);
   t.after(pg.cleanup);
   const priorPlan = (
     await pg.pool.query(
@@ -571,33 +654,44 @@ test("Business migration includes existing files and converts account bindings w
     JSON.stringify(["workspace.read"]),
     f.manager.id,
   ]);
-  await pg.pool.query("BEGIN");
-  // Reconstruct the pre-005 schema as well as its migration ledger. Newer
-  // plan columns/triggers belong to016/019 and must not survive this fixture reset.
-  await pg.pool.query(
-    "DROP INDEX warehouse.maintenance_plan_year_team; " +
-      "ALTER TABLE warehouse.maintenance_plans DROP COLUMN plan_year, DROP COLUMN quantity, DROP COLUMN responsible_team_id, DROP COLUMN norm_hours, DROP COLUMN materials, DROP COLUMN qualification",
+  assert.deepEqual(
+    (await pg.pool.query("SELECT name FROM warehouse.schema_migrations ORDER BY name")).rows.map((r) => r.name),
+    ["001-relational.sql", "002-remove-legacy-state.sql", "003-operations-platform.sql", "004-maintenance-import.sql"],
   );
-  await pg.pool.query(
-    "DELETE FROM warehouse.floor_plans WHERE is_default IS TRUE",
+  assert.equal(
+    (await pg.pool.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_schema='warehouse' AND ((table_name='notification_events' AND column_name='dedupe_key') OR (table_name='maintenance_plans' AND column_name='plan_year'))")).rows[0].n,
+    0,
+    "The fixture contains actual pre-business tables, not later columns with an old ledger",
   );
-  await pg.pool.query(
-    "DROP FUNCTION warehouse.assert_floor_plan_building_context() CASCADE; " +
-      "ALTER TABLE warehouse.floor_plans DROP CONSTRAINT floor_plans_kind_valid, " +
-      "DROP COLUMN building_id CASCADE, DROP COLUMN is_default CASCADE",
+  const originalLegacy = await legacyDatabaseSnapshot(pg.pool);
+  let injectedLateFailure = false;
+  const failedUpgradePool = {
+    async connect() {
+      const client = await pg.pool.connect();
+      return {
+        async query(sql, params) {
+          if (typeof sql === "string" && sql.startsWith("INSERT INTO warehouse.schema_migrations") && params?.[0] === "034-integration-operations.sql") {
+            injectedLateFailure = true;
+            throw new Error("late migration receipt failure");
+          }
+          return client.query(sql, params);
+        },
+        release: () => client.release(),
+      };
+    },
+  };
+  await assert.rejects(migrate(failedUpgradePool), /late migration receipt failure/);
+  assert.equal(injectedLateFailure, true, "Every real migration SQL ran before the final ledger fault");
+  assert.deepEqual(
+    await legacyDatabaseSnapshot(pg.pool),
+    originalLegacy,
+    "A late upgrade failure rolls back all legacy row values, attachments, columns and the 004 ledger atomically",
   );
-  await pg.pool.query(
-    "DROP TABLE " +
-      Object.keys(businessTables)
-        .map((t) => "warehouse." + t)
-        .join(",") +
-      " CASCADE",
+  assert.equal(
+    (await pg.pool.query("SELECT to_regclass('warehouse.entity_documents') AS relation")).rows[0].relation,
+    null,
+    "No table from 005 survives a failed whole upgrade",
   );
-  await pg.pool.query("DROP INDEX warehouse.service_act_ticket_unique");
-  await pg.pool.query(
-    "DROP TABLE warehouse.realtime_state; DROP TABLE warehouse.idempotency_keys; DROP TABLE warehouse.push_devices; DELETE FROM warehouse.schema_migrations WHERE name>='005'",
-  );
-  await pg.pool.query("COMMIT");
   await migrate(pg.pool);
   const rows = await pg.readState();
   assert.deepEqual(

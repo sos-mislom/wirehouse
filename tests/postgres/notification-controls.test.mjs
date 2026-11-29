@@ -17,6 +17,12 @@ const preferences = (value) => ({
     ]),
   ),
 });
+const currentPreferences = (value) => ({
+  categories: {
+    ...preferences(value).categories,
+    announcements: { push: value, email: value },
+  },
+});
 function seed(t) {
   const f = fixture();
   t.after(f.cleanup);
@@ -106,6 +112,11 @@ test(
         .filter((r) => r.userId === f.worker.id)
         .map((r) => [r.push, r.email]),
       Array.from({ length: 5 }, () => [false, false]),
+    );
+    assert.deepEqual(
+      await db.requestScope({ readOnly: true }, () => db.getNotificationPreferences(f.worker.id)),
+      { categories: { ...preferences(false).categories, announcements: { push: true, email: true } } },
+      "Legacy direct preferences retain all five saved categories while the new topic defaults on",
     );
     assert.equal(
       state.notification_deliveries.find(
@@ -237,6 +248,7 @@ test(
     assert.equal(result.status, 200);
     assert.equal(result.body.inboxRequired, true);
     assert.equal(result.body.channels.emailAvailable, false);
+    assert.deepEqual(result.body.categories, currentPreferences(true).categories);
     result = await request(
       f.worker,
       "/api/notifications/preferences",
@@ -247,12 +259,32 @@ test(
     assert.deepEqual(
       (await request(f.worker, "/api/notifications/preferences")).body
         .categories,
-      preferences(false).categories,
+      { ...preferences(false).categories, announcements: { push: true, email: true } },
+      "The old five-topic payload changes exactly the old values; announcements defaults on",
     );
     assert.deepEqual(
       (await request(f.admin, "/api/notifications/preferences")).body
         .categories,
-      preferences(true).categories,
+      currentPreferences(true).categories,
+    );
+    result = await request(f.worker, "/api/notifications/preferences", "PUT", currentPreferences(false));
+    assert.equal(result.status, 200);
+    const mutedReadback = await request(f.worker, "/api/notifications/preferences");
+    assert.deepEqual(
+      mutedReadback.body.categories,
+      currentPreferences(false).categories,
+      "The new topic can be explicitly muted without changing the mandatory inbox",
+    );
+    assert.equal(mutedReadback.body.inboxRequired, true);
+    assert.deepEqual(
+      (await pg.pool.query("SELECT push,email FROM warehouse.notification_preferences WHERE user_id=$1 AND category='announcements'", [f.worker.id])).rows,
+      [{ push: false, email: false }],
+      "Explicit announcements policy survives actual SQL persistence",
+    );
+    assert.deepEqual(
+      (await request(f.admin, "/api/notifications/preferences")).body.categories,
+      currentPreferences(true).categories,
+      "Another user's defaults remain unchanged",
     );
     assert.equal(
       (
