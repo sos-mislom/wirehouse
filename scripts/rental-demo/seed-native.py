@@ -61,7 +61,9 @@ def com_date(iso, factory=None):
     if factory is None:
         from pywintypes import Time
         factory = Time
-    return factory(dt.datetime(date.year, date.month, date.day))
+    # pywin32 converts naive values through the Windows timezone before VT_DATE.
+    # Transport calendar dates as UTC midnight so the native day stays exact.
+    return factory(dt.datetime(date.year, date.month, date.day, tzinfo=dt.timezone.utc))
 
 
 def build_seed(dataset, native_plan, *, tranche="minimal", external_prerequisites=None):
@@ -325,9 +327,25 @@ class NativeAdapter:
         if row["metadata"] == AVAILABILITY:
             return AVAILABILITY + "/" + row["fields"]["Период"]["iso"] + "/" + self.native_id(obj.ОбъектАренды)
         return self.native_id(obj.Ref)
+    def can_repair_contract_date(self, obj, row):
+        if row["metadata"] != "Catalog.ДоговорыКонтрагентов" or "Дата" not in row["fields"]: return False
+        comparison = copy.deepcopy(row)
+        comparison["fields"].pop("Дата")
+        if not self.verify(obj, comparison): return False
+        query = self.app.NewObject("Query")
+        query.Text = "SELECT COUNT(*) AS Quantity FROM Document.АР_ЗаключениеДоговораАренды WHERE ДоговорКонтрагента = &Contract AND Posted"
+        query.SetParameter("Contract", obj.Ref)
+        selected = query.Execute().Select()
+        return selected.Next() and selected.Quantity == 0
+    def contract_date_before(self, obj):
+        return self.app.XMLString(obj.Дата)
+    def repair_contract_date(self, obj, row):
+        obj.Дата = self.resolve(row["fields"]["Дата"])
+        if not obj.CheckFilling(): raise SeedError("NATIVE_DATE_REPAIR_REJECTED")
+        obj.Write()
 
 
-def execute(seed, adapter, journal, *, max_new=None):
+def execute(seed, adapter, journal, *, max_new=None, repair_owned_contract_date=False):
     created = preserved = 0
     for row in seed["rows"]:
         key, sha = row["key"], digest(row)
@@ -340,6 +358,18 @@ def execute(seed, adapter, journal, *, max_new=None):
                 raise SeedError("UNOWNED_NATIVE_GUID_EXISTS:" + key)
             matches = adapter.verify(existing, row)
             already_confirmed = saved and saved.get("status") in {"created", "preserved"}
+            if not matches and repair_owned_contract_date and saved and not already_confirmed and hasattr(adapter, "can_repair_contract_date") and adapter.can_repair_contract_date(existing, row):
+                repair = {"field": "Дата", "before": adapter.contract_date_before(existing), "expectedCalendarDate": row["fields"]["Дата"]["iso"], "status": "authorized_repair_intent"}
+                journal.update(key, repair=repair)
+                try:
+                    adapter.repair_contract_date(existing, row)
+                except Exception:
+                    journal.update(key, repair={**repair, "status": "outcome_unknown"})
+                    raise SeedError("NATIVE_DATE_REPAIR_OUTCOME_UNKNOWN:" + key) from None
+                existing = adapter.find(row)
+                matches = existing is not None and adapter.verify(existing, row)
+                if not matches: raise SeedError("NATIVE_DATE_REPAIR_VERIFICATION_FAILED:" + key)
+                journal.update(key, repair={**repair, "status": "verified"})
             if not matches and not already_confirmed:
                 raise SeedError("NATIVE_CONTENT_CONFLICT:" + key)
             native_id = adapter.identity(existing, row) if hasattr(adapter, "identity") else adapter.native_id(existing.Ref)
@@ -412,6 +442,7 @@ def main():
     parser.add_argument("--mode", choices=["attach", "batch"], default="attach")
     parser.add_argument("--prerequisites", type=Path)
     parser.add_argument("--max-new", type=int)
+    parser.add_argument("--repair-owned-contract-date", action="store_true", help="Explicit one-field repair of our unposted contract's calendar date; requires an original intent and exact other fields")
     args = parser.parse_args()
     FAILURE_DIRECTORY = args.output
     dataset = json.loads((args.package / "dataset.json").read_text(encoding="utf-8"))
@@ -456,7 +487,7 @@ def main():
             rub = handle.application.Catalogs.Валюты.FindByCode("643")
             if rub.IsEmpty(): raise SeedError("NATIVE_RUB_643_REQUIRED")
             prerequisites["currency/RUB"] = reference("Catalog.Валюты", adapter.native_id(rub))
-        result = execute(seed, adapter, journal, max_new=args.max_new)
+        result = execute(seed, adapter, journal, max_new=args.max_new, repair_owned_contract_date=args.repair_owned_contract_date)
         save_json(args.output / "result.json", result)
         save_json(args.output / "resolved-mappings.json", resolved_mappings(seed, dataset, native_plan, journal))
         print(json.dumps(result))
