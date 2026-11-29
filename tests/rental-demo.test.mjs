@@ -147,6 +147,17 @@ test("Native plan uses actual rental contract/document and disjoint source scope
     );
   assert.equal(contracts.length, 14);
   assert.equal(documents.length, 14);
+  for (const contract of contracts) {
+    const lease = d.records.leases.find(
+      (item) => `contract/${item.key}` === contract.key,
+    );
+    assert.ok(lease);
+    assert.equal(
+      contract.fields.ДоговорПодписан,
+      ["active", "signed", "prolongation"].includes(lease.stage),
+    );
+  }
+  assert.ok(d.records.leases.some((lease) => lease.stage === "prolongation"));
   for (const doc of documents) {
     assert.equal(doc.initializeWithFill, true);
     assert.equal(doc.writeMode, "Posting");

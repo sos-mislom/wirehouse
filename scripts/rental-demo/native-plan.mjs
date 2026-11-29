@@ -175,6 +175,9 @@ export function createNativeSeedPlan(dataset) {
         ВалютаВзаиморасчетов: prerequisite("currency/RUB"),
         ВидДоговора: prerequisite("contractKind/customer"),
         АР_АрендныйДоговор: true,
+        ДоговорПодписан: ["active", "signed", "prolongation"].includes(
+          lease.stage,
+        ),
         АР_ВестиВзаиморасчетыПоПериодам: true,
         АР_Периодичность: enumValue("Enum.Периодичность", "Месяц"),
         АР_ВестиВзаиморасчетыПоОбъектам: false,
