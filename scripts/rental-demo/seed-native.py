@@ -20,6 +20,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 FAILURE_DIRECTORY = None
+FAILURE_CONTEXT = {}
 AVAILABILITY = "InformationRegister.АР_ОбъектыПодлежащиеСдачеВАренду"
 ALLOWED = {"Catalog." + name for name in ["Организации", "Контрагенты", "СтраныМира", "КлассификаторЕдиницИзмерения", "ВидыНоменклатуры", "АР_ТипыОбъектовАренды", "АР_СпособыНачисленияАренднойПлаты", "АР_ЗданияИЭтажи", "АР_ОбъектыАренды", "ДоговорыКонтрагентов", "Номенклатура", "АР_Счетчики"]} | {"Document.АР_ЗаключениеДоговораАренды", "Document.АР_АктСнятияПоказанийСчетчика", AVAILABILITY}
 
@@ -280,6 +281,11 @@ class NativeAdapter:
             return self.resolve(self.prerequisites[value["key"]])
         raise SeedError("UNKNOWN_TYPED_VALUE")
     def create(self, row):
+        def phase(name, field=None):
+            FAILURE_CONTEXT.clear()
+            FAILURE_CONTEXT.update({"key": row["key"], "metadata": row["metadata"], "phase": name})
+            if field is not None: FAILURE_CONTEXT["field"] = field
+        phase("create")
         if row["metadata"] == AVAILABILITY:
             obj = getattr(self.app.InformationRegisters, "АР_ОбъектыПодлежащиеСдачеВАренду").CreateRecordManager()
             obj.Period = self.resolve(row["fields"]["Период"])
@@ -287,12 +293,27 @@ class NativeAdapter:
             obj.ПодлежитСдачеВАренду = True
             return obj
         obj = getattr(self.manager(row["metadata"]), row["method"])()
+        phase("set_new_reference")
         obj.SetNewObjectRef(self.ref(row["metadata"], row["logicalId"]))
         if row.get("initializeWithFill"):
-            obj.Fill()
+            if row["metadata"].startswith("Document."):
+                phase("prepare_document_fill_context")
+                context = self.app.NewObject("Structure")
+                header = row["fields"]
+                if row.get("nativeReading"):
+                    data = row["nativeReading"]
+                    header = {"Организация": data["organization"], "Контрагент": data["counterparty"], "ДоговорКонтрагента": data["contract"]}
+                for field in ["Организация", "Контрагент", "ДоговорКонтрагента"]:
+                    if field in header: context.Insert(field, self.resolve(header[field]))
+                phase("fill_document")
+                obj.Fill(context)
+            else:
+                phase("fill_catalog")
+                obj.Fill()
         if row["metadata"].startswith("Catalog."):
             obj.Description = row["description"]
         for name, value in row["fields"].items():
+            phase("assign_header_field", name)
             setattr(obj, "Code" if name == "Код" else name, self.resolve(value))
         for name, items in row.get("tabularSections", {}).items():
             table = getattr(obj, name)
@@ -300,6 +321,7 @@ class NativeAdapter:
             for item in items:
                 record = table.Add()
                 for field, value in item.items():
+                    phase("assign_table_field", name + "." + field)
                     setattr(record, field, self.resolve(value))
         if row.get("nativeReading"):
             data = row["nativeReading"]
@@ -329,6 +351,7 @@ class NativeAdapter:
                     table.Delete(index)
             line.ПоказаниеНаКонецПериода = self.resolve(data["value"])
             obj.РассчитатьСтрокуПоФормуле(line)
+        phase("check_filling")
         if not obj.CheckFilling():
             raise SeedError("NATIVE_CHECK_FILLING_REJECTED")
         return obj
@@ -552,6 +575,6 @@ if __name__ == "__main__":
         message = str(error) if isinstance(error, SeedError) else type(error).__name__
         if FAILURE_DIRECTORY is not None:
             diagnostic = re.sub(r'(?i)\b(Pwd|Password|Token|Secret|Usr)\s*=\s*("(?:[^"]|"")*"|[^;\s]+)', r'\1=<redacted>', str(error))
-            save_json(FAILURE_DIRECTORY / "failure.private.json", {"status": "failed", "code": message, "exceptionType": type(error).__name__, "nativeDiagnostic": diagnostic[:5000], "nativeRuntimePassClaimed": False})
+            save_json(FAILURE_DIRECTORY / "failure.private.json", {"status": "failed", "code": message, "exceptionType": type(error).__name__, "nativeDiagnostic": diagnostic[:5000], "phase": dict(FAILURE_CONTEXT), "nativeRuntimePassClaimed": False})
         print(json.dumps({"status": "failed", "code": message, "nativeRuntimePassClaimed": False}))
         raise SystemExit(1)
