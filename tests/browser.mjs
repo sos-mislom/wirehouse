@@ -2,6 +2,7 @@ import { saveReadingPeriod } from "../apps/api/src/domain/readings.js";
 import { saveSource } from "../apps/api/src/domain/accounting.js";
 import { scheduleFile } from "./maintenance-fixtures.mjs";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -10,7 +11,8 @@ import { once } from "node:events";
 import { fixture } from "./fixtures.mjs";
 import { postgresFixture } from "./postgres/helpers.mjs";
 import { saveOperation } from "../apps/api/src/operations.js";
-import { createFixtureAccessToken as createToken } from "./session-fixtures.mjs";
+import { createFixtureAccessToken as createToken, fixtureSessionId } from "./session-fixtures.mjs";
+import { createDocumentAccess } from "../apps/api/src/services/document-access.js";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
 );
@@ -23,7 +25,7 @@ assert.ok(
   "Build the web app before starting browser checks",
 );
 const f = fixture();
-const secret = "browser-test-secret";
+const secret = crypto.randomBytes(32).toString("hex");
 async function openWorkspaceTab(page, label) {
   await page.getByRole("tablist").first().waitFor();
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1604,11 +1606,46 @@ try {
     name: "Документы",
     exact: true,
   });
-  await documentRegister.getByText(/АКТ-.*html/).waitFor();
-  await documentRegister.getByRole("row").nth(1).click();
+  const actDocuments = await page.request.get(
+    "http://127.0.0.1:3001/api/documents?entityType=tickets&entityId=" + estimateTicketId,
+    { headers: authorization },
+  );
+  assert.equal(actDocuments.status(), 200);
+  const issuedDocuments = (await actDocuments.json()).items.filter(
+    (document) => document.category === "act" && /^АКТ-.*\.html$/.test(document.name),
+  );
+  assert.equal(issuedDocuments.length, 1);
+  const issuedDocument = issuedDocuments[0];
+  await documentRegister.getByRole("row")
+    .filter({ has: page.getByText(issuedDocument.name, { exact: true }) }).click();
   const download = page.waitForEvent("download");
+  // A failed grant must fail here, not leave an unhandled download waiter.
+  void download.catch(() => {});
+  const documentGrant = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/documents/" + issuedDocument.id + "/access" &&
+    response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Скачать файл", exact: true }).click();
-  assert.match((await download).suggestedFilename(), /АКТ-.*html/);
+  const grantResponse = await documentGrant;
+  assert.equal(grantResponse.status(), 200, "Signed document access must succeed before downloading");
+  const grant = await grantResponse.json();
+  const grantUrl = new URL(grant.url, "http://127.0.0.1:3001");
+  assert.equal(grantUrl.origin, "http://127.0.0.1:3001");
+  assert.match(grantUrl.pathname, /^\/api\/documents\/access\/[A-Za-z0-9_.-]+$/);
+  const claim = createDocumentAccess({ secret }).read(grantUrl.pathname.split("/").at(-1));
+  assert.equal(claim.documentId, issuedDocument.id);
+  assert.equal(claim.userId, f.admin.id);
+  assert.equal(claim.sessionId, fixtureSessionId(f.admin.id));
+  assert.equal(claim.version, issuedDocument.version ?? 1);
+  assert.equal(new Date(claim.expiresAt).toISOString(), grant.expiresAt);
+  const downloaded = await download;
+  assert.equal(downloaded.suggestedFilename(), issuedDocument.name);
+  const downloadedPath = await downloaded.path();
+  assert.ok(downloadedPath);
+  const downloadedHtml = fs.readFileSync(downloadedPath, "utf8");
+  assert.ok(downloadedHtml.startsWith("<!doctype html>"));
+  assert.ok(downloadedHtml.includes("Акт выполненных работ " + issuedDocument.name.slice(0, -5)));
+  assert.ok(downloadedHtml.includes("Проверка оборудования"));
   await capture(page, {
     path: ".deploy/business-desktop-documents.png",
     fullPage: true,
