@@ -12,6 +12,32 @@ export function integrationSource(db, id) {
   if (!source) throw integrationError('NOT_FOUND', 'Подключение не найдено', 404);
   return source;
 }
+// Human-readable presentation is derived for the administrator response. The
+// immutable report, native IDs, compared fields and original hashes stay intact.
+export function integrationIssueLabel(db, sourceId, issue) {
+  const kind = issue.kind === 'accounts' ? 'personal_accounts' : issue.kind;
+  const link = (db.data.external_links ?? []).find(row => row.sourceId === sourceId && row.entityType === kind && row.externalId === issue.externalId);
+  const localId = issue.localId ?? link?.localId;
+  if (kind === 'statements') {
+    const statement = (db.data.account_statements ?? []).find(row => row.sourceId === sourceId && row.externalId === issue.externalId);
+    const account = statement && (db.data.personal_accounts ?? []).find(row => row.id === statement.accountId && row.sourceId === sourceId);
+    if (account) return `${account.number} · ${statement.period}`;
+  }
+  if (kind && localId) {
+    const row = (db.data[kind] ?? []).find(item => item.id === localId);
+    const value = row && (row.name ?? row.number ?? row.contract_number);
+    if (value) return String(value).slice(0, 600);
+  }
+  const tenantIds = issue.tenantIds ?? (issue.tenantId ? [issue.tenantId] : []);
+  const tenantNames = [...new Set(tenantIds.map(id => (db.data.tenants ?? []).find(row => row.id === id)?.name).filter(Boolean))];
+  if (tenantNames.length) return tenantNames.join(' · ').slice(0, 600);
+  if (issue.userId) {
+    const user = (db.data.users ?? []).find(row => row.id === issue.userId);
+    if (user?.full_name) return String(user.full_name).slice(0, 600);
+  }
+  const native = link?.sourceSnapshot;
+  return String(native?.name ?? native?.number ?? native?.contractNumber ?? '').slice(0, 600);
+}
 export function saveIntegrationReport(db, sourceId, kind, runId, input, report, createdBy = null, at = new Date().toISOString()) {
   integrationSource(db, sourceId);
   const payloadHash = integrationHash(input);

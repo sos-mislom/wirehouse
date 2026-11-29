@@ -7,6 +7,7 @@ import { applyNativeReadingResult } from "../domain/native-reading-result.js";
 import { applyNativeServiceActResult } from "../domain/native-service-act-result.js";
 import { reconcileAccountingSource, reconciliationDue } from "../domain/accounting-reconciliation.js";
 import { createAccountingBootstrapReport } from "../domain/accounting-bootstrap-report.js";
+import { integrationIssueLabel } from "../domain/integration-shared.js";
 import { configureIntegrationCircuit, readIntegrationCircuit, recordIntegrationSuccess, recordIntegrationFailure, claimIntegrationProbe } from "../domain/integration-circuit.js";
 import {
   businessError,
@@ -201,7 +202,7 @@ export function createAccountingRoutes({
         const report=requiredRecord(db,'integration_reports',reportPath[1]);
         const offset=Number(url.searchParams.get('offset')??0), limit=Number(url.searchParams.get('limit')??100);
         if (!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>200) throw businessError('Проверьте размер страницы');
-        ok(response,{item:{...reportSummary(report),report:{...report.report,issues:report.report.issues.slice(offset,offset+limit)}},total:report.report.issues.length,offset,limit}); return true;
+        ok(response,{item:{...reportSummary(report),report:{...report.report,issues:report.report.issues.slice(offset,offset+limit).map(issue=>({...issue,recordLabel:integrationIssueLabel(db,report.sourceId,issue)}))}},total:report.report.issues.length,offset,limit}); return true;
       }
       if (path === '/api/accounting/circuits' && method === 'PUT') {
         assertPermission(actor, 'accounting.manage');

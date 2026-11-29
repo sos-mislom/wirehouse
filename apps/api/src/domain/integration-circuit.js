@@ -72,6 +72,9 @@ export async function callWithIntegrationCircuit(db, service, scopeKey, work, { 
   try {
     const timeout = new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(integrationError('REQUEST_TIMEOUT', 'Внешний сервис не ответил', 504)); }, claim.circuit.timeoutMs); });
     const result = await Promise.race([Promise.resolve().then(() => work(controller.signal)), timeout]);
+    // The provider has answered. Durable SQL bookkeeping can outlast a short
+    // provider deadline; it must not abort an already received response body.
+    clearTimeout(timer);
     const failure = classifyOutcome(result);
     if (failure === 'skip') return result;
     if (failure) {

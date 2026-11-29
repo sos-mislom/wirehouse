@@ -1,12 +1,54 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import http from "node:http";
+import { once } from "node:events";
 import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
 import { openDatabase } from "../../apps/api/src/persistence/database.js";
 import { callWithIntegrationCircuit, checkNativeHeartbeat } from "../../apps/api/src/domain/integration-circuit.js";
 import { saveSource, saveExternalLink, rotateSourceToken } from "../../apps/api/src/domain/accounting.js";
 import { startBusinessHttp } from "./http-fixture.mjs";
+
+test("Actual HTTP deadline opens only its provider, persists after business rollback and recovers without retry", {timeout:240000}, async t => {
+  if(!process.env.TEST_POSTGRES_URL)return t.skip("TEST_POSTGRES_URL is required");
+  const f=fixture();t.after(f.cleanup);
+  const source=saveSource(f.db,f.admin,null,{name:'HTTP isolation source',environment:'test',active:true});
+  const other=saveSource(f.db,f.admin,null,{name:'Independent source',environment:'test',active:true});
+  const requests=[];
+  const server=http.createServer((request,response)=>{
+    requests.push(request.url);
+    if(request.url==='/deadline')return; // Real TCP request; no first byte until the client aborts.
+    response.writeHead(200,{'Content-Type':'application/json'});response.end('{"accepted":true}');
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const pg=await postgresFixture(f.db.data);
+  let db=await openDatabase({databaseUrl:pg.url});
+  t.after(async()=>{await db.close();await pg.cleanup();});
+  await db.integrationCircuitConfigure({service:'push',scopeKey:'default',sourceId:null,version:0,failureThreshold:1,resetAfterMs:60000,timeoutMs:150,heartbeatTimeoutMs:1000});
+  await assert.rejects(db.requestScope({},async()=>{
+    db.getById('users',f.admin.id).full_name='Uncommitted HTTP operation';
+    await callWithIntegrationCircuit(db,'push','default',signal=>fetch(origin+'/deadline',{signal}));
+  }),{code:'REQUEST_TIMEOUT'});
+  assert.deepEqual(requests,['/deadline']);
+  assert.equal((await pg.readState()).users.find(row=>row.id===f.admin.id).full_name,f.admin.full_name);
+  assert.equal((await db.integrationCircuitRead('push','default')).state,'open');
+  await db.close();db=await openDatabase({databaseUrl:pg.url});
+  await assert.rejects(callWithIntegrationCircuit(db,'push','default',signal=>fetch(origin+'/deadline',{signal})),{code:'INTEGRATION_CIRCUIT_OPEN'});
+  assert.deepEqual(requests,['/deadline']);
+  const independent=await callWithIntegrationCircuit(db,'telegram','default',signal=>fetch(origin+'/healthy',{signal}));
+  assert.equal(independent.status,200);assert.deepEqual(await independent.json(),{accepted:true});
+  assert.equal((await db.integrationCircuitRead('one_c',source.id,source.id)).state,'closed');
+  assert.equal((await db.integrationCircuitRead('one_c',other.id,other.id)).version,0);
+  await pg.pool.query("UPDATE warehouse.integration_circuits SET next_probe_at=now()-interval '1 second' WHERE service='push'");
+  const recovered=await callWithIntegrationCircuit(db,'push','default',signal=>fetch(origin+'/recovery',{signal}));
+  assert.equal(recovered.status,200);await recovered.arrayBuffer();
+  const final=await db.integrationCircuitRead('push','default');assert.equal(final.state,'closed');assert.equal(final.failureCount,0);
+  assert.deepEqual(requests,['/deadline','/healthy','/recovery']);
+  const state=await pg.readState();assert.deepEqual(state.tickets,f.db.data.tickets);assert.deepEqual(state.reading_submissions,f.db.data.reading_submissions);
+});
 
 test("Independent SQL provider failures survive the enclosing business rollback, process restart and competing half-open claims", {timeout:240000}, async t => {
   if(!process.env.TEST_POSTGRES_URL)return t.skip("TEST_POSTGRES_URL is required");
@@ -101,6 +143,7 @@ test("Real source-authenticated reconciliation, admin-only ambiguity reports and
   assert.equal(changed.body.item.status,'differences');
   const report=await call(`/api/accounting/reports/${changed.body.item.id}`,f.admin);
   assert.equal(report.status,200);assert.equal(report.body.total,2);
+  assert.equal(report.body.item.report.issues[0].recordLabel,f.tenant.name);
   assert.equal((await pg.readState()).tenants.find(row=>row.id===f.tenant.id).name,f.tenant.name);
   const bootstrap=await call(`/api/accounting/sources/${source.id}/bootstrap-check`,f.admin,'POST',{runId:crypto.randomUUID()});
   assert.equal(bootstrap.status,200);assert.equal(bootstrap.body.item.report.automaticMerges,0);assert.equal(bootstrap.body.item.report.accessChanges,0);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { reconcileAccountingSource, reconciliationDue } from '../apps/api/src/domain/accounting-reconciliation.js';
 import { inspectAccountingBootstrap } from '../apps/api/src/domain/accounting-bootstrap-report.js';
 import { applySourceLifecycle, assertSourceContextActive } from '../apps/api/src/domain/accounting-lifecycle.js';
+import { integrationIssueLabel } from '../apps/api/src/domain/integration-shared.js';
 import { readIntegrationCircuit, recordIntegrationFailure, recordIntegrationSuccess, claimIntegrationProbe, configureIntegrationCircuit, callWithIntegrationCircuit } from '../apps/api/src/domain/integration-circuit.js';
 
 const SOURCE = 'c9b0ca52-073d-463c-96fd-75958d918d42';
@@ -51,6 +52,17 @@ test('source tombstone preserves historical links and only master authority deac
   link.syncMode='reference'; assert.doesNotThrow(()=>assertSourceContextActive(db,{tenantId:'tenant1'}));
   applySourceLifecycle(link,{deleted:false},AT); assert.equal(link.sourceDeletedAt,null);
 });
+test('administrator report labels show actual company/account names without changing immutable issues', () => {
+  const db=database();db.data.tenants[0].name='Северная логистика';
+  const issue={reason:'contact_phone_missing',tenantId:'tenant1',externalId:'party1'}, before=structuredClone(issue);
+  assert.equal(integrationIssueLabel(db,SOURCE,issue),'Северная логистика');
+  assert.equal(integrationIssueLabel(db,SOURCE,{kind:'tenants',externalId:'party1'}),'Северная логистика');
+  db.data.personal_accounts.push({id:'account1',sourceId:SOURCE,number:'ЛС-1042'});
+  db.data.account_statements.push({id:'statement1',sourceId:SOURCE,externalId:'statement-external',accountId:'account1',period:'2026-11'});
+  assert.equal(integrationIssueLabel(db,SOURCE,{kind:'statements',externalId:'statement-external'}),'ЛС-1042 · 2026-11');
+  assert.equal(integrationIssueLabel(db,'foreign-source',{kind:'statements',externalId:'statement-external'}),'');
+  assert.deepEqual(issue,before);
+});
 test('1C and provider circuits have independent thresholds, single half-open probe, recovery, and event deduplication', () => {
   const db=database();
   for(let n=0;n<3;n++) recordIntegrationFailure(db,'one_c',SOURCE,{sourceId:SOURCE,code:'NATIVE_OPERATION_FAILED',token:'native-'+n,at:AT});
@@ -69,4 +81,13 @@ test('external timeout is bounded, sanitized and never retries an uncertain subm
   await assert.rejects(callWithIntegrationCircuit(db,'push','global',async signal=>{calls++; await new Promise(resolve=>signal.addEventListener('abort',resolve)); return 'late';}),{code:'REQUEST_TIMEOUT',outcomeUnknown:true});
   await assert.rejects(callWithIntegrationCircuit(db,'push','global',async()=>{calls++;}),{code:'INTEGRATION_CIRCUIT_OPEN'});
   assert.equal(calls,1); assert.equal(await callWithIntegrationCircuit(db,'sms','global',async()=>42),42);
+});
+
+test('a completed provider response is not aborted while durable success bookkeeping is still running', async () => {
+  const db=database();configureIntegrationCircuit(db,{service:'push',scopeKey:'global',sourceId:null,failureThreshold:1,resetAfterMs:60000,timeoutMs:100,version:0},AT);
+  let signal;
+  db.integrationCircuitSuccess=async()=>{await new Promise(resolve=>setTimeout(resolve,180));};
+  const response=await callWithIntegrationCircuit(db,'push','global',async providerSignal=>{signal=providerSignal;return new Response('{"accepted":true}');});
+  assert.equal(signal.aborted,false);
+  assert.deepEqual(await response.json(),{accepted:true});
 });
