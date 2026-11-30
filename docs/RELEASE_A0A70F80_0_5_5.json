@@ -1,0 +1,54 @@
+{
+  "release": "0.5.5",
+  "date": "2026-11-30",
+  "origin": "https://sklad-kontur.92.118.115.96.nip.io",
+  "webRevision": "a0a70f8002b6e4b1514d65c74fa8d11a1eb4c5ea",
+  "apiRevision": "a0a70f8002b6e4b1514d65c74fa8d11a1eb4c5ea",
+  "schemaMigrations": 34,
+  "ddlExecuted": false,
+  "android": {
+    "version": "0.5.5",
+    "versionCode": 505,
+    "sourceRevision": "ed912111696271e356db20d68ae6ce19924c0545",
+    "file": "downloads/Wirehouse-0.5.5-debug.apk",
+    "bytes": 5458998,
+    "sha256": "6e76be6c4a07b89a0e3e32116fe3672a55ec9bb94c73852879dfd21cd6409422",
+    "physicalPhoneTested": false
+  },
+  "oneC": {
+    "version": "0.4.5",
+    "sourceRevision": "1b7c9e13f94601bb0a117bb95f695ac630353227",
+    "file": "downloads/WirehouseExchange-0.4.5-rentestate30.zip",
+    "bytes": 93615,
+    "sha256": "923fff827975b65210fd3dd6056305c03e481590ad5b11f2b355eaa1889387e8",
+    "cfeSha256": "cb9b79dc47055d36cdcfff27ed96e348e39dcd6c5a91c86d5a79b3e25098b570",
+    "installedWithFullPreservationCheck": true,
+    "liveNativeMeterUnitsVerified": 16,
+    "sourceCount": 2
+  },
+  "guide": {
+    "html": "downloads/meter-guide-20261130/index.html",
+    "pdf": "downloads/meter-guide-20261130/instruction.pdf",
+    "pdfSha256": "d0caefac0cb384b610290fe64bfe959ef7628f4f70d586d4a437ec7e04323c74",
+    "pdfPages": 8,
+    "screenshotWebRevision": "b4cfc606d417b2783d7518647d6073e9fcce16e6",
+    "screenshotNativeVersion": "0.4.4"
+  },
+  "assetPublication": {
+    "newFiles": 20,
+    "preservedExistingFiles": 1067,
+    "apiRestarted": false,
+    "manifestSha256": "e40e4325600d3c458c058a740c6a357e0986ae4c78edfb5e1b0e2c10e813165d"
+  },
+  "publicVerification": {
+    "passed": true,
+    "httpGetCount": 29,
+    "browserWidths": [1120, 390],
+    "wholeImagesReviewed": 12,
+    "guidePdfDownloadVerified": true,
+    "cspBypassed": false
+  },
+  "knownIssues": ["Meter passport crashes when the engineer response omits financial allocations; follow-up fix required."],
+  "allRequirementsAccepted": false,
+  "githubReleaseCreated": false
+}
