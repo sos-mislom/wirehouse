@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "releaseVersion": "0.5.4",
+  "releaseDate": "2026-11-30",
+  "origin": "https://sklad-kontur.92.118.115.96.nip.io",
+  "runtimeSourceRevision": "e76d680f1087ea9465637afd2d54ed310eb8219b",
+  "previousRuntimeSourceRevision": "4000d6d279f886cdc728007bb5750f54d2ee0f4f",
+  "artifactActualSourceRevision": "ed842c9a35c2833d2aed677562246a02917d11bb",
+  "artifactSourceRevisionRewritten": false,
+  "sourceCompatibility": {
+    "gitTreeEntries": 1167,
+    "onlyChangedFile": "docs/DEPENDENCY_INVENTORY.json",
+    "onlyChangedJsonField": "lockSha256",
+    "allOtherGitModesTypesBlobsIdentical": true,
+    "runtimeAndMobileBuildInputsByteExact": true,
+    "proofSha256": "3493346d3ad91f3f4efc0d72ddae86fbd6ae7583e44e058ba3c8acc04332d874"
+  },
+  "publication": {
+    "passed": true,
+    "schemaMigrations": 34,
+    "schemaAction": "status",
+    "ddlExecuted": false,
+    "pairedBackup": true,
+    "oldPublishedFilesPreserved": 969,
+    "stagedWebFilesExact": 123,
+    "nativeUpdates": 0,
+    "proofSha256": "331eec10c8168065734fccc0ff9205a6df7e44449fb31f3ecf3cc82325b395ff"
+  },
+  "continuousIntegration": {
+    "Check": {
+      "runId": 46347846608,
+      "sourceRevision": "e76d680f1087ea9465637afd2d54ed310eb8219b",
+      "conclusion": "success"
+    },
+    "DependencySecurity": {
+      "runId": 46347846609,
+      "sourceRevision": "e76d680f1087ea9465637afd2d54ed310eb8219b",
+      "conclusion": "success"
+    },
+    "IosSimulator": {
+      "runId": 46347381172,
+      "jobId": 141612775891,
+      "sourceRevision": "ed842c9a35c2833d2aed677562246a02917d11bb",
+      "conclusion": "success",
+      "scope": "unsigned iOS Simulator SDK native compile only",
+      "artifactId": 15344637885,
+      "artifactBytes": 174279,
+      "proofSha256": "3f682e07d039f77bf7e409d2ad0b4c57bc2e09c519c7cce5f20a56aeb1fb6269"
+    }
+  },
+  "publicVerification": {
+    "passed": true,
+    "verifiedAt": "2026-11-30T04:01:11.547Z",
+    "httpGetCount": 28,
+    "httpPostCount": 0,
+    "guideFilesByteExact": 22,
+    "browserWidths": [
+      1120,
+      390
+    ],
+    "browserPassed": true,
+    "cspErrors": 0,
+    "cspBypassed": false,
+    "old503ByteExact": true,
+    "new504ByteExact": true,
+    "oneCZipByteExact": true,
+    "roleAppAuthenticationTested": false,
+    "proofSha256": "ab59f08473c3800b3200b4b9d0a7a658b521a2e9ec67c65264216b7129c6d550"
+  },
+  "android": {
+    "versionName": "0.5.4",
+    "versionCode": 504,
+    "applicationId": "ru.skladkontur.app",
+    "url": "https://sklad-kontur.92.118.115.96.nip.io/downloads/Wirehouse-0.5.4-debug.apk",
+    "bytes": 5458272,
+    "sha256": "eae7d5f043e64c09a6f51941380764eecfce256a2505e92db86338aae3c05f28",
+    "signingCertificateSha256": "a30963e2c7ba74f6c4ef8636e0852832be320e77a50cb54c2253ed00570cf510",
+    "actualArtifactSourceRevision": "ed842c9a35c2833d2aed677562246a02917d11bb",
+    "physicalDeviceTested": false,
+    "physicalInstallAndPushDeferredByUser": true
+  },
+  "guide": {
+    "htmlUrl": "https://sklad-kontur.92.118.115.96.nip.io/downloads/guide-20261130/index.html",
+    "pdfUrl": "https://sklad-kontur.92.118.115.96.nip.io/downloads/guide-20261130/instruction.pdf",
+    "files": 22,
+    "historicalCaptureSourceRevision": "4000d6d279f886cdc728007bb5750f54d2ee0f4f",
+    "historicalCaptureReleaseVersion": "0.5.3",
+    "recapturedAs054": false,
+    "htmlSha256": "b8ccd0da125b1e5ac1edc9bdfc040688887f0b9fe49d8b3795dfeacf9a04781b",
+    "pdfSha256": "6712f609776dc4ecd3f4a28baa3888fe2d968ebe12155b9e1fbfadecea5cea05",
+    "mapSha256": "eb06434d403bcbe3073be1b0c035875d3187f1199038bed28c63c97717f911cf",
+    "originalOther20FileBytesUnchanged": true,
+    "nginxCspChanged": false
+  },
+  "nativeStable": {
+    "version": "0.4.3",
+    "sourceRevision": "aeb73f1080533daa96b4f231d1f0e38eda83b790",
+    "cfeSha256": "adfcfd868022daa5ff414561c3198de1b916d0f2f3b3d6ba9aeab9b3366e163d",
+    "zipSha256": "a9d6d1bd44f15bd735716c63ea7eac0a708048c892bc5882dafe8a48f10338c9",
+    "url": "https://sklad-kontur.92.118.115.96.nip.io/downloads/WirehouseExchange-0.4.3-rentestate30.zip",
+    "automaticEnabled": true,
+    "intervalSeconds": 60,
+    "bothSourcesCompletedAfterWebPublication": true,
+    "postPublicationObservationProofSha256": "e758e114cf6034ce4480f9384d630fe80805c486187c1742fc4f0cac440f68c8"
+  },
+  "candidate044": {
+    "copyOnly": true,
+    "copySnapshotKnownNoVatZero": 5,
+    "copySnapshotUnknownVat": 50,
+    "newTaxPacketsTransported": false,
+    "taxPacketAckTested": false,
+    "originalInstalled": false,
+    "actualNonzeroVatVerified": false,
+    "optionalNativeReplayApplied": false
+  },
+  "limits": {
+    "postPublicationAuthenticatedUiVerification": "passed_narrow_scope",
+    "physicalAndroid504Tested": false,
+    "physicalIosTested": false,
+    "apnsDeliveryTested": false,
+    "appStorePublicationClaimed": false,
+    "fin004Accepted": false,
+    "allRequirementsAccepted": false,
+    "githubReleaseTagPublishedClaimed": false
+  },
+  "deliveredChecklist": {
+    "passMarkedCriteria": 117,
+    "embeddedPictures": 229,
+    "countersHaveDifferentUnits": true,
+    "latestConfirmedCriteria": [
+      "MTR-008",
+      "E2E-15",
+      "INT-019"
+    ],
+    "newPictures": 4,
+    "oldPicturesPreserved": 225,
+    "allOtherCellsUnchanged": true,
+    "excelReadOnlyPassed": true,
+    "workbookSha256": "66b71ccd7757a7a6f6ca4f0b0e83a9e737c42e7ed75977b407a2a4bced44a542",
+    "publicationProofSha256": "40d500d6f166e086b6f7d05af1e1ad12fd91d33c9861caa842d3e776f7b23f34",
+    "modifiedByThisWebRelease": false,
+    "allRequirementsAccepted": false
+  },
+  "privateCredentialsOrPathsIncluded": false,
+  "authenticatedUiVerification": {
+    "passed": true,
+    "roles": [
+      "admin",
+      "tenant",
+      "manager",
+      "worker"
+    ],
+    "normalSessionRefresh": true,
+    "homeViewport": {
+      "width": 390,
+      "height": 844
+    },
+    "screenshots": 6,
+    "passiveConnectionIndicator": {
+      "width": 18,
+      "height": 18,
+      "state": "online",
+      "beforeProfile": true,
+      "clickable": false
+    },
+    "adminAccountHeadingPrefixOnce": true,
+    "adminAcceptedReading": {
+      "value": 226.492,
+      "consumption": 226.492,
+      "amount": 21516.74,
+      "accountingOwned": true,
+      "historyZeroTariffCaptionVisible": false
+    },
+    "server500Errors": 0,
+    "businessPostCalls": 0,
+    "nativeCalls": 0,
+    "allRoleBusinessProcessesRetested": false,
+    "proofSha256ByRole": {
+      "admin": "2175dad1ff8ea73eef8c59aa77ce1832e394aa3ee0fc041e08e366adfd657af0",
+      "tenant": "546378c2e7c42541fa328fa16ecf29f0a6c10b1ba1130dbbc124ffca41271b42",
+      "manager": "085e199d5571c75809a0eb22717cc660db2ddee8e5287f0e158b6f94f3725bf5",
+      "worker": "b798f7b5f411b4b98617815bdfe16def314d404e8e7eb02dac2601187b328d52"
+    }
+  }
+}
