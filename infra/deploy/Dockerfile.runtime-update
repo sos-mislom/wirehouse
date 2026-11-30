@@ -9,3 +9,4 @@ COPY packages/contracts/package.json packages/contracts/package.json
 COPY apps/api/src apps/api/src
 COPY apps/api/assets apps/api/assets
 COPY packages/contracts/src packages/contracts/src
+COPY docs/api docs/api
