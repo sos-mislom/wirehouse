@@ -1,6 +1,8 @@
 // Opt-in 0.4.3 only. Copy native tax facts; never calculate or apportion tax.
 Function RentalStatementVAT(Rows, Org, Contract)
-    Unknown = New Structure("vatRate,vatAmount", Null, Null);
+    // Missing tax facts use the JSON writer's Undefined -> null mapping.
+    // Native query NULL is a distinct type and is not a JSON scalar.
+    Unknown = New Structure("vatRate,vatAmount", Undefined, Undefined);
     If Rows["Регистратор"].Metadata().Name <> "АР_НачислениеАренднойПлаты" Then Return Unknown; EndIf;
     If Rows["ВидДвижения"] <> AccumulationRecordType.Receipt Or Rows["Сумма"] <= 0 Then Return Unknown; EndIf;
     If Rows["ЗачетАванса"] Or ValueIsFilled(Rows["ДокументОплаты"]) Then Return Unknown; EndIf;
@@ -20,7 +22,7 @@ Function RentalStatementVAT(Rows, Org, Contract)
 EndFunction
 
 Function RentalStatementVATMatch(Doc, Ledger, Org, Contract, LedgerCount)
-    Unknown = New Structure("vatRate,vatAmount", Null, Null);
+    Unknown = New Structure("vatRate,vatAmount", Undefined, Undefined);
     If LedgerCount <> 1 Or Not Doc.Posted Or Doc.DeletionMark Or Doc["РучнаяКорректировка"] Then Return Unknown; EndIf;
     If Ledger["ВидДвижения"] <> AccumulationRecordType.Receipt Or Ledger["Сумма"] <= 0 Then Return Unknown; EndIf;
     If Ledger["ЗачетАванса"] Or ValueIsFilled(Ledger["ДокументОплаты"]) Then Return Unknown; EndIf;
