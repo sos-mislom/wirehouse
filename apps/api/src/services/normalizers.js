@@ -1,5 +1,6 @@
 import { permissionsFor } from "../../../../packages/contracts/src/permissions.ts";
-export function createNormalizersService({}) {
+import { leaseContractType } from "../domain/lease-contract-type.js";
+export function createNormalizersService({ db } = {}) {
   const coerceBoolean = (value) => {
     if (typeof value === "boolean") {
       return value;
@@ -88,6 +89,7 @@ export function createNormalizersService({}) {
     tenantId: record.tenant_id,
     unitId: record.unit_id,
     contractNumber: record.contract_number,
+    contractType: leaseContractType(db, record),
     stage: record.stage,
     startDate: record.start_date,
     endDate: record.end_date,

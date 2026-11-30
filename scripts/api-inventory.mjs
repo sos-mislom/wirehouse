@@ -376,6 +376,7 @@ export const supplementaryOperations = [
 export function readModelSchemas(root = projectRoot) {
   const files = [
       "read-models.ts",
+      "lease-contract-type.ts",
       "auth-sessions.ts",
       "background-jobs.ts",
       "indexed-search.ts",

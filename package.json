@@ -28,7 +28,7 @@
     "test:mobile": "node --test tests/mobile-app.mjs tests/mobile-outbox.mjs",
     "test:mobile:back": "node --test tests/browser-mobile-back.mjs",
     "test:notifications": "node --test tests/notifications.test.mjs tests/push-lifecycle.test.mjs tests/push-privacy.test.mjs tests/browser-native-push.mjs tests/browser-notification-routing.mjs tests/browser-notification-settings.mjs",
-    "test:ui:components": "node --test tests/browser-workspace-tabs.mjs tests/browser-accounting-statement-details.mjs tests/browser-photo-source.mjs tests/browser-comment-audience.mjs tests/browser-viewport-notice.mjs tests/browser-reading-review.mjs tests/browser-meter-passport.mjs",
+    "test:ui:components": "node --test tests/browser-workspace-tabs.mjs tests/browser-accounting-statement-details.mjs tests/browser-photo-source.mjs tests/browser-comment-audience.mjs tests/browser-viewport-notice.mjs tests/browser-reading-review.mjs tests/browser-meter-passport.mjs tests/browser-native-contract-type.mjs",
     "check": "npm run typecheck && npm test && npm run build:web",
     "package:release": "node scripts/package-release.mjs",
     "db:migrate": "node --env-file-if-exists=.env apps/api/src/persistence/cli.js migrate",

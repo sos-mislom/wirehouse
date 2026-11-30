@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sourceDeletionFields } from "./integration-operations.ts";
 import { meterMeasurementUnitInput } from "./meter-measurements.ts";
+import { leaseContractTypeInput } from "./lease-contract-type.ts";
 export const identity = z.string().regex(/^[a-zA-Z0-9-]{1,100}$/);
 export const label = z.string().trim().min(1).max(300);
 export const note = z.string().trim().max(10000);
@@ -152,6 +153,7 @@ export const leaseExchangeInput = z
     tenantExternalId: label,
     unitExternalId: label,
     contractNumber: label,
+    contractType: leaseContractTypeInput.nullable().optional(),
     startDate: date,
     endDate: date,
     stage: z.enum([

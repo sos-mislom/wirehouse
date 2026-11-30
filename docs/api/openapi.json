@@ -17404,7 +17404,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/index.js",
-          "sha256": "92ba2d4a4877f152c6e58b19d02e9fdda2a3f274a0853a4396b8ca541eb7962d",
+          "sha256": "3e94ba67b017e0afbc8bace49865e3373f74a312651e50dda18daab64652ceb0",
           "evidence": {
             "kind": "literal",
             "value": "/api/realtime/state"
@@ -17485,7 +17485,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/index.js",
-          "sha256": "92ba2d4a4877f152c6e58b19d02e9fdda2a3f274a0853a4396b8ca541eb7962d",
+          "sha256": "3e94ba67b017e0afbc8bace49865e3373f74a312651e50dda18daab64652ceb0",
           "evidence": {
             "kind": "literal",
             "value": "/api/realtime/state"
@@ -59050,6 +59050,16 @@
           "contractNumber": {
             "type": "string"
           },
+          "contractType": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeaseContractType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stage": {
             "type": "string"
           },
@@ -59119,6 +59129,28 @@
           "documentName"
         ],
         "x-type-source": "packages/contracts/src/read-models.ts",
+        "x-validation": "static TypeScript shape; not a runtime response validator"
+      },
+      "LeaseContractType": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "refType": {
+            "const": "EnumRef.ВидыДоговоровКонтрагентов",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "refType"
+        ],
+        "x-type-source": "packages/contracts/src/lease-contract-type.ts",
         "x-validation": "static TypeScript shape; not a runtime response validator"
       },
       "LeaseDocument": {
@@ -61390,7 +61422,7 @@
     "canonicalOperations": 235,
     "compatibilityAliases": 234,
     "paths": 413,
-    "responseTypeSchemas": 47,
+    "responseTypeSchemas": 48,
     "handlerFiles": 33,
     "exactHandlerOperations": [
       {
@@ -62053,7 +62085,7 @@
       },
       {
         "file": "apps/api/src/index.js",
-        "sha256": "92ba2d4a4877f152c6e58b19d02e9fdda2a3f274a0853a4396b8ca541eb7962d"
+        "sha256": "3e94ba67b017e0afbc8bace49865e3373f74a312651e50dda18daab64652ceb0"
       },
       {
         "file": "packages/contracts/src/access.ts",
@@ -62061,7 +62093,7 @@
       },
       {
         "file": "packages/contracts/src/accounting.ts",
-        "sha256": "c29f8a194072d630627ff2ddda932635748fb043d26ba0b3d2af7d7c37aa727f"
+        "sha256": "d2f6d9426c27b22d88385b9321dd596035c204e1be1563ddff341833a3652a78"
       },
       {
         "file": "packages/contracts/src/agenda.ts",
@@ -62120,6 +62152,10 @@
         "sha256": "cccf31827d1c427590e6a85567d0d693e2f67ac6da8d64755aa86ece1e8d387f"
       },
       {
+        "file": "packages/contracts/src/lease-contract-type.ts",
+        "sha256": "49f7b8ca45c2e5a6b47621332806e98d2d11bcc0c236f4f46475df3816167baa"
+      },
+      {
         "file": "packages/contracts/src/maintenance-import.ts",
         "sha256": "41f642b50fe3781f7083a0042e9315eeb4aa402e5a0de60f6bf96fe951d1f1e9"
       },
@@ -62153,7 +62189,7 @@
       },
       {
         "file": "packages/contracts/src/read-models.ts",
-        "sha256": "4d2d360a2ae951caa5d1fa6b93c03d6291c0192ff85aba3874cc51521a852f2e"
+        "sha256": "5135228afac2aed3b59bf444dc17ebb6bc20169937658fdba1fbe839783d9746"
       },
       {
         "file": "packages/contracts/src/realtime-schema.ts",
