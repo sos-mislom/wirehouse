@@ -332,12 +332,15 @@ export function OperationCard({
                     <div className="reading-row" key={r.id}>
                       <strong>
                         {r.period}: {r.previous} → {r.value} · расход{" "}
-                        {r.consumption} · {currency(r.amount)}
+                        {r.consumption}
+                        {typeof r.amount === "number" && Number.isFinite(r.amount) && (
+                          <> · {currency(r.amount)}</>
+                        )}
                       </strong>
                       {hasKnownReadingTariff(r.tariff, r.accountingOwned) && (
                         <p>Тариф на момент ввода: {currency(r.tariff)}</p>
                       )}
-                      {r.allocations.map((a: Row, i: number) => (
+                      {Array.isArray(r.allocations) && r.allocations.map((a: Row, i: number) => (
                         <p key={i}>
                           {overview.tenants?.find((t) => t.id === a.tenantId)
                             ?.name || "Арендатор"}{" "}
