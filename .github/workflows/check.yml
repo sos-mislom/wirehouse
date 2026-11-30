@@ -28,7 +28,7 @@ jobs:
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:postgres
-      - run: node --test --test-concurrency=1 tests/browser-upload-progress.mjs tests/browser-reading-offline.mjs tests/browser-operational-monitoring.mjs
+      - run: node --test --test-concurrency=1 tests/browser-upload-progress.mjs tests/browser-reading-offline.mjs tests/browser-operational-monitoring.mjs tests/browser-optimistic-chat.mjs tests/browser-chat-loading.mjs tests/browser-readings-toolbar.mjs
       - run: npm run test:mobile:back
       - run: npm run test:ui:components
       - run: npm run test:browser

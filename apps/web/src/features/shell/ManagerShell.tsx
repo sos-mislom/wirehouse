@@ -14,6 +14,7 @@ import { ManagerScreen } from "./ManagerScreen";
 import { AccountMenu } from "./AccountMenu";
 import { RoleAvatar } from "../../ui/RoleAvatar";
 import { OfflineBanner } from "./OfflineBanner";
+import { canAccessManagerScreen } from "../../shared/manager-screen-access";
 import "./manager-mobile-composition.css";
 export function ManagerShell({
   accountCloseRequest = 0,
@@ -128,14 +129,16 @@ export function ManagerShell({
             className="workspace-navigation-groups"
           >
             <div className="mvp-nav-group" aria-label="Основные разделы">
-              {managerMainNav.map(navItem)}
+              {managerMainNav.filter((screen) => canAccessManagerScreen(session.user, screen)).map(navItem)}
             </div>
             <div className="workspace-extra-nav">
               <div
                 id="workspace-extra-groups"
                 className="workspace-extra-groups"
               >
-                {managerExtraNavGroups.map((group) => (
+                {managerExtraNavGroups.map((group) => ({ ...group,
+                  screens: group.screens.filter((screen) => canAccessManagerScreen(session.user, screen)),
+                })).filter((group) => group.screens.length > 0).map((group) => (
                   <div className="mvp-nav-group" key={group.label}>
                     <h2 className="navigation-group-label">{group.label}</h2>
                     {group.screens.map(navItem)}
@@ -202,7 +205,7 @@ export function ManagerShell({
           aria-label="Быстрые переходы"
           inert={mobileNavOpen || undefined}
         >
-          {managerMobileNav.map((screen) => (
+          {managerMobileNav.filter((screen) => canAccessManagerScreen(session.user, screen)).map((screen) => (
             <Button
               variant="plain"
               type="button"

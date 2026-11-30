@@ -26,6 +26,7 @@ import { Catalog } from "../platform/Catalog";
 import { Estimates } from "../platform/Estimates";
 import { AuditLog } from "../platform/AuditLog";
 import {EquipmentHierarchy} from './EquipmentHierarchy';
+import { canAccessStaffTab } from "../../shared/manager-screen-access";
 import {
   isOperationsTab,
   operationsRouteError,
@@ -119,10 +120,13 @@ export function Operations(props: Props) {
               "materials",
               "contractors",
             ].includes(key)) &&
-        (key !== "audit" || hasPermission(user, "audit.read")) &&
-        (key !== "access" || hasPermission(user, "permissions.manage")),
+        (!["users", "access", "audit"].includes(key) || canAccessStaffTab(user, key)),
     )
     .map(([id, label]) => ({ id, label, disabled: busy }));
+  const allowedStaffTab = initialTab === "users" ? mainTabs[0]?.id : undefined;
+  useEffect(() => {
+    if (allowedStaffTab && !canAccessStaffTab(user, tab)) setTab(allowedStaffTab);
+  }, [allowedStaffTab, user, tab]);
   const activePlanView = selectedRow && tab === "plans" ? "schedule" : planView;
   const showRegister =
     ![

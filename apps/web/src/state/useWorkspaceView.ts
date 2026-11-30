@@ -10,6 +10,8 @@ import { navSections } from "../shared/navigation";
 import { type ChatThread, type Section, type Unit } from "../shared/types";
 import type { WorkspaceState } from "./useWorkspaceState";
 import {useIndexedSearch} from '../shared/useIndexedSearch';
+import { canManageLeaseDocuments } from "../shared/manager-screen-access";
+import { chatThreadKey } from "../shared/chat-query-plan";
 export function useWorkspaceView(state: WorkspaceState) {
   const {
     session,
@@ -61,7 +63,7 @@ export function useWorkspaceView(state: WorkspaceState) {
     ? session.user.permissions.includes("portfolio.write")
     : false;
   const canManageDocuments = session
-    ? session.user.permissions.includes("leases.write")
+    ? canManageLeaseDocuments(session.user)
     : false;
   const isManagerShell = session
     ? ["admin", "manager"].includes(session.user.role)
@@ -478,14 +480,9 @@ export function useWorkspaceView(state: WorkspaceState) {
     const grouped = new Map<string, ChatThread>();
 
     tickets
-      .filter((ticket) => ticket.tenantId)
       .forEach((ticket) => {
-        const tenantId = ticket.tenantId as string;
+        const tenantId = chatThreadKey(ticket);
         const tenant = tenantById.get(tenantId);
-
-        if (!tenant) {
-          return;
-        }
 
         const current = grouped.get(tenantId);
         const unreadIncrement =
@@ -498,7 +495,7 @@ export function useWorkspaceView(state: WorkspaceState) {
         if (!current) {
           grouped.set(tenantId, {
             tenantId,
-            tenantName: tenant.name,
+            tenantName: tenant?.name ?? ticket.title,
             propertyName: ticket.propertyName ?? null,
             preview: ticket.title,
             lastActivity: ticket.updatedAt,
@@ -540,7 +537,7 @@ export function useWorkspaceView(state: WorkspaceState) {
     }
 
     return [...tickets]
-      .filter((ticket) => isWorker || ticket.tenantId === selectedChatTenantId)
+      .filter((ticket) => isWorker || chatThreadKey(ticket) === selectedChatTenantId)
       .sort(
         (left, right) =>
           new Date(left.createdAt).getTime() -

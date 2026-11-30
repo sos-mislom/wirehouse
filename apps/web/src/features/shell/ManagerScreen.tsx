@@ -1,4 +1,5 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
+import { canAccessManagerScreen } from "../../shared/manager-screen-access";
 import { Agenda } from "../../Agenda";
 import { requestBillingView } from "../billing/billing-view";
 import { useWorkspace } from "../../app/WorkspaceContext";
@@ -116,6 +117,12 @@ export function ManagerScreen() {
     refreshWorkspace,
     openUnitDetail,
   } = useWorkspace();
+
+  const accessible = canAccessManagerScreen(session.user, managerScreen);
+  useEffect(() => {
+    if (!accessible) setManagerScreen("dashboard");
+  }, [accessible, setManagerScreen]);
+  if (!accessible) return <ManagerDashboard />;
 
   if (managerScreen === "agenda")
     return (

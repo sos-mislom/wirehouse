@@ -24,6 +24,7 @@ export function Register<T extends { id: string }>({
   onSelect,
   filters,
   action,
+  toolbarAction,
   empty = "Записей пока нет.",
   filtersActive,
   pagination,
@@ -53,6 +54,8 @@ export function Register<T extends { id: string }>({
   /** Whether the `filters` narrow the rows; unknown keeps the filter bar. */
   filtersActive?: boolean;
   action?: ReactNode;
+  /** Primary action beside search; rare list actions remain in view options. */
+  toolbarAction?: ReactNode;
   empty?: string;
 } & (
   | { pagination: ServerPagination; searchText?: never }
@@ -156,7 +159,7 @@ export function Register<T extends { id: string }>({
             aria-hidden="true"
           />
         </h3>
-        {!searchable && !filters && !nothingToFilter ? (
+        {toolbarAction ? null : !searchable && !filters && !nothingToFilter ? (
           <div className="mvp-actions">
             {action}
             {exportAction}
@@ -166,8 +169,8 @@ export function Register<T extends { id: string }>({
           (action||exportAction)?<div className='mvp-actions'>{action}{exportAction}</div>:null
         )}
       </div>
-      {!nothingToFilter && (searchable || filters) && (
-        <FilterBar actions={settingsButton}>
+      {(!nothingToFilter || toolbarAction) && (searchable || filters) && (
+        <FilterBar actions={settingsButton} className={toolbarAction ? "filter-bar--primary-action" : undefined}>
           {searchable && (
             <FilterSearch
               label={`Поиск: ${title}`}
@@ -179,11 +182,15 @@ export function Register<T extends { id: string }>({
               }}
             />
           )}
+          {toolbarAction}
           {filters}
         </FilterBar>
       )}
       {settingsOpen && (
         <div className="register-options" id={id + "-settings"}>
+          {toolbarAction && (action || exportAction) ? (
+            <div className="mvp-actions">{action}{exportAction}</div>
+          ) : null}
           <label>
             Плотность
             <Select

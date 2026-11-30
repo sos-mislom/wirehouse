@@ -8,6 +8,8 @@ import {
 import type { WorkspaceModel } from "./useWorkspaceModel";
 import type { OperationsData } from "../features/operations/shared";
 import { refreshAuthentication } from "../api/session";
+import { chatQueryTickets, chatMessagesFromSnapshots } from "../shared/chat-query-plan";
+import { canAccessManagerScreen } from "../shared/manager-screen-access";
 import type {
   Overview,
   Ticket,
@@ -22,7 +24,6 @@ import type {
   ImportBatch,
   ImportApproval,
   SystemReadiness,
-  ChatMessage,
 } from "../shared/types";
 
 function useResult<T>(
@@ -44,6 +45,7 @@ function useResult<T>(
   return query;
 }
 export function useLiveWorkspace(m: WorkspaceModel) {
+  const chatFailure = useRef("");
   const token = m.session?.token,
     client = useQueryClient();
   // A remote revoke ends authentication without discarding unsent work. A
@@ -143,7 +145,10 @@ export function useLiveWorkspace(m: WorkspaceModel) {
     (v) => m.setChecklistTemplates(v.items),
     m.setError,
   );
-  const billing = m.isManagerShell && m.managerScreen === "billing";
+  const billing = m.isManagerShell && m.managerScreen === "billing" &&
+    !!m.session && canAccessManagerScreen(m.session.user, "billing");
+  const imports = m.isManagerShell && m.managerScreen === "import" &&
+    !!m.session && canAccessManagerScreen(m.session.user, "import");
   useResult<{ items: BillingInvoice[] }>(
     token,
     "/api/billing/invoices",
@@ -168,21 +173,21 @@ export function useLiveWorkspace(m: WorkspaceModel) {
   useResult<{ items: ImportBatch[] }>(
     token,
     "/api/import-batches",
-    m.isManagerShell && m.managerScreen === "import",
+    imports,
     (v) => m.setImportBatches(v.items),
     m.setError,
   );
   useResult<{ items: ImportApproval[] }>(
     token,
     "/api/import-approvals",
-    m.isManagerShell && m.managerScreen === "import",
+    imports,
     (v) => m.setImportApprovals(v.items),
     m.setError,
   );
   useResult<SystemReadiness>(
     token,
     "/api/system/readiness",
-    m.isManagerShell && m.managerScreen === "import",
+    imports,
     m.setSystemReadiness,
     m.setError,
   );
@@ -192,15 +197,22 @@ export function useLiveWorkspace(m: WorkspaceModel) {
       : (m.isTenant && m.activeWorkspaceSection === "chat") ||
         (m.isWorker && m.activeWorkspaceSection === "service" && m.workerChatVisible)) &&
     (m.isWorker ? m.selectedChatTickets.length > 0 : !!m.selectedChatTenantId);
+  const chatTargets = chatQueryTickets(m.isWorker, m.selectedChatTickets, m.selectedChatTargetTicket);
   const paths = chatEnabled
-    ? (m.isWorker
-        ? m.selectedChatTargetTicket ? [m.selectedChatTargetTicket] : []
-        : m.selectedChatTickets).map((t) => `/api/tickets/${t.id}/comments`)
+    ? chatTargets.map((t) => `/api/tickets/${t.id}/comments`)
     : [];
   const revision = useLiveBatch(token, paths),
     pathsKey = JSON.stringify(paths);
   useEffect(() => {
+    const reportFailure = (failure: string) => {
+      if (failure === chatFailure.current) return;
+      const previous = chatFailure.current;
+      chatFailure.current = failure;
+      if (failure) m.setError(failure);
+      else if (previous) m.setError(current => current === previous ? "" : current);
+    };
     if (!token || !paths.length) {
+      reportFailure("");
       m.setChatMessages([]);
       m.setChatBusy(false);
       return;
@@ -211,31 +223,8 @@ export function useLiveWorkspace(m: WorkspaceModel) {
     m.setChatBusy(
       snapshots.every((s) => !s.data) && snapshots.some((s) => s.loading),
     );
-    const messages: ChatMessage[] = snapshots.flatMap((snapshot, i) =>
-      (snapshot.data?.items ?? []).map((comment) => ({
-        id: comment.id,
-        ticketId: m.selectedChatTickets[i].id,
-        ticketNumber: m.selectedChatTickets[i].number,
-        authorName: comment.authorName ?? "—",
-        authorRole: comment.authorRole,
-        sourceChannel: comment.sourceChannel,
-        audience: comment.audience,
-        content: comment.content,
-        createdAt: comment.createdAt,
-        direction: m.isTenant
-          ? comment.authorRole === "tenant"
-            ? "outgoing"
-            : "incoming"
-          : comment.authorRole === "tenant"
-            ? "incoming"
-            : "outgoing",
-      })),
-    );
-    m.setChatMessages(
-      messages.sort(
-        (a, b) =>
-          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-      ),
-    );
+    const failure = snapshots.find(snapshot => snapshot.error)?.error;
+    reportFailure(failure ?? "");
+    m.setChatMessages(chatMessagesFromSnapshots(chatTargets, snapshots, m.isTenant));
   }, [token, pathsKey, revision, m.isTenant]);
 }

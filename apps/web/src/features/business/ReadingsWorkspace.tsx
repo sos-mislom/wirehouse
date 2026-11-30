@@ -11,8 +11,8 @@ import {
   type FormEvent,
 } from "react";
 import "./readings-photo.css";
-import "./readings-personal.css";
 import "../../ui/personal-register.css";
+import "./readings-personal.css";
 import { ServiceStatusFilter } from "../tickets/ServiceStatusFilter";
 import { isRequestCancelled } from "../../api/read-errors";
 import { cameraAccept } from "../../platform/photo";
@@ -629,25 +629,26 @@ export function ReadingsWorkspace({
         }
       });
   };
+  const submitAction = canSubmit ? (
+    <Button
+      className="readings-submit-trigger"
+      variant="primary"
+      onClick={() => {
+        resource.setError("");
+        setDirty(false);
+        setPanel("send");
+      }}
+    >
+      <ActionIcon name="upload" />
+      Прикрепить показания
+    </Button>
+  ) : null;
   return (
     <section
       className={`business-stack readings-workspace${user.role === "tenant" ? " readings-workspace--tenant personal-register" : ""}`}
     >
       <Feedback {...resource} />
-      {canSubmit && (
-        <Button
-          className="readings-submit-trigger"
-          variant="primary"
-          onClick={() => {
-            resource.setError("");
-            setDirty(false);
-            setPanel("send");
-          }}
-        >
-          <ActionIcon name="upload" />
-          Прикрепить показания
-        </Button>
-      )}
+      {view !== "submissions" && submitAction}
       {showPeriods && (
         <WorkspaceTabs
           idPrefix="readings-view"
@@ -670,6 +671,7 @@ export function ReadingsWorkspace({
           <>
             <Register
               title="Показания"
+              toolbarAction={submitAction}
               exportOptions={{token,kind:'readings',filters:{status,...(workerId?{workerId}: {})}}}
               action={
                 onCreateMeter && canManagePeriods ? (
@@ -751,6 +753,7 @@ export function ReadingsWorkspace({
                 },
               ]}
               filters={
+                <div className="readings-status-control" data-active={status ? true : undefined} title={status ? reviewLabels[status as keyof typeof reviewLabels] : "Все статусы"}>
                 <ServiceStatusFilter
                   label="Статус показания"
                   value={status}
@@ -762,6 +765,7 @@ export function ReadingsWorkspace({
                     { value: "rejected", label: "Отклонено" },
                   ]}
                 />
+                </div>
               }
             />
           </>

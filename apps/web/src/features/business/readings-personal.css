@@ -1,6 +1,9 @@
 .readings-workspace .readings-submit-trigger {
-  width: 100%;
-  min-height: 44px;
+  width: auto;
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: 12px;
+  white-space: nowrap;
   justify-content: center;
 }
 .readings-workspace .data-register[aria-label="Показания"] > .register-heading {
@@ -39,6 +42,94 @@
   white-space: nowrap;
 }
 @media (max-width: 760px) {
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) {
+    display: grid;
+    position: relative;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    align-items: center;
+    gap: 4px;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) > .filter-bar-controls {
+    display: contents;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search-control > .ui-control {
+    min-width: 0;
+    padding-inline: 12px;
+    color: transparent;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search-control > .ui-control::placeholder {
+    color: transparent;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search-control > .ui-icon-button {
+    display: none;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:has(input:not(:placeholder-shown)) .ui-control {
+    border-color: var(--line-700);
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:focus-within {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:focus-within .ui-control {
+    color: var(--ink);
+    padding-inline: 36px 44px;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:focus-within .ui-control::placeholder {
+    color: var(--neutral-600);
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:focus-within .ui-icon-button {
+    display: inline-flex;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main .readings-submit-trigger {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 13px;
+    gap: 0;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main .readings-submit-trigger > svg {
+    display: none;
+  }
+  .readings-workspace .filter-bar--primary-action .readings-status-control {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .readings-workspace .filter-bar--primary-action .readings-status-control .service-status-filter__chip.ui-button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .readings-workspace .filter-bar--primary-action .readings-status-control .service-status-filter__chip > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .readings-workspace .filter-bar--primary-action .readings-status-control[data-active] .service-status-filter__chip {
+    color: var(--line-700);
+    background: var(--line-soft);
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) > .filter-bar-actions {
+    position: static;
+    grid-column: 4;
+    grid-row: 1;
+    width: 44px;
+  }
   .reading-status-events { display: grid; gap: 8px; }
   .reading-status-events li {
     display: flex;
@@ -47,4 +138,33 @@
     gap: 12px;
   }
   .reading-status-events time { flex-shrink: 0; }
+}
+@media (max-width: 339px) {
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) {
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+    gap: 8px;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:first-child {
+    grid-column: 1 / -1;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search:focus-within {
+    position: static;
+    inset: auto;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search-control > .ui-control {
+    color: var(--ink);
+    padding-inline: 36px 44px;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search-control > .ui-control::placeholder {
+    color: var(--neutral-600);
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) .filter-search-control > .ui-icon-button {
+    display: inline-flex;
+  }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main .readings-submit-trigger {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .readings-workspace .filter-bar--primary-action .readings-status-control { grid-column: 2; grid-row: 2; }
+  .readings-workspace .filter-bar.filter-bar--primary-action .filter-bar-main:has(.readings-submit-trigger) > .filter-bar-actions { grid-column: 3; grid-row: 2; }
 }

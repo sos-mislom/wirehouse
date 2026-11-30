@@ -2,6 +2,7 @@ import { ActionIcon } from "../business/ActionIcon";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { Button, IconButton, Input, Select } from "../../ui";
 import "./management-mobile.css";
+import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 export function ManagerStaffCreate() {
   const {
     setManagerScreen,
@@ -85,10 +86,10 @@ export function ManagerStaffCreate() {
               value={staffCreateForm.role}
             >
               <option value="worker">{t.roles.worker}</option>
-              {session?.user.role === "admin" ? (
+              {session?.user.role === "admin" && hasPermission(session.user, "permissions.manage") ? (
                 <option value="manager">{t.roles.manager}</option>
               ) : null}
-              {session?.user.role === "admin" ? (
+              {session?.user.role === "admin" && hasPermission(session.user, "permissions.manage") ? (
                 <option value="admin">{t.roles.admin}</option>
               ) : null}
             </Select>
