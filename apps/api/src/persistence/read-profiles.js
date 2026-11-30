@@ -16,6 +16,8 @@ const workspace = Object.keys(tables).filter(
     !["exchange_inbox", "exchange_outbox", "auth_challenges"].includes(name),
 );
 export function readCollectionsFor(pathname) {
+  if (/^\/api\/integrations\/accounting\/[a-zA-Z0-9-]+\/capabilities$/.test(pathname))
+    return ["users", "accounting_sources", "integration_reports"];
   if (/^\/api\/documents\/templates\/[a-z0-9-]+\/(pdf|docx)$/.test(pathname))
     return ["users"];
   if (pathname === "/api/auth/tenant/onboarding") return [];
