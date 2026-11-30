@@ -38,10 +38,13 @@ test(
     </>);
   `,
     );
+    const workspaceContext = path.join(directory, "workspace-context.jsx").replaceAll("\\", "/");
+    fs.writeFileSync(workspaceContext, `export function useWorkspace(){return {session:{token:'isolated-photo-source-token',user:{id:'photo-source-worker',role:'worker'}}};}`);
     await build({
       root: directory,
       configFile: false,
       logLevel: "silent",
+      plugins: [{name:"photo-source-workspace-context",enforce:"pre",resolveId(source){if(/(?:^|\/)WorkspaceContext(?:\.tsx)?$/.test(source))return workspaceContext;}}],
       define: {
         "import.meta.env.VITE_WAREHOUSE_MOBILE_ROLES":
           JSON.stringify("tenant,worker"),
@@ -77,7 +80,7 @@ test(
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     t.after(() => new Promise((resolve) => server.close(resolve)));
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : undefined)});
     t.after(() => browser.close());
     const context = await browser.newContext({
       viewport: { width: 360, height: 800 },
