@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import {
   dependencyInventory,
   generate,
@@ -25,6 +26,19 @@ test("License inventory is deterministic, includes nested/development SDKs and k
   assert.equal(result.packages[1].developmentOnly, true);
   assert.equal(result.declarations.length, 2);
   assert.match(result.lockSha256, /^[0-9a-f]{64}$/);
+});
+test("Lockfile provenance is identical for LF/CRLF checkout and still detects changed dependencies", () => {
+  const lf = JSON.stringify({
+    lockfileVersion: 3,
+    packages: { "node_modules/tool": { version: "1.0.0", license: "MIT" } },
+  }, null, 2) + "\n";
+  const crlf = lf.replace(/\n/g, "\r\n");
+  const inventory = dependencyInventory(lf);
+  assert.deepEqual(dependencyInventory(crlf), inventory);
+  assert.equal(inventory.lockSha256,
+    crypto.createHash("sha256").update(lf).digest("hex"));
+  assert.notEqual(dependencyInventory(crlf.replace("1.0.0", "1.0.1")).lockSha256,
+    inventory.lockSha256);
 });
 test("Committed inventory exactly matches the current lockfile; CI scans all dependencies and schedules reviewable updates", () => {
   const result = generate(process.cwd(), { check: true });

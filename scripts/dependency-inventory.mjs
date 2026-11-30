@@ -52,7 +52,12 @@ export function dependencyInventory(lockText) {
   return {
     schemaVersion: 1,
     source: "package-lock.json",
-    lockSha256: crypto.createHash("sha256").update(lockText).digest("hex"),
+    // Git checks out the same lockfile with CRLF on Windows and LF in Linux CI.
+    // Normalize only line endings; dependency/content changes still change it.
+    lockSha256: crypto
+      .createHash("sha256")
+      .update(lockText.replace(/\r\n/g, "\n"))
+      .digest("hex"),
     scope:
       "All third-party npm package installations in the lockfile, including development and optional packages. Native Maven/CocoaPods/OS components and cloud service terms are documented separately in VENDOR_SDK_SERVICES_RU.md.",
     declarations,
