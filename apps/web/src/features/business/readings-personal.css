@@ -15,3 +15,36 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.reading-status-events {
+  display: flex;
+  gap: 16px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.reading-status-events li {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.reading-status-events li > span { font-weight: 600; }
+.reading-status-events time {
+  color: var(--neutral-600);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .reading-status-events { display: grid; gap: 8px; }
+  .reading-status-events li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .reading-status-events time { flex-shrink: 0; }
+}
