@@ -1653,6 +1653,7 @@ try {
   assert.ok(downloadedHtml.includes("Проверка оборудования"));
   assert.equal(downloadedHtml, previewedHtml, "Explicit download preserves the previewed document bytes");
   await documentPreview.getByRole("button", {name: "Закрыть панель", exact: true}).click();
+  await documentPreview.waitFor({state: "hidden"});
   await capture(page, {
     path: ".deploy/business-desktop-documents.png",
     fullPage: true,
@@ -2059,6 +2060,7 @@ try {
   );
   assert.deepEqual(fs.readFileSync(await downloadedPhoto.path()), Buffer.from(proofPhotoBase64, "base64"));
   await photoPreview.getByRole("button", {name: "Закрыть панель", exact: true}).click();
+  await photoPreview.waitFor({state: "hidden"});
   await tenantPage.getByRole("tab", { name: "Работа", exact: true }).click();
   await proofPanel
     .getByRole("button", { name: "Принять результат", exact: true })
