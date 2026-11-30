@@ -26,7 +26,9 @@ test('HTTP and SQL reject invalid readings atomically against the imported basel
     assert.equal(result.status, 200);
   };
   const equal = await send(125);
-  assert.equal(equal.consumption, 0);
+  const workspace = await call('/api/readings', f.worker);
+  assert.equal(workspace.status, 200);
+  assert.equal(workspace.body.submissions.find(row => row.id === equal.id).consumption, 0);
   await reject(equal);
   const atMaximum = await send(162.5);
   assert.equal(atMaximum.anomaly, false);
