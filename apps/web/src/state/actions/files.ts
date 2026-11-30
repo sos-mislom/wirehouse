@@ -43,7 +43,7 @@ export function useFilesActions(
       const filename = rawFilename.includes("%")
         ? decodeURIComponent(rawFilename)
         : rawFilename;
-      await deliverFile(await response.blob(), filename);
+      await deliverFile(await response.blob(), filename, { preferPreview: true });
     } catch (caughtError) {
       setError(
         caughtError instanceof Error ? caughtError.message : "Download failed",

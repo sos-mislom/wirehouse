@@ -8,6 +8,9 @@ import { ActionIcon } from "./shared";
 import { cameraAccept } from "../../platform/photo";
 import { isNativeApp } from "../../platform/native";
 import { PhotoSourceSheet } from "../../platform/PhotoSourceSheet";
+import { ProtectedFileThumbnail } from "../../ui/ProtectedFileThumbnail";
+import { useWorkspace } from "../../app/WorkspaceContext";
+import { fetchDocumentBlob } from "./shared";
 export function TicketWorkPhotos({
   workflow: w,
   documents,
@@ -23,6 +26,7 @@ export function TicketWorkPhotos({
   onUpload: (file: File, phase: string) => void;
   onDownload: (document: EntityDocument) => void;
 }) {
+  const { session } = useWorkspace();
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const cameraInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const [sourcePhase, setSourcePhase] = useState<string | null>(null);
@@ -58,13 +62,15 @@ export function TicketWorkPhotos({
     <div className="work-proof-files">
       {items.map((d) => (
         <div className="work-proof-file" key={d.id}>
+          <ProtectedFileThumbnail identity={`${session.user.id}/${d.id}/${d.version}`} name={d.name}
+            load={() => fetchDocumentBlob(session.token, d.id)} onOpen={() => onDownload(d)} />
           <span>{d.name}</span>
           <IconButton
-            label={`Скачать ${d.name}`}
+            label={`Открыть ${d.name}`}
             disabled={busy}
             onClick={() => onDownload(d)}
           >
-            <ActionIcon name="download" />
+            <ActionIcon name="document" />
           </IconButton>
         </div>
       ))}

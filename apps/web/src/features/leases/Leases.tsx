@@ -3,7 +3,6 @@ import { AccountingWorkspace } from "../business/AccountingWorkspace";
 import { ReadingsWorkspace } from "../business/ReadingsWorkspace";
 import { DocumentRegistry } from "../business/DocumentRegistry";
 import { useWorkspace } from "../../app/WorkspaceContext";
-import { BotLinkPanel } from "../../MessengerButtons";
 import { TenantServices } from "../operations/TenantServices";
 import { ResponsiveTable } from "../../ResponsiveTable";
 import {
@@ -98,7 +97,6 @@ export function Leases() {
               { id: "readings", label: "Показания" },
               { id: "documents", label: "Документы" },
               { id: "services", label: "Услуги" },
-              { id: "connection", label: "Связь" },
             ]}
             value={rentalTab}
             onChange={setRentalTab}
@@ -149,15 +147,6 @@ export function Leases() {
           >
             <TenantServices data={operations} />
           </div>
-          <article
-            className="personal-rental-panel"
-            role="tabpanel"
-            id={`${tabId}-panel-connection`}
-            aria-labelledby={`${tabId}-tab-connection`}
-            style={panelStyle("connection")}
-          >
-            <BotLinkPanel token={session.token} />
-          </article>
         </>
       )}
       <article

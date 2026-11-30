@@ -53,9 +53,6 @@ export function clearSessionToken() {
     );
 }
 
-const previewableType =
-  /^(application\/pdf|image\/(png|jpeg|gif|webp)|audio\/[\w.+-]+|video\/[\w.+-]+)$/;
-
 const blobToBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -72,11 +69,14 @@ export async function deliverFile(
   fileName: string,
   { preferPreview = false }: { preferPreview?: boolean } = {},
 ) {
+  if (preferPreview) {
+    const { openBlobPreview } = await import("./file-preview");
+    openBlobPreview(blob, fileName);
+    return;
+  }
   if (!isNativeApp) {
     const url = URL.createObjectURL(blob);
-    if (preferPreview && previewableType.test(blob.type)) {
-      window.open(url, "_blank", "noopener,noreferrer");
-    } else {
+    {
       const link = document.createElement("a");
       link.href = url;
       link.download = fileName;

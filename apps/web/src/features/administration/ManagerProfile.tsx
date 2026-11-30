@@ -69,7 +69,7 @@ export function ManagerProfile() {
         id="profile-views-panel-messengers"
         aria-labelledby="profile-views-tab-messengers"
       >
-        <BotLinkPanel token={session.token} />
+        <BotLinkPanel token={session.token} compact />
       </article>
       <article
         className="mvp-card"

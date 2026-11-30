@@ -10,6 +10,8 @@ import {
 } from "../../shared/format";
 import { type Ticket } from "../../shared/types";
 import { IconButton, Input } from "../../ui";
+import { ProtectedFileThumbnail } from "../../ui/ProtectedFileThumbnail";
+import { authenticatedFetch } from "../../api/client";
 export function TicketAttachmentBlock({
   ticket,
   title,
@@ -94,6 +96,12 @@ export function TicketAttachmentBlock({
               className={`attachment-card attachment-card--${item.mediaType}`}
               key={item.id}
             >
+              {item.mediaType === "image" && <ProtectedFileThumbnail identity={`${session.user.id}/${item.id}`} name={item.fileName}
+                load={async () => {
+                  const response = await authenticatedFetch(`/api/tickets/${ticket.id}/attachments/${item.id}`, session.token);
+                  if (!response.ok) throw new Error("Не удалось открыть фотографию");
+                  return response.blob();
+                }} onOpen={() => void openTicketAttachment(ticket.id, item)} />}
               <div className="ticket-file-info">
                 <strong>{item.fileName}</strong>
                 <small>

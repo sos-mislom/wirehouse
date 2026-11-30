@@ -95,6 +95,7 @@ export function readPushConfig(env = process.env) {
       clientEmail: fcm.client_email,
       privateKey: fcm.private_key,
       tokenUri: fcm.token_uri || "https://oauth2.googleapis.com/token",
+      tokenRequestUri: env.FCM_TOKEN_REQUEST_URI || fcm.token_uri || "https://oauth2.googleapis.com/token",
       origin: env.FCM_API_ORIGIN || "https://fcm.googleapis.com",
     },
     apns,
@@ -126,7 +127,7 @@ export function createPushService({
     const signature = crypto
       .sign("RSA-SHA256", Buffer.from(unsigned), config.fcm.privateKey)
       .toString("base64url");
-    const response = await fetch(config.fcm.tokenUri, {
+    const response = await fetch(config.fcm.tokenRequestUri || config.fcm.tokenUri, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({

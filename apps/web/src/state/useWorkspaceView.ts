@@ -535,18 +535,18 @@ export function useWorkspaceView(state: WorkspaceState) {
     [chatThreads, selectedChatTenantId],
   );
   const selectedChatTickets = useMemo(() => {
-    if (!selectedChatTenantId) {
+    if (!isWorker && !selectedChatTenantId) {
       return [];
     }
 
     return [...tickets]
-      .filter((ticket) => ticket.tenantId === selectedChatTenantId)
+      .filter((ticket) => isWorker || ticket.tenantId === selectedChatTenantId)
       .sort(
         (left, right) =>
           new Date(left.createdAt).getTime() -
           new Date(right.createdAt).getTime(),
       );
-  }, [selectedChatTenantId, tickets]);
+  }, [isWorker, selectedChatTenantId, tickets]);
   const selectedChatTicketIdsKey = useMemo(
     () => selectedChatTickets.map((ticket) => ticket.id).join(","),
     [selectedChatTickets],

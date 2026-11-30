@@ -10,6 +10,10 @@
   padding-top: 8px;
   background: var(--ui-bg);
 }
+.ticket-record-header > .ticket-path { margin: 0 0 12px; border: 0; padding-inline: 0; }
+.ticket-work-skeleton { display: grid; gap: 12px; min-height: 200px; padding-block: 12px; }
+.ticket-work-skeleton span { display: block; height: 28px; border-radius: var(--ui-control-radius); background: var(--ui-bg); }
+.ticket-work-skeleton span:last-child { width: 55%; height: 44px; }
 .ticket-record-heading {
   display: flex;
   align-items: center;
@@ -361,7 +365,7 @@
 .ticket-record .ticket-older-photos {
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid var(--ui-border);
+  border-top: 0;
 }
 .ticket-record .work-proof-grid {
   display: grid;

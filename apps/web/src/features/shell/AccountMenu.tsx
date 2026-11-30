@@ -9,6 +9,7 @@ import { SessionManager } from "../auth/SessionManager";
 import { sessionIdentity } from "../../platform/session-identity";
 import { NavigationIcon } from "./NavigationIcon";
 import { ServerConnectionIndicator } from "./ServerConnectionIndicator";
+import { BotLinkPanel } from "../../MessengerButtons";
 import "./account-menu.css";
 
 type AccountSheet = "notifications" | "profile";
@@ -129,6 +130,7 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
                     <small>{t.roles[session.user.role]}</small>
                   </div>
                 </div>
+                <BotLinkPanel token={session.token} compact />
                 <NotificationSettingsControls profile />
                 <SessionManager />
                 {isManagerShell && (

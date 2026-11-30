@@ -147,6 +147,7 @@ export function useWorkspaceState() {
   const [selectedChatTenantId, setSelectedChatTenantId] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatBusy, setChatBusy] = useState(false);
+  const [workerChatVisible, setWorkerChatVisible] = useState(false);
   const editReturnScreen = useRef<ManagerScreen>(
     (initialRoute.returnScreen as ManagerScreen) || "dashboard",
   );
@@ -440,6 +441,8 @@ export function useWorkspaceState() {
     setChatMessages,
     chatBusy,
     setChatBusy,
+    workerChatVisible,
+    setWorkerChatVisible,
     editReturnScreen,
     operations,
     setOperations,

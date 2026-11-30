@@ -11,6 +11,7 @@ docker compose -p wirehouse -f compose.yml run --rm --no-deps -T --entrypoint ta
 cp .env "$target/deployment.env"
 cp compose.yml "$target/compose.yml"
 if [[ -f compose.network.yml ]]; then cp compose.network.yml "$target/compose.network.yml"; fi
+if [[ -f compose.fcm.yml ]]; then cp compose.fcm.yml "$target/compose.fcm.yml"; fi
 readlink -f /var/www/wirehouse/current > "$target/web-release.txt"
 sha256sum "$target/database.dump" "$target/uploads.tar.gz" > "$target/SHA256SUMS"
 printf '%s\n' "$target"

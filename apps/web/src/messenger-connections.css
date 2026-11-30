@@ -6,3 +6,44 @@
 .bot-link-panel .bot-link-result{justify-items:start}
 .bot-link-panel .bot-link-result p{margin:0}
 @media(max-width:360px){.bot-link-panel .tenant-channel{padding:12px 8px;gap:6px;font-size:14px}.bot-link-panel .tenant-channel>svg{width:20px;height:20px}.bot-link-panel .tenant-channel small{font-size:11px}}
+.bot-link-panel--compact {
+  --messenger-telegram: #229ed9;
+  --messenger-telegram-hover: #1688bd;
+  --messenger-vk: #0077ff;
+  --messenger-vk-hover: #0065da;
+  margin-block: 12px 20px;
+}
+.bot-link-panel--compact .tenant-channel-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.bot-link-panel--compact .tenant-channel.ui-button {
+  flex: 0 1 132px;
+  min-height: 44px;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  color: var(--surface);
+  text-align: center;
+}
+.bot-link-panel--compact .tenant-channel--telegram.ui-button {
+  background: var(--messenger-telegram);
+}
+.bot-link-panel--compact .tenant-channel--telegram.ui-button:hover:not(:disabled) {
+  background: var(--messenger-telegram-hover);
+}
+.bot-link-panel--compact .tenant-channel--vk.ui-button {
+  background: var(--messenger-vk);
+}
+.bot-link-panel--compact .tenant-channel--vk.ui-button:hover:not(:disabled) {
+  background: var(--messenger-vk-hover);
+}
+.bot-link-panel--compact .tenant-channel > svg {
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+}
+.bot-link-panel--compact .bot-link-result { justify-items: center; text-align: center; }

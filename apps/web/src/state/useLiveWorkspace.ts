@@ -189,10 +189,13 @@ export function useLiveWorkspace(m: WorkspaceModel) {
   const chatEnabled =
     (m.isManagerShell
       ? m.managerScreen === "chat"
-      : m.isTenant && m.activeWorkspaceSection === "chat") &&
-    !!m.selectedChatTenantId;
+      : (m.isTenant && m.activeWorkspaceSection === "chat") ||
+        (m.isWorker && m.activeWorkspaceSection === "service" && m.workerChatVisible)) &&
+    (m.isWorker ? m.selectedChatTickets.length > 0 : !!m.selectedChatTenantId);
   const paths = chatEnabled
-    ? m.selectedChatTickets.map((t) => `/api/tickets/${t.id}/comments`)
+    ? (m.isWorker
+        ? m.selectedChatTargetTicket ? [m.selectedChatTargetTicket] : []
+        : m.selectedChatTickets).map((t) => `/api/tickets/${t.id}/comments`)
     : [];
   const revision = useLiveBatch(token, paths),
     pathsKey = JSON.stringify(paths);

@@ -24,11 +24,12 @@ export function TicketOperationsBlock({
     canUpdateTickets,
     busyAction,
     toggleChecklistItem,
+    pendingChecklistItems,
   } = useWorkspace();
 
   const slaState = getSlaState(ticket, locale);
   const completedCount = ticket.checklistItems.filter(
-    (item) => item.completed,
+    (item) => pendingChecklistItems[`${ticket.id}/${item.id}`] ?? item.completed,
   ).length;
 
   return (
@@ -64,15 +65,15 @@ export function TicketOperationsBlock({
         {ticket.checklistItems.map((item) => (
           <Checkbox
             className={
-              item.completed
+              (pendingChecklistItems[`${ticket.id}/${item.id}`] ?? item.completed)
                 ? "checklist-item checklist-item--done"
                 : "checklist-item"
             }
             key={item.id}
-            checked={item.completed}
+            checked={pendingChecklistItems[`${ticket.id}/${item.id}`] ?? item.completed}
             description={item.completedByName || undefined}
             disabled={
-              !canUpdateTickets || busyAction === `ticket-checklist-${item.id}`
+              !canUpdateTickets || `${ticket.id}/${item.id}` in pendingChecklistItems || busyAction === `ticket-checklist-${item.id}`
             }
             onChange={() => void toggleChecklistItem(ticket.id, item)}
           >

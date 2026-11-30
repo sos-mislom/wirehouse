@@ -1,13 +1,13 @@
-.readings-workspace--tenant .readings-submit-trigger {
+.readings-workspace .readings-submit-trigger {
   width: 100%;
   min-height: 44px;
   justify-content: center;
 }
-.readings-workspace--tenant .register-heading {
+.readings-workspace .data-register[aria-label="Показания"] > .register-heading {
   display: contents;
 }
-.readings-workspace--tenant .register-heading > h3,
-.readings-workspace--tenant .readings-filter-label {
+.readings-workspace .data-register[aria-label="Показания"] > .register-heading > h3,
+.readings-workspace .readings-filter-label {
   position: absolute;
   width: 1px;
   height: 1px;

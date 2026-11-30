@@ -29,6 +29,9 @@ import "./workspace.css";
 import "./mobile-service.css";
 import "./ticket-conversation.css";
 import "../../ui/conversation.css";
+import { mergePendingComments } from "../../shared/optimistic-comments";
+import { submitCommentOnEnter } from "../../shared/comment-send-key";
+import { PendingCommentStatus } from "../../ui/PendingCommentStatus";
 
 const views = [
   { id: "work", label: "Работа" },
@@ -90,6 +93,8 @@ export function TicketRecord({
     locale,
     ticketHistory,
     ticketComments,
+    pendingComments,
+    retryPendingComment,
     handleCommentSubmit,
     handleFieldChange,
     setCommentForm,
@@ -103,6 +108,7 @@ export function TicketRecord({
     setTicketNotification,
   } = useWorkspace();
   const model = useTicketWorkflowModel(ticket.id);
+  const discussionComments = mergePendingComments(ticketComments, pendingComments, ticket.id);
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
   const [view, setView] = useState<View>(() => readView(storageKey));
   const recordFrame = useRef<HTMLElement>(null);
@@ -187,7 +193,7 @@ export function TicketRecord({
     if (view !== "discussion" || commentJump || ticketNotification) return;
     const body = messageBody.current;
     if (body && followMessages.current) body.scrollTop = body.scrollHeight;
-  }, [view, ticketComments.length, ticket.id]);
+  }, [view, discussionComments.length, ticket.id]);
   useLayoutEffect(() => {
     const input = composer.current;
     if (!input) return;
@@ -303,6 +309,12 @@ export function TicketRecord({
             )}
           </div>
         </div>
+        <TicketPath
+          key={ticket.id}
+          ticket={ticket}
+          history={ticketHistory}
+          locale={locale}
+        />
         <WorkspaceTabs
           idPrefix={idPrefix}
           label="Разделы заявки"
@@ -318,12 +330,6 @@ export function TicketRecord({
       </header>
 
       <section {...panel("work")} className="ticket-work-panel">
-        <TicketPath
-          key={ticket.id}
-          ticket={ticket}
-          history={ticketHistory}
-          locale={locale}
-        />
         <div className="ticket-work-layout">
           <article className="workspace-surface ticket-work-main">
             <TicketWorkflowView
@@ -425,8 +431,8 @@ export function TicketRecord({
               body.scrollHeight - body.scrollTop - body.clientHeight < 64;
           }}
         >
-          {ticketComments.length ? (
-            ticketComments.map((comment) => (
+          {discussionComments.length ? (
+            discussionComments.map((comment) => (
               <article
                 className={`comment-card mvp-chat-message conversation-message${comment.authorId === session.user.id ? " mvp-chat-message--outgoing conversation-message--outgoing" : ""}`}
                 key={comment.id}
@@ -457,6 +463,7 @@ export function TicketRecord({
                 </strong>
                 <p>{comment.content}</p>
                 <MessageTime at={comment.createdAt} locale={locale} />
+                <PendingCommentStatus comment={comment} onRetry={retryPendingComment} locale={locale} />
               </article>
             ))
           ) : (
@@ -486,6 +493,7 @@ export function TicketRecord({
             aria-label={locale === "ru" ? "Комментарий" : "Comment"}
             placeholder={locale === "ru" ? "Сообщение" : "Message"}
             onChange={handleFieldChange(setCommentForm)}
+            onKeyDown={submitCommentOnEnter}
             rows={1}
             value={commentForm.content}
           />

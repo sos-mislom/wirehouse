@@ -485,6 +485,7 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
   }, [selectedTicketId, tickets]);
 
   useEffect(() => {
+    if (isWorker) return;
     if (!chatThreads.length) {
       setSelectedChatTenantId("");
       setChatMessages([]);
@@ -496,7 +497,7 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
     ) {
       setSelectedChatTenantId(chatThreads[0].tenantId);
     }
-  }, [chatThreads, selectedChatTenantId]);
+  }, [chatThreads, selectedChatTenantId, isWorker]);
 
   useEffect(() => {
     if (!selectedChatTickets.length) {

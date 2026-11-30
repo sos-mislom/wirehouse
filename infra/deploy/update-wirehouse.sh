@@ -7,6 +7,7 @@ exec 9>/opt/wirehouse/.deploy.lock
 flock -n 9 || { echo 'Another Wirehouse deployment is running'; exit 2; }
 compose_args=(-p wirehouse -f compose.yml)
 if [[ -f compose.network.yml ]]; then compose_args+=(-f compose.network.yml); fi
+if [[ -f compose.fcm.yml ]]; then compose_args+=(-f compose.fcm.yml); fi
 release_tag=${1:?Usage: update-wirehouse.sh RELEASE_TAG [ARCHIVE] [migrate|status] [PREBUILT_IMAGE_ID]}
 [[ "$release_tag" =~ ^[A-Za-z0-9_.-]+$ ]] || exit 2
 archive=$(realpath -- "${2:-release.tar.gz}")
@@ -23,6 +24,7 @@ nginx -t
 mkdir "$release/previous-deployment"
 cp .env compose.yml deployed-revision.txt "$release/previous-deployment/"
 if [[ -f compose.network.yml ]]; then cp compose.network.yml "$release/previous-deployment/"; fi
+if [[ -f compose.fcm.yml ]]; then cp compose.fcm.yml "$release/previous-deployment/"; fi
 readlink -f /var/www/wirehouse/current > "$release/previous-deployment/web-release.txt"
 if [[ -f deployed-web-revision.txt ]]; then cp deployed-web-revision.txt "$release/previous-deployment/"; fi
 cp /etc/nginx/sites-available/wirehouse.conf "$release/previous-deployment/nginx.conf"

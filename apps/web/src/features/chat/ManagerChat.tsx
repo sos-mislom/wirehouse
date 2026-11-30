@@ -1,3 +1,6 @@
+import { mergePendingChat } from "../../shared/optimistic-comments";
+import { submitCommentOnEnter } from "../../shared/comment-send-key";
+import { PendingCommentStatus } from "../../ui/PendingCommentStatus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useViewportSpace } from "../../ui/useViewportSpace";
 import { MessageTime } from "../../ui/MessageTime";
@@ -27,6 +30,8 @@ export function ManagerChat() {
     selectedChatThread,
     chatBusy,
     chatMessages,
+    pendingComments,
+    retryPendingComment,
     locale,
     isTenant,
     handleChatSubmit,
@@ -38,13 +43,14 @@ export function ManagerChat() {
     chatDraft,
     busyAction,
   } = useWorkspace();
+  const visibleMessages = mergePendingChat(chatMessages, pendingComments, selectedChatTickets.map(ticket => ticket.id));
   const [conversationOpen, setConversationOpen] = useState(
     Boolean(selectedChatTenantId),
   );
   useEffect(() => {
     if (body.current && follow.current)
       body.current.scrollTop = body.current.scrollHeight;
-  }, [chatMessages.length, selectedChatTenantId, conversationOpen]);
+  }, [visibleMessages.length, selectedChatTenantId, conversationOpen]);
   useLayoutEffect(() => {
     const input = composer.current;
     if (!input) return;
@@ -130,10 +136,10 @@ export function ManagerChat() {
                 item.scrollHeight - item.scrollTop - item.clientHeight < 64;
             }}
           >
-            {chatBusy && chatMessages.length === 0 ? (
+            {chatBusy && visibleMessages.length === 0 ? (
               <div className="empty-state">{t.loading}</div>
-            ) : chatMessages.length > 0 ? (
-              chatMessages.map((message) => (
+            ) : visibleMessages.length > 0 ? (
+              visibleMessages.map((message) => (
                 <div
                   className={
                     message.direction === "incoming"
@@ -164,6 +170,7 @@ export function ManagerChat() {
                   </strong>
                   <p>{message.content}</p>
                   <MessageTime at={message.createdAt} locale={locale} />
+                  <PendingCommentStatus comment={message} onRetry={retryPendingComment} locale={locale} />
                 </div>
               ))
             ) : (
@@ -210,6 +217,7 @@ export function ManagerChat() {
               name="content"
               onChange={handleFieldChange(setChatDraft)}
               placeholder={locale === "ru" ? "Сообщение" : "Message"}
+              onKeyDown={submitCommentOnEnter}
               rows={1}
               value={chatDraft.content}
             />

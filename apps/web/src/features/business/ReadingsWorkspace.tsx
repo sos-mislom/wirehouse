@@ -634,7 +634,7 @@ export function ReadingsWorkspace({
       className={`business-stack readings-workspace${user.role === "tenant" ? " readings-workspace--tenant personal-register" : ""}`}
     >
       <Feedback {...resource} />
-      {user.role === "tenant" && canSubmit && (
+      {canSubmit && (
         <Button
           className="readings-submit-trigger"
           variant="primary"
@@ -645,7 +645,7 @@ export function ReadingsWorkspace({
           }}
         >
           <ActionIcon name="upload" />
-          Передать показания
+          Прикрепить показания
         </Button>
       )}
       {showPeriods && (
@@ -672,8 +672,7 @@ export function ReadingsWorkspace({
               title="Показания"
               exportOptions={{token,kind:'readings',filters:{status,...(workerId?{workerId}: {})}}}
               action={
-                (canSubmit && user.role !== "tenant") ||
-                (onCreateMeter && canManagePeriods) ? (
+                onCreateMeter && canManagePeriods ? (
                   <div className="readings-actions">
                     {onCreateMeter && canManagePeriods && (
                       <IconButton
@@ -681,19 +680,6 @@ export function ReadingsWorkspace({
                         onClick={onCreateMeter}
                       >
                         <ActionIcon name="plus" />
-                      </IconButton>
-                    )}
-                    {canSubmit && user.role !== "tenant" && (
-                      <IconButton
-                        label="Передать показание"
-                        variant="primary"
-                        onClick={() => {
-                          resource.setError("");
-                          setDirty(false);
-                          setPanel("send");
-                        }}
-                      >
-                        <ActionIcon name="upload" />
                       </IconButton>
                     )}
                   </div>
@@ -1046,20 +1032,16 @@ export function ReadingsWorkspace({
                       </div>
                       {correction.previousPhotoDocumentId && (
                         <IconButton
-                          label={`Скачать фотографию до уточнения от ${date(correction.correctedAt)}`}
+                          label={`Открыть фотографию до уточнения от ${date(correction.correctedAt)}`}
                           onClick={() =>
-                            void resource.run(
-                              () =>
-                                downloadDocument(
-                                  token,
-                                  correction.previousPhotoDocumentId!,
-                                  "Предыдущее показание.jpg",
-                                ),
-                              "Предыдущая фотография скачана",
-                            )
+                            void downloadDocument(
+                              token,
+                              correction.previousPhotoDocumentId!,
+                              "Предыдущее показание.jpg",
+                            ).catch(() => resource.setError("Не удалось открыть фотографию. Попробуйте ещё раз."))
                           }
                         >
-                          <ActionIcon name="download" />
+                          <ActionIcon name="zoomIn" />
                         </IconButton>
                       )}
                     </li>

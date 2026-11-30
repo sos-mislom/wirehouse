@@ -1,4 +1,4 @@
-import { startTransition, useRef, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   snapshotComment,
   clearSubmittedComment,
@@ -12,7 +12,7 @@ import type { UploadProgress } from "../../api/upload-transport";
 import { QUEUED_MESSAGE } from "../../platform/outbox";
 import { sessionIdentity } from "../../platform/session-identity";
 import { useFileTransfer } from "../../ui/FileTransferProgress";
-import { arrayBufferToBase64, formatDeliveryNotice } from "../../shared/format";
+import { arrayBufferToBase64 } from "../../shared/format";
 import { prepareUpload } from "../../platform/photo";
 import {
   type CommentDelivery,
@@ -21,6 +21,7 @@ import {
   type TicketChecklistItem,
   type TicketComment,
 } from "../../shared/types";
+import type { PendingComment } from "../../shared/optimistic-comments";
 import type { WorkspaceBase } from "../types";
 import type { useDataActions } from "./data";
 import type { useFilesActions } from "./files";
@@ -61,6 +62,7 @@ export function useTicketsActions(
     | "managerUi"
     | "setChatDraft"
     | "tickets"
+    | "setTickets"
     | "busyAction"
   > &
     Pick<ReturnType<typeof useDataActions>, "refreshWorkspace"> &
@@ -103,6 +105,7 @@ export function useTicketsActions(
     managerUi,
     setChatDraft,
     tickets,
+    setTickets,
     busyAction,
   } = deps;
   const currentCommentScope = useRef("");
@@ -113,6 +116,53 @@ export function useTicketsActions(
   const currentCreateScope = useRef(createScope);
   currentCreateScope.current = createScope;
   const ticketTransfer = useFileTransfer(createScope);
+  const [pendingComments, setPendingComments] = useState<PendingComment[]>([]);
+  const pendingCommentRef = useRef<PendingComment[]>([]);
+  const commentOwner = session ? sessionIdentity(session.token) : "";
+  const currentOwner = useRef(commentOwner);
+  currentOwner.current = commentOwner;
+  const [pendingChecklistItems, setPendingChecklistItems] = useState<Record<string, boolean>>({});
+  const checklistInFlight = useRef(new Set<string>());
+  const updatePending = (clientId: string, patch: Partial<PendingComment>) => {
+    pendingCommentRef.current = pendingCommentRef.current.map(item => item.clientId === clientId ? { ...item, ...patch } : item);
+    setPendingComments(pendingCommentRef.current);
+  };
+  const deliverPendingComment = async (entry: PendingComment, token: string) => {
+    updatePending(entry.clientId, { status: "sending" });
+    try {
+      const result = await apiRequest<{ item: TicketComment; delivery?: CommentDelivery }>(`/api/tickets/${entry.comment.ticketId}/comments`, {
+        method: "POST", token, idempotencyKey: entry.clientId,
+        body: { content: entry.comment.content, audience: entry.comment.audience },
+      });
+      if (currentOwner.current !== entry.owner) return;
+      updatePending(entry.clientId, { status: "sent", comment: result.item });
+      if (currentCommentScope.current === `${entry.owner}/${entry.comment.ticketId}`)
+        setTicketComments(current => current.some(item => item.id === result.item.id) ? current : [...current, result.item]);
+      // A confirmed message stays visible while the ordinary workspace refresh
+      // catches up; refresh latency never holds the composer or its animation.
+      void refreshWorkspace().catch(() => undefined);
+    } catch (error) {
+      if (currentOwner.current !== entry.owner) return;
+      updatePending(entry.clientId, { status: (error as { code?: string }).code === "QUEUED_OFFLINE" ? "queued" : "failed" });
+    }
+  };
+  const enqueueComment = (ticket: Ticket, draft: { content: string; audience: "internal" | "client" }) => {
+    if (!session || !draft.content.trim()) return false;
+    const entry: PendingComment = {
+      clientId: crypto.randomUUID(), owner: commentOwner, ticketNumber: ticket.number, status: "sending",
+      comment: { id: `pending-${crypto.randomUUID()}`, ticketId: ticket.id, authorId: session.user.id,
+        authorName: session.user.fullName, authorRole: session.user.role, sourceChannel: "web",
+        ...snapshotComment({ ...draft, content: draft.content.trim() }, session.user.role), createdAt: new Date().toISOString() },
+    };
+    pendingCommentRef.current = [...pendingCommentRef.current.filter(item => item.owner === commentOwner).filter((item, index, all) => item.status !== "sent" || index >= all.length - 100), entry];
+    setPendingComments(pendingCommentRef.current);
+    void deliverPendingComment(entry, session.token);
+    return true;
+  };
+  const retryPendingComment = (clientId: string) => {
+    const entry = pendingCommentRef.current.find(item => item.clientId === clientId && item.owner === commentOwner && item.status === "failed");
+    if (entry && session) void deliverPendingComment(entry, session.token);
+  };
   const handleCreateTicket = async (event: FormEvent) => {
     event.preventDefault();
     if (!session || !overview) {
@@ -356,90 +406,34 @@ export function useTicketsActions(
     }
   };
 
-  const toggleChecklistItem = async (
-    ticketId: string,
-    item: TicketChecklistItem,
-  ) => {
-    if (!session || !canUpdateTickets) {
-      return;
-    }
-
-    setBusyAction(`ticket-checklist-${item.id}`);
+  const toggleChecklistItem = async (ticketId: string, item: TicketChecklistItem) => {
+    if (!session || !canUpdateTickets) return;
+    const key = `${commentOwner}/${ticketId}/${item.id}`;
+    if (checklistInFlight.current.has(key)) return;
+    const owner = commentOwner, completed = !item.completed;
+    checklistInFlight.current.add(key);
+    setPendingChecklistItems(current => ({ ...current, [key]: completed }));
     setError("");
-
     try {
-      await apiRequest(`/api/tickets/${ticketId}/checklist/${item.id}`, {
-        method: "PUT",
-        token: session.token,
-        body: {
-          completed: !item.completed,
-        },
-      });
-      await refreshWorkspace(ticketId);
-      setNotice(locale === "ru" ? "Чек-лист обновлен" : "Checklist updated");
-    } catch (caughtError) {
-      setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Checklist update failed",
-      );
+      const result = await apiRequest<{ ticket: Ticket }>(`/api/tickets/${ticketId}/checklist/${item.id}`, { method: "PUT", token: session.token, body: { completed } });
+      if (currentOwner.current === owner) {
+        setTickets(current => current.map(ticket => ticket.id === ticketId && ticket.updatedAt <= result.ticket.updatedAt ? result.ticket : ticket));
+      }
+    } catch (error) {
+      if (currentOwner.current === owner) setError(error instanceof Error ? error.message : "Не удалось сохранить пункт");
     } finally {
-      setBusyAction("");
+      checklistInFlight.current.delete(key);
+      if (currentOwner.current === owner) setPendingChecklistItems(current => { const next = { ...current }; delete next[key]; return next; });
     }
   };
 
   const handleCommentSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!session || !selectedTicket) {
-      return;
-    }
-
-    setBusyAction("ticket-comment");
-    setError("");
-    const submittedDraft = { ...commentForm },
-      submittedScope = currentCommentScope.current;
-    const clearSubmitted = () => {
-      if (currentCommentScope.current === submittedScope)
-        setCommentForm((current) =>
-          clearSubmittedComment(current, submittedDraft),
-        );
-    };
-
-    try {
-      const result = await apiRequest<{
-        item: TicketComment;
-        delivery?: CommentDelivery;
-      }>(`/api/tickets/${selectedTicket.id}/comments`, {
-        method: "POST",
-        token: session.token,
-        body: snapshotComment(submittedDraft, session.user.role),
-      });
-      clearSubmitted();
-      setNotice(
-        formatDeliveryNotice(t.messages.commentAdded, result.delivery, locale),
-      );
-      await refreshWorkspace(selectedTicket.id);
-      const refreshedComments = await apiRequest<{ items: TicketComment[] }>(
-        `/api/tickets/${selectedTicket.id}/comments`,
-        {
-          token: session.token,
-        },
-      );
-      startTransition(() => {
-        setTicketComments(refreshedComments.items);
-      });
-    } catch (caughtError) {
-      // Queued offline: the text is saved on the phone, so clear the field;
-      // a second tap would otherwise queue or send the same comment again.
-      if ((caughtError as { code?: string }).code === "QUEUED_OFFLINE")
-        clearSubmitted();
-      setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Comment create failed",
-      );
-    } finally {
-      setBusyAction("");
+    if (!session || !selectedTicket) return;
+    const draft = { ...commentForm };
+    if (enqueueComment(selectedTicket, draft)) {
+      setError("");
+      setCommentForm(current => clearSubmittedComment(current, draft));
     }
   };
 
@@ -547,55 +541,13 @@ export function useTicketsActions(
   const handleChatSubmit = async (event: FormEvent): Promise<boolean> => {
     event.preventDefault();
     if (!session || !selectedChatTargetTicket || !chatDraft.content.trim()) {
-      if (!selectedChatTargetTicket) {
-        setError(managerUi.noThreadTarget);
-      }
+      if (!selectedChatTargetTicket) setError(managerUi.noThreadTarget);
       return false;
     }
-
-    setBusyAction("chat-submit");
-    setError("");
-    let accepted = false;
-    const submittedDraft = { ...chatDraft },
-      submittedScope = currentChatScope.current;
-    const clearSubmitted = () => {
-      if (currentChatScope.current === submittedScope)
-        setChatDraft((current) =>
-          clearSubmittedComment(current, submittedDraft),
-        );
-    };
-
-    try {
-      const result = await apiRequest<{
-        item: TicketComment;
-        delivery?: CommentDelivery;
-      }>(`/api/tickets/${selectedChatTargetTicket.id}/comments`, {
-        method: "POST",
-        token: session.token,
-        body: {
-          ...snapshotComment(submittedDraft, session.user.role),
-          content: submittedDraft.content.trim(),
-        },
-      });
-      accepted = true;
-      clearSubmitted();
-      setNotice(
-        formatDeliveryNotice(t.messages.commentAdded, result.delivery, locale),
-      );
-      await refreshWorkspace(selectedChatTargetTicket.id);
-      return true;
-    } catch (caughtError) {
-      if ((caughtError as { code?: string }).code === "QUEUED_OFFLINE") {
-        clearSubmitted();
-        accepted = true;
-      }
-      setError(
-        caughtError instanceof Error ? caughtError.message : "Chat send failed",
-      );
-      return accepted;
-    } finally {
-      setBusyAction("");
-    }
+    const draft = { ...chatDraft };
+    const queued = enqueueComment(selectedChatTargetTicket, draft);
+    if (queued) { setError(""); setChatDraft(current => clearSubmittedComment(current, draft)); }
+    return queued;
   };
 
   const moveBoardTicket = async (ticketId: string, status: string) => {
@@ -628,6 +580,9 @@ export function useTicketsActions(
     }
   };
   return {
+    pendingComments: pendingComments.filter(item => item.owner === commentOwner),
+    pendingChecklistItems: Object.fromEntries(Object.entries(pendingChecklistItems).filter(([key]) => key.startsWith(`${commentOwner}/`)).map(([key, value]) => [key.slice(commentOwner.length + 1), value])),
+    retryPendingComment,
     ticketUploadProgress: ticketTransfer.state,
     handleCreateTicket,
     handlePaymentProofSubmit,

@@ -1,7 +1,6 @@
 import { isCriticalTicket } from "../../../../../packages/contracts/src/domain";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { ForecastChart } from "../../ForecastChart";
-import { BotLinkPanel } from "../../MessengerButtons";
 import { TenantServices } from "../operations/TenantServices";
 import {
   daysUntil,
@@ -17,7 +16,6 @@ export function Overview() {
   const {
     isTenant,
     operations,
-    session,
     sectionTitle,
     t,
     overview,
@@ -46,9 +44,6 @@ export function Overview() {
       {isTenant ? (
         <>
           <TenantServices data={operations} />
-          <article className="surface">
-            <BotLinkPanel token={session.token} />
-          </article>
         </>
       ) : null}
       <article className="surface surface--hero surface--wide">

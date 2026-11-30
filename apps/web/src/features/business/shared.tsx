@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { apiRequest, runtimeApiBase } from "../../api/client";
-import { deliverFile, isNativeApp } from "../../platform/native";
+import { deliverFile } from "../../platform/native";
 import { prepareUpload } from "../../platform/photo";
 import {readPhotoCapture} from "../../platform/photo-metadata";
 import type { UploadProgress } from "../../api/upload-transport";
@@ -109,46 +109,28 @@ export async function downloadDocument(
   id: string,
   name: string,
 ) {
+  const blob = await fetchDocumentBlob(token, id);
+  await deliverFile(blob, name, { preferPreview: true });
+}
+export async function fetchDocumentBlob(token: string, id: string) {
   const grant=await apiRequest<{url:string}>(`/api/documents/${id}/access`,{token,method:"POST",body:{}});
   const res = await fetch(`${runtimeApiBase}${grant.url}`,{signal:AbortSignal.timeout(30000),referrerPolicy:"no-referrer"});
   if (!res.ok)
     throw new Error("Не удалось получить файл. Обновите список документов.");
-  await deliverFile(await res.blob(), name);
+  return res.blob();
 }
 export async function uploadDocumentVersion(token:string, original:File,document:import("../../../../../packages/contracts/src/business-workflows").EntityDocument,reason:string,onUploadProgress?:(value:UploadProgress)=>void) {
   const upload=await prepareDocumentUpload(original);
   return apiRequest<{item:import("../../../../../packages/contracts/src/business-workflows").EntityDocument}>(`/api/documents/${document.id}/versions`,{token,method:"POST",onUploadProgress,body:{...upload,name:upload.fileName,category:document.category,accessLevel:document.accessLevel??"context",updatedAt:document.updatedAt,reason}});
 }
 export async function openDocument(token: string, id: string) {
-  const preview = isNativeApp ? null : window.open("about:blank", "_blank");
-  if (preview) preview.opener = null;
-  try {
-      const grant=await apiRequest<{url:string}>(`/api/documents/${id}/access`,{token,method:"POST",body:{}});
-      const response = await fetch(`${runtimeApiBase}${grant.url}`,{signal:AbortSignal.timeout(30000),referrerPolicy:"no-referrer"});
-    if (!response.ok) throw new Error("Не удалось открыть документ");
-    const blob = await response.blob();
-    if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(blob.type))
-      throw new Error("Этот формат нужно скачать и открыть в приложении");
-    if (isNativeApp) {
-      const extension =
-        blob.type === "application/pdf" ? "pdf" : blob.type.split("/")[1];
-      await deliverFile(blob, `Документ.${extension}`, { preferPreview: true });
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    if (preview) preview.location.href = url;
-    else {
-      const link = document.createElement("a");
-      link.href = url;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.click();
-    }
-    setTimeout(() => URL.revokeObjectURL(url), 120000);
-  } catch (error) {
-    preview?.close();
-    throw error;
-  }
+  const grant=await apiRequest<{url:string}>(`/api/documents/${id}/access`,{token,method:"POST",body:{}});
+  const response=await fetch(`${runtimeApiBase}${grant.url}`,{signal:AbortSignal.timeout(30000),referrerPolicy:"no-referrer"});
+  if (!response.ok) throw new Error("Не удалось открыть документ");
+  let name = "Документ";
+  const encoded = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];
+  try { if (encoded) name = decodeURIComponent(encoded); } catch { /* Keep the safe fallback. */ }
+  await deliverFile(await response.blob(), name, { preferPreview: true });
 }
 export const date = (v: string | null) =>
   v ? new Date(v).toLocaleDateString("ru-RU") : "—";

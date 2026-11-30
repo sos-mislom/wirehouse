@@ -81,9 +81,11 @@ export function MessengerButtons({
 export function BotLinkPanel({
   token,
   userId,
+  compact = false,
 }: {
   token: string;
   userId?: string;
+  compact?: boolean;
 }) {
   const resource = useResource<BotLinksStatus>(token, "/api/integrations/bot-links", { channels: [] });
   const [result, setResult] = useState<BotLinkInvitation | null>(null);
@@ -124,7 +126,7 @@ export function BotLinkPanel({
     }
   }
   return (
-    <section aria-label={userId ? "Приглашение в мессенджер" : "Подключение мессенджеров"} className="bot-link-panel">
+    <section aria-label={userId ? "Приглашение в мессенджер" : "Вход через мессенджеры"} className={`bot-link-panel${compact ? " bot-link-panel--compact" : ""}`}>
       {userId && <p>Ссылка для подключения пользователя</p>}
       <div className="tenant-channel-grid">
         {(["telegram", "vk"] as const).map((channel) => (
@@ -134,12 +136,13 @@ export function BotLinkPanel({
             key={channel}
             type="button"
             aria-label={userId ? `Создать ссылку ${channel === "vk" ? "VK" : "Telegram"}` : `Открыть ${channel === "vk" ? "VK" : "Telegram"}`}
+            title={compact ? !resource.data.channels.find(row => row.id === channel)?.available ? "Временно недоступен" : resource.data.channels.find(row => row.id === channel)?.connected ? "Подключён для входа" : "Подключить для входа" : undefined}
             disabled={Boolean(busy) || resource.loading || !resource.data.channels.find(row => row.id === channel)?.available}
             busy={busy === channel}
             onClick={() => void issue(channel)}
           >
             <MessengerLogo channel={channel} />
-            <span>{channel === "vk" ? "VK" : "Telegram"}<small>{!resource.data.channels.find(row => row.id === channel)?.available ? "Недоступен" : !userId && resource.data.channels.find(row => row.id === channel)?.connected ? "Подключён" : userId ? "Создать ссылку" : "Подключить"}</small></span>
+            <span>{channel === "vk" ? "VK" : "Telegram"}{!compact && <small>{!resource.data.channels.find(row => row.id === channel)?.available ? "Недоступен" : !userId && resource.data.channels.find(row => row.id === channel)?.connected ? "Подключён" : userId ? "Создать ссылку" : "Подключить"}</small>}</span>
           </Button>
         ))}
       </div>

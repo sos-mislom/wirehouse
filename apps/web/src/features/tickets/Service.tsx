@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { registerNativeBackHandler } from "../../platform/native-back";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
-import { BotLinkPanel } from "../../MessengerButtons";
+import { TenantChat } from "../tenants/TenantChat";
 import { WorkerMeters } from "../operations/WorkerMeters";
 import { ticketStatusOptions } from "../../projectData";
 import { getSlaState, getTicketStatusLabel } from "../../shared/format";
@@ -43,6 +43,7 @@ export function Service() {
     setServiceRecordId,
     readingNotification,
     openTicketDetail,
+    setWorkerChatVisible,
   } = useWorkspace();
   const key = `wirehouse.service.view.v2:${session.user.id}`;
   const listScroll = useRef(0);
@@ -88,6 +89,10 @@ export function Service() {
     ...(isWorker ? [{ id: "messengers", label: "Связь" }] : []),
   ];
   const activeView = items.some((item) => item.id === view) ? view : "list";
+  useEffect(() => {
+    setWorkerChatVisible(isWorker && activeView === "messengers" && !serviceRecordId);
+    return () => setWorkerChatVisible(false);
+  }, [isWorker, activeView, serviceRecordId, setWorkerChatVisible]);
   useEffect(() => {
     if (readingNotification && canReadings) setView("readings");
   }, [readingNotification?.requestId, canReadings]);
@@ -275,8 +280,8 @@ export function Service() {
           </section>
         )}
         {isWorker && (
-          <section {...panel("messengers")} className="workspace-surface">
-            <BotLinkPanel token={session.token} />
+          <section {...panel("messengers")} className="service-conversations">
+            {activeView === "messengers" && <TenantChat />}
           </section>
         )}
         {

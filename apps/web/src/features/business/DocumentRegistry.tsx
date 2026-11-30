@@ -16,7 +16,6 @@ import {
   Feedback,
   Register,
   date,
-  downloadDocument,
   openDocument,
   uploadDocument,
   useResource,
@@ -173,16 +172,12 @@ export function DocumentRegistry({
       </p>
       {(doc.capturedAt||doc.captureLocalTime)&&<p className="field-hint">Снято: {doc.capturedAt?new Date(doc.capturedAt).toLocaleString("ru-RU"):doc.captureLocalTime?.replace("T"," ")}</p>}
       <div className="mvp-actions">
-        {/^(application\/pdf|image\/(jpeg|png|webp))$/.test(doc.mimeType) && (
+        {(
           <IconButton label="Открыть файл" busy={resource.busy}
             onClick={() => void resource.run(() => openDocument(token, doc.id), "")}>
             <ActionIcon name="document" />
           </IconButton>
         )}
-        <IconButton label="Скачать файл" busy={resource.busy}
-          onClick={() => void resource.run(() => downloadDocument(token, doc.id, doc.name), "Файл скачан")}>
-          <ActionIcon name="download" />
-        </IconButton>
       </div>
       <DocumentVersions token={token} document={doc} canWrite={hasPermission(user,"documents.write")} onUpdated={async(document)=>{await resource.load();setSelected(document.id);if(targetOnly)onTargetClose?.();}} />
     </SidePanel>

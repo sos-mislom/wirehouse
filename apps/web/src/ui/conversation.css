@@ -10,7 +10,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 12px;
-  background: var(--primary-50);
+  background: var(--ui-surface);
 }
 .conversation-body > .conversation-message {
   display: grid;
@@ -20,9 +20,9 @@
   max-width: min(86%, 64ch);
   gap: 4px;
   padding: 9px 12px;
-  border: 1px solid var(--ui-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--ui-surface);
+  background: var(--primary-50);
   color: var(--ui-text);
   overflow-wrap: anywhere;
   --chat-text: var(--ui-text);
@@ -86,7 +86,7 @@
   gap: 8px;
   margin: 0;
   padding: 10px 12px;
-  border-top: 1px solid var(--ui-border);
+  border-top: 0;
   background: var(--ui-surface);
 }
 .conversation-compose.conversation-compose textarea {
@@ -107,4 +107,38 @@
   .conversation-compose.conversation-compose textarea {
     font-size: 16px;
   }
+}
+
+.conversation-send-state {
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-muted);
+}
+.conversation-body .conversation-send-state--failed { color: var(--danger); }
+.conversation-send-state button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.conversation-message:has(.conversation-send-state--sending) {
+  animation: conversation-send-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes conversation-send-in {
+  from { opacity: .65; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-message:has(.conversation-send-state--sending) { animation: none; }
+}
+@media (pointer: coarse) {
+  .conversation-send-state button { min-height: 44px; }
 }

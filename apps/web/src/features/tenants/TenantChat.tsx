@@ -1,3 +1,6 @@
+import { mergePendingChat } from "../../shared/optimistic-comments";
+import { submitCommentOnEnter } from "../../shared/comment-send-key";
+import { PendingCommentStatus } from "../../ui/PendingCommentStatus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import {
@@ -46,6 +49,8 @@ export function TenantChat() {
     setSelectedChatTicketId,
     t,
     chatMessages,
+    pendingComments,
+    retryPendingComment,
     chatBusy,
     managerUi,
     isTenant,
@@ -110,7 +115,7 @@ export function TenantChat() {
     const changed = previousThread.current !== selectedChatTargetTicket?.id;
     if (changed || followMessages.current) body.scrollTop = body.scrollHeight;
     previousThread.current = selectedChatTargetTicket?.id ?? "";
-  }, [selectedChatTargetTicket?.id, chatMessages.length, threadOpen]);
+  }, [selectedChatTargetTicket?.id, chatMessages.length, pendingComments.length, threadOpen]);
   useLayoutEffect(() => {
     const input = composer.current;
     if (!input) return;
@@ -213,11 +218,10 @@ export function TenantChat() {
           }}
         >
           {(() => {
-            const visibleMessages = selectedChatTargetTicket
-              ? chatMessages.filter(
-                  (message) => message.ticketId === selectedChatTargetTicket.id,
-                )
-              : chatMessages;
+            const visibleMessages = mergePendingChat(
+              selectedChatTargetTicket ? chatMessages.filter(message => message.ticketId === selectedChatTargetTicket.id) : [],
+              pendingComments, selectedChatTargetTicket ? [selectedChatTargetTicket.id] : [],
+            );
 
             if (chatBusy && visibleMessages.length === 0) {
               return <div className="empty-state">{t.loading}</div>;
@@ -260,6 +264,7 @@ export function TenantChat() {
                 </strong>
                 <p>{message.content}</p>
                 <MessageTime at={message.createdAt} locale={locale} />
+                <PendingCommentStatus comment={message} onRetry={retryPendingComment} locale={locale} />
               </div>
             ));
           })()}
@@ -302,6 +307,7 @@ export function TenantChat() {
             placeholder={
               locale === "ru" ? "Написать сообщение" : "Write a message"
             }
+            onKeyDown={submitCommentOnEnter}
             rows={1}
             value={draftReady ? chatDraft.content : ""}
           />

@@ -231,7 +231,8 @@ export function TicketWorkflowView({
     section === "all" || section === value;
   return (
     <section className="ticket-workflow">
-      <Feedback {...resource} />
+      <Feedback error={resource.error} notice={resource.notice} />
+      {resource.loading && <div className="ticket-work-skeleton" aria-label="Загрузка условий заявки" role="status"><span /><span /><span /></div>}
       {shows("work") && workDescription}
       {w && (
         <>
@@ -472,10 +473,8 @@ export function TicketWorkflowView({
                 busy={resource.busy}
                 onUpload={upload}
                 onDownload={(document) =>
-                  void resource.run(
-                    () => downloadDocument(token, document.id, document.name),
-                    "Фотография скачана",
-                  )
+                  void downloadDocument(token, document.id, document.name).catch(error =>
+                    resource.setError(error instanceof Error ? error.message : "Не удалось открыть фотографию"))
                 }
               />
               <FileTransferProgress state={photoTransfer.state} onRetry={retryUpload} />

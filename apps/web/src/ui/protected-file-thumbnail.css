@@ -1,0 +1,6 @@
+.protected-file-thumbnail { display: grid; place-items: center; min-width: 88px; width: 100%; height: 144px; padding: 0; overflow: hidden; border: 0; border-radius: var(--ui-control-radius); background: var(--ui-bg); color: var(--ui-muted); cursor: pointer; }
+.protected-file-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.protected-file-thumbnail:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+.work-proof-file:has(.protected-file-thumbnail) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.work-proof-file > .protected-file-thumbnail { grid-column: 1 / -1; }
+.attachment-card > .protected-file-thumbnail { grid-column: 1 / -1; }
