@@ -1618,14 +1618,11 @@ try {
   const issuedDocument = issuedDocuments[0];
   await documentRegister.getByRole("row")
     .filter({ has: page.getByText(issuedDocument.name, { exact: true }) }).click();
-  const download = page.waitForEvent("download");
-  // A failed grant must fail here, not leave an unhandled download waiter.
-  void download.catch(() => {});
   const documentGrant = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/documents/" + issuedDocument.id + "/access" &&
     response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Скачать файл", exact: true }).click();
+  await page.getByRole("button", { name: "Открыть файл", exact: true }).click();
   const grantResponse = await documentGrant;
   assert.equal(grantResponse.status(), 200, "Signed document access must succeed before downloading");
   const grant = await grantResponse.json();
@@ -1638,6 +1635,14 @@ try {
   assert.equal(claim.sessionId, fixtureSessionId(f.admin.id));
   assert.equal(claim.version, issuedDocument.version ?? 1);
   assert.equal(new Date(claim.expiresAt).toISOString(), grant.expiresAt);
+  const documentPreview = page.getByRole("dialog", {name: issuedDocument.name, exact: true})
+    .filter({has: page.locator(".file-preview-content")});
+  await documentPreview.locator(".file-preview-text").waitFor();
+  const previewedHtml = await documentPreview.locator(".file-preview-text").textContent();
+  assert.ok(previewedHtml.startsWith("<!doctype html>"));
+  assert.ok(previewedHtml.includes("Проверка оборудования"));
+  const download = page.waitForEvent("download");
+  await documentPreview.getByRole("button", {name: "Сохранить файл", exact: true}).click();
   const downloaded = await download;
   assert.equal(downloaded.suggestedFilename(), issuedDocument.name);
   const downloadedPath = await downloaded.path();
@@ -1646,6 +1651,8 @@ try {
   assert.ok(downloadedHtml.startsWith("<!doctype html>"));
   assert.ok(downloadedHtml.includes("Акт выполненных работ " + issuedDocument.name.slice(0, -5)));
   assert.ok(downloadedHtml.includes("Проверка оборудования"));
+  assert.equal(downloadedHtml, previewedHtml, "Explicit download preserves the previewed document bytes");
+  await documentPreview.getByRole("button", {name: "Закрыть панель", exact: true}).click();
   await capture(page, {
     path: ".deploy/business-desktop-documents.png",
     fullPage: true,
@@ -1950,6 +1957,13 @@ try {
     );
     assert.equal(response.status(), 200, await response.text());
   };
+  const proofPhotoBase64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4; canvas.height = 4;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#f0d6a8"; context.fillRect(0, 0, 4, 4);
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
   for (const phase of ["before", "after"]) {
     const response = await page.request.post(
       "http://127.0.0.1:3001/api/documents",
@@ -1960,9 +1974,7 @@ try {
           name: phase === "before" ? "До работ.jpg" : "Результат работ.jpg",
           category: "photo",
           mimeType: "image/jpeg",
-          contentBase64: Buffer.from([
-            255, 216, 255, 1, 2, 3, 255, 217,
-          ]).toString("base64"),
+          contentBase64: proofPhotoBase64,
           links: [{ entityType: "tickets", entityId: proofTicket.id, phase }],
         },
       },
@@ -2004,10 +2016,10 @@ try {
       ".ticket-files-panel .ticket-workflow",
     );
     await photosPanel
-      .getByRole("button", { name: "Скачать До работ.jpg", exact: true })
+      .getByRole("button", { name: "Открыть До работ.jpg", exact: true }).first()
       .waitFor();
     await photosPanel
-      .getByRole("button", { name: "Скачать Результат работ.jpg", exact: true })
+      .getByRole("button", { name: "Открыть Результат работ.jpg", exact: true }).first()
       .waitFor();
     assert.equal(
       await photosPanel.locator('input[type="file"]').count(),
@@ -2027,15 +2039,26 @@ try {
       });
     }
   }
-  const proofDownload = tenantPage.waitForEvent("download");
   await tenantPage
     .locator(".ticket-files-panel .ticket-workflow")
-    .getByRole("button", { name: "Скачать Результат работ.jpg", exact: true })
+    .getByRole("button", { name: "Открыть Результат работ.jpg", exact: true }).first()
     .click();
+  const photoPreview = tenantPage.getByRole("dialog", {name: "Результат работ.jpg", exact: true})
+    .filter({has: tenantPage.locator(".file-preview-content")});
+  await photoPreview.getByRole("img", {name: "Результат работ.jpg", exact: true}).waitFor();
+  await tenantPage.waitForFunction(() => {
+    const image = document.querySelector(".file-preview-image");
+    return image?.complete && image.naturalWidth === 4 && image.naturalHeight === 4;
+  });
+  const proofDownload = tenantPage.waitForEvent("download");
+  await photoPreview.getByRole("button", {name: "Сохранить файл", exact: true}).click();
+  const downloadedPhoto = await proofDownload;
   assert.equal(
-    (await proofDownload).suggestedFilename(),
+    downloadedPhoto.suggestedFilename(),
     "Результат работ.jpg",
   );
+  assert.deepEqual(fs.readFileSync(await downloadedPhoto.path()), Buffer.from(proofPhotoBase64, "base64"));
+  await photoPreview.getByRole("button", {name: "Закрыть панель", exact: true}).click();
   await tenantPage.getByRole("tab", { name: "Работа", exact: true }).click();
   await proofPanel
     .getByRole("button", { name: "Принять результат", exact: true })
@@ -2046,7 +2069,7 @@ try {
   await openWorkspaceTab(tenantPage, "Фото");
   await tenantPage
     .locator(".ticket-files-panel .ticket-workflow")
-    .getByRole("button", { name: "Скачать Результат работ.jpg", exact: true })
+    .getByRole("button", { name: "Открыть Результат работ.jpg", exact: true }).first()
     .waitFor();
   // Drop one notification, then reconnect without reloading the document.
   await openWorkspaceTab(page, "Обсуждение");
