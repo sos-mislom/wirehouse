@@ -292,6 +292,8 @@ export type ReadingSubmission = z.infer<typeof readingInput> & {
   anomaly: boolean;
   sourceId: string | null;
   outboxId: string | null;
+  /** Authenticated source ACK with matching native posting facts; absent on older APIs. */
+  accountingTransferredAt?: string | null;
   createdAt: string;
   updatedAt: string;
   reviewedAt: string | null;

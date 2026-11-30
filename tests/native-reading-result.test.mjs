@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fixture } from "./fixtures.mjs";
 import { saveSource, saveExternalLink } from "../apps/api/src/domain/accounting.js";
 import { saveOperation } from "../apps/api/src/operations.js";
-import { saveReadingPeriod, submitReading, reviewReading } from "../apps/api/src/domain/readings.js";
+import { saveReadingPeriod, submitReading, reviewReading, readingsWorkspace } from "../apps/api/src/domain/readings.js";
 import { applyNativeReadingResult } from "../apps/api/src/domain/native-reading-result.js";
 import { meterReadingBaseline } from "../apps/api/src/domain/meter-baseline.js";
 
@@ -63,6 +63,52 @@ test("Native allocation facts preserve scope and exact replay while rejecting fo
     const changed = structuredClone(proof); changed.allocations[0].amount = 400;
     assert.throws(() => applyNativeReadingResult(f.db, message, changed), error => error.code === "NATIVE_READING_PROOF_CONFLICT");
     assert.equal(reading.amount, 625);
+  } finally { f.cleanup(); }
+});
+
+test("Reading delivery is an exact applied native ACK, never acceptance, a queued ID, or another submission's proof", () => {
+  const f = fixture();
+  try {
+    const { body, today } = setup(f);
+    const row = submitReading(f.db, f.worker, body);
+    const view = () => readingsWorkspace(f.db, f.manager).submissions.find(item => item.id === row.id);
+    assert.equal(view().accountingTransferredAt, null);
+    reviewReading(f.db, f.manager, row.id, { updatedAt: row.updatedAt, accepted: true, reason: "Проверено" });
+    const message = f.db.getById("exchange_outbox", row.outboxId);
+    assert.equal(view().accountingTransferredAt, null, "Acceptance and queue creation do not confirm delivery");
+    const proof = { submissionId: row.id, documentId: "native-document-1", documentKind: "АР_АктСнятияПоказанийСчетчика", number: "000000017", date: today, posted: true, meterId: "meter-native", previous: 0, value: 10, registerRows: 2, allocations: [
+      { contractId: "contract-native-1", unitId: "unit-native-1", coefficient: 0.6, consumption: 6, amount: 375 },
+      { contractId: "contract-native-2", unitId: "unit-native-2", coefficient: 0.4, consumption: 4, amount: 250 },
+    ] };
+    applyNativeReadingResult(f.db, message, proof);
+    assert.equal(view().accountingTransferredAt, null, "Posting facts without an applied ACK are not delivery");
+    Object.assign(message, { status: "applied", updatedAt: today + "T12:00:00.000Z" });
+    const confirmed = structuredClone(message), facts = structuredClone(f.db.data.resource_readings);
+    assert.equal(view().accountingTransferredAt, message.updatedAt);
+    const invalid = [
+      { status: "pending" }, { status: "failed" }, { result: null }, { sourceId: "foreign-source" }, { id: "foreign-message" }, { kind: "service_acts" },
+      { payload: { ...confirmed.payload, submissionId: "foreign-submission" } },
+      { payload: { ...confirmed.payload, value: 11 } },
+      { payload: { ...confirmed.payload, previous: 1 } },
+      { payload: { ...confirmed.payload, period: "2000-01" } },
+      { result: { ...proof, submissionId: "foreign-submission" } },
+      { result: { ...proof, meterId: "foreign-meter" } },
+      { result: { ...proof, value: 11 } }, { result: { ...proof, previous: 1 } },
+      { result: { ...proof, date: "2000-01-01" } }, { result: { ...proof, posted: false } },
+      { result: { ...proof, registerRows: 0 } }, { updatedAt: "not-a-date" },
+    ];
+    for (const change of invalid) {
+      Object.assign(message, structuredClone(confirmed), change);
+      assert.equal(view().accountingTransferredAt, null, JSON.stringify(change));
+    }
+    Object.assign(message, confirmed);
+    row.status = "rejected";
+    assert.equal(view().accountingTransferredAt, null, "A rejected row cannot borrow a month's accepted proof");
+    row.status = "accepted"; row.outboxId = null;
+    assert.equal(view().accountingTransferredAt, null, "A missing queue row must not be inferred from native meter/month facts");
+    assert.deepEqual(f.db.data.resource_readings, facts, "Status projection never changes native amounts or readings");
+    assert.equal("result" in view(), false);
+    assert.equal("payload" in view(), false);
   } finally { f.cleanup(); }
 });
 

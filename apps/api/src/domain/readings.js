@@ -11,6 +11,7 @@ import { meterIntegration, meterRegistration } from "./meter-registration.js";
 import {validateMeterValue,meterSpecification,meterConsumption} from "./meter-specifications.js";
 import { meterReadingBaseline } from "./meter-baseline.js";
 import { assertSourceContextActive } from "./accounting-lifecycle.js";
+import { nativeReadingResult } from "../../../../packages/contracts/src/accounting.ts";
 const now = () => new Date().toISOString();
 function photoCorrectionHistory(db, submissionId) {
   return db.data.audit_log
@@ -30,7 +31,23 @@ function photoCorrectionHistory(db, submissionId) {
       actorName: event.actorName ?? null,
     }));
 }
-function publicSubmission(db, row) {
+function accountingTransferredAt(row, period, message) {
+  if (row.status !== "accepted" || !row.sourceId || !row.outboxId ||
+      message?.id !== row.outboxId || message.sourceId !== row.sourceId ||
+      message.kind !== "readings" || message.status !== "applied") return null;
+  const payload = message.payload;
+  if (payload?.submissionId !== row.id || payload.previous !== row.previous ||
+      payload.value !== row.value || payload.period !== period) return null;
+  // A queued ID or a legacy ACK without posting facts does not prove delivery.
+  const parsed = nativeReadingResult.safeParse(message.result);
+  if (!parsed.success) return null;
+  const proof = parsed.data;
+  return proof.submissionId === row.id && proof.meterId === payload.meterExternalId &&
+    proof.previous === row.previous && proof.value === row.value && proof.date.slice(0, 7) === period &&
+    typeof message.updatedAt === "string" && Number.isFinite(Date.parse(message.updatedAt))
+    ? message.updatedAt : null;
+}
+function publicSubmission(db, row, outboxById) {
   const corrections = photoCorrectionHistory(db, row.id);
   const meter=db.getById('meters',row.meterId),period=db.getById('reading_periods',row.periodId)?.startsOn?.slice(0,7);
   // Accepted facts have their own IDs. The meter/month pair is unique in SQL;
@@ -38,7 +55,8 @@ function publicSubmission(db, row) {
   const fact=row.status==='accepted'&&period?db.data.resource_readings.find(r=>r.meterId===row.meterId&&r.period===period&&r.value===row.value&&r.previous===row.previous):null;
   const rawDelta=meterConsumption({coefficient:1},row.value,row.previous);
   const consumption=fact?.consumption??meterConsumption(row.meterSpecification??meter,row.value,row.previous);
-  return {...row,rawDelta,consumption,...(corrections.length?{photoCorrections:corrections}:{})};
+  const message=outboxById ? outboxById.get(row.outboxId) : db.getById("exchange_outbox",row.outboxId);
+  return {...row,rawDelta,consumption,accountingTransferredAt:accountingTransferredAt(row,period,message),...(corrections.length?{photoCorrections:corrections}:{})};
 }
 
 export function correctReadingPhoto(db, actor, id, body) {
@@ -292,6 +310,7 @@ export function readingsWorkspace(db, actor) {
     contextCan(db, actor, "workspace.read", "meters", m.id),
   );
   const ids = new Set(meters.map((m) => m.id));
+  const outboxById = new Map(db.data.exchange_outbox.map((message) => [message.id, message]));
   return {
     meters: meters.map((meter) => meterIntegration(db, meter)),
     accounts: db.data.personal_accounts
@@ -336,7 +355,7 @@ export function readingsWorkspace(db, actor) {
                 s.createdAt.slice(0, 10),
               ))),
       )
-      .map((row) => publicSubmission(db, row)),
+      .map((row) => publicSubmission(db, row, outboxById)),
     readings: db.data.resource_readings
       .filter(
         (r) =>

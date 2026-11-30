@@ -21,7 +21,8 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
     // Retain local screenshots for whole-frame review, never production evidence.
   });
   const originalVersion = "2026-11-30T05:00:00.000Z", reason = "Значение сверено с фотографией; отклонение подтверждено.";
-  let chosenStatus = "pending", submission, requests = [];
+  const transferredAt = "2026-11-30T05:02:00.000Z";
+  let chosenStatus = "pending", delivery = "none", submission, requests = [];
   const data = () => ({
     meters: [{ id: "meter", name: "Водомер ХВС А-101", propertyId: "property", unitId: "unit", resource: "water", scope: "individual", active: true, tariff: 95, coefficient: 1, digits: 5, decimalPlaces: 3, initialValue: 70 }],
     periods: [{ id: "period", name: "Ноябрь 2026", propertyId: "property", startsOn: "2026-11-01", endsOn: "2026-11-30", photoRequired: true, thresholdPercent: 50 }],
@@ -29,7 +30,7 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
   });
   const reset = () => {
     requests = [];
-    submission = { id: "submission", meterId: "meter", periodId: "period", propertyId: "property", value: 70.812, previous: 70, consumption: 0.812, status: chosenStatus, anomaly: true, reason: chosenStatus === "pending" ? "" : reason, photoDocumentId: "photo", submittedBy: "tenant", reviewedBy: chosenStatus === "pending" ? null : "engineer", updatedAt: originalVersion, createdAt: originalVersion };
+    submission = { id: "submission", meterId: "meter", periodId: "period", propertyId: "property", value: 70.812, previous: 70, consumption: 0.812, status: chosenStatus, anomaly: true, reason: chosenStatus === "pending" ? "" : reason, photoDocumentId: "photo", submittedBy: "tenant", reviewedBy: chosenStatus === "pending" ? null : "engineer", reviewedAt: chosenStatus === "pending" ? null : "2026-11-30T05:01:00.000Z", sourceId: delivery === "local" ? null : "native-source", accountingTransferredAt: delivery === "applied" ? transferredAt : null, updatedAt: originalVersion, createdAt: originalVersion };
   };
   server = http.createServer(async (request, response) => {
     const pathname = new URL(request.url, "http://127.0.0.1").pathname;
@@ -43,7 +44,7 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
     if (request.method === "POST" && pathname === "/api/readings/submissions/submission/review") {
       let text = ""; for await (const chunk of request) text += chunk;
       const body = JSON.parse(text); requests.push({ pathname, body });
-      submission = { ...submission, status: body.accepted ? "accepted" : "rejected", reason: body.reason, reviewedBy: "engineer", updatedAt: "2026-11-30T05:01:00.000Z" };
+      submission = { ...submission, status: body.accepted ? "accepted" : "rejected", reason: body.reason, reviewedBy: "engineer", reviewedAt: "2026-11-30T05:01:00.000Z", updatedAt: "2026-11-30T05:01:00.000Z" };
       response.setHeader("Content-Type", "application/json"); response.end(JSON.stringify({ item: submission })); return;
     }
     const file = path.resolve(dist, "." + pathname), selected = file === dist ? path.join(dist, "index.html") : file;
@@ -58,9 +59,17 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
   fs.writeFileSync(path.join(directory, "entry.jsx"), `import React from'react';import{createRoot}from'react-dom/client';import{ReadingsWorkspace}from'../../../apps/web/src/features/business/ReadingsWorkspace.tsx';import{RealtimeProvider}from'../../../apps/web/src/realtime/RealtimeContext.tsx';import{SidePanelPlacementProvider}from'../../../apps/web/src/ui/SidePanel.tsx';import'../../../apps/web/src/styles.css';createRoot(document.getElementById('root')).render(<RealtimeProvider><SidePanelPlacementProvider value={matchMedia('(max-width:1080px)').matches?'bottom':'side'}><main><ReadingsWorkspace/></main></SidePanelPlacementProvider></RealtimeProvider>);`);
   await build({ root: directory, configFile: false, logLevel: "silent", esbuild: { jsx: "automatic" }, plugins: [{ name: "own-reading-review-context", enforce: "pre", resolveId(source) { if (/(?:^|\/)WorkspaceContext(?:\.tsx)?$/.test(source)) return workspace; } }], define: { "import.meta.env.VITE_WAREHOUSE_API_BASE_URL": JSON.stringify(origin) }, build: { outDir: dist } });
   browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
-  for (const width of [390, 1120]) for (const status of ["pending", "accepted", "rejected"]) {
-    await t.test(`${width}px ${status}`, async () => {
-      chosenStatus = status; reset();
+  const cases = [
+    { status: "pending", delivery: "none" },
+    { status: "accepted", delivery: "pending" },
+    { status: "accepted", delivery: "applied" },
+    { status: "accepted", delivery: "local" },
+    { status: "rejected", delivery: "none" },
+  ];
+  for (const width of [390, 1120]) for (const example of cases) {
+    const { status } = example;
+    await t.test(`${width}px ${status} ${example.delivery}`, async () => {
+      chosenStatus = status; delivery = example.delivery; reset();
       const context = await browser.newContext({ viewport: { width, height: 844 }, locale: "ru-RU" }), page = await context.newPage();
       page.setDefaultTimeout(10000); const errors = []; page.on("pageerror", e => errors.push(e.message));
       try {
@@ -71,6 +80,20 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
         const photo = panel.getByRole("img", { name: "Фотография прибора, прикреплённая к показанию", exact: true }); await photo.waitFor(); await photo.evaluate(img => img.decode());
         await panel.evaluate(el => Promise.all(el.parentElement.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {}))));
         await page.evaluate(() => document.fonts.ready);
+        const history = panel.locator('dl[aria-label="Статусы показания"]');
+        await history.getByText("Отправлено", { exact: true }).waitFor();
+        await history.getByText(({pending:"На проверке",accepted:"Принято",rejected:"Отклонено"})[status], { exact: true }).waitFor();
+        assert.equal(await history.locator(`time[datetime="${originalVersion}"]`).count(), 1);
+        assert.equal(await history.getByText("Передано в 1С", { exact: true }).count(), delivery === "applied" ? 1 : 0);
+        assert.equal(await history.getByText("Ожидает подтверждения 1С", { exact: true }).count(), status === "accepted" && delivery === "pending" ? 1 : 0);
+        if (delivery === "applied") {
+          assert.equal(await row.getByText("Передано в 1С", { exact: true }).count(), 1);
+          assert.equal(await history.locator(`time[datetime="${transferredAt}"]`).count(), 1);
+          assert.equal(await history.getByText("Принято", { exact: true }).count(), 1);
+          const labelBox = await history.getByText("Передано в 1С", { exact: true }).boundingBox();
+          const timeBox = await history.locator(`time[datetime="${transferredAt}"]`).boundingBox();
+          assert.ok(labelBox && timeBox && timeBox.y >= labelBox.y + labelBox.height - 0.01, "ACK date sits below its status without concatenating the two");
+        }
         const action = panel.getByRole("button", { name: "Сохранить решение", exact: true });
         if (status === "pending") {
           await panel.getByText("Решение требует обоснования инженера.", { exact: false }).waitFor();
@@ -95,7 +118,7 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
           await panel.getByText("Решение: " + reason, { exact: true }).waitFor();
           assert.ok((await panel.innerText()).includes("Отклонение расхода."));
           assert.ok((await panel.innerText()).includes(status === "accepted" ? "Показание принято." : "Показание отклонено."));
-          await page.screenshot({ path: path.join(directory, `${status}-${width}.png`), fullPage: true });
+          await page.screenshot({ path: path.join(directory, `${status}-${delivery}-${width}.png`), fullPage: true });
           assert.equal(requests.length, 0);
         }
         assert.deepEqual(errors, []);

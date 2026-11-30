@@ -51,6 +51,8 @@ const readingUnits = {
   water: "м³",
   heating: "Гкал",
 } as const;
+const reviewLabels = { pending: "На проверке", accepted: "Принято", rejected: "Отклонено" } as const;
+const readingEventTime = (value: string) => new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
 type Meter = {
   id: string;
   propertyId: string;
@@ -749,13 +751,8 @@ export function ReadingsWorkspace({
                   label: "Проверка",
                   render: (s) => (
                     <>
-                      {
-                        {
-                          pending: "На проверке",
-                          accepted: "Принято",
-                          rejected: "Отклонено",
-                        }[s.status]
-                      }
+                      {reviewLabels[s.status]}
+                      {s.status === "accepted" && s.accountingTransferredAt && <small>Передано в 1С</small>}
                       {s.anomaly && <small>Отклонение расхода</small>}
                     </>
                   ),
@@ -887,6 +884,30 @@ export function ReadingsWorkspace({
               <dt>Расход</dt>
               <dd>{current.consumption ?? Number((current.value - current.previous).toFixed(3))}</dd>
             </div>
+          </dl>
+          <dl className="business-stats" aria-label="Статусы показания">
+            <div>
+              <dt>Отправлено</dt>
+              <dd><time dateTime={current.createdAt}>{readingEventTime(current.createdAt)}</time></dd>
+            </div>
+            <div>
+              <dt>Проверка</dt>
+              <dd>
+                <span>{reviewLabels[current.status]}</span>
+                {current.status !== "pending" && current.reviewedAt && <><br /><small><time dateTime={current.reviewedAt}>{readingEventTime(current.reviewedAt)}</time></small></>}
+              </dd>
+            </div>
+            {current.status === "accepted" && current.sourceId && (
+              <div>
+                <dt>Передача в 1С</dt>
+                <dd>
+                  {current.accountingTransferredAt ? <>
+                    <span>Передано в 1С</span><br />
+                    <small><time dateTime={current.accountingTransferredAt}>{readingEventTime(current.accountingTransferredAt)}</time></small>
+                  </> : "Ожидает подтверждения 1С"}
+                </dd>
+              </div>
+            )}
           </dl>
           {current.anomaly && (
             <p className="notice">

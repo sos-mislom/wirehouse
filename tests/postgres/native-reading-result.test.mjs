@@ -23,6 +23,12 @@ test("A common reading and immutable native allocations survive PostgreSQL, auth
   assert.equal(submitted.status, 200, JSON.stringify(submitted.body));
   const accepted = await call(`/api/readings/submissions/${submitted.body.item.id}/review`, f.manager, "POST", { updatedAt: submitted.body.item.updatedAt, accepted: true, reason: "Фото и показание сверены" });
   assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+  const publicRow = async () => {
+    const response = await call("/api/readings", f.worker);
+    assert.equal(response.status, 200);
+    return response.body.submissions.find(item => item.id === submitted.body.item.id);
+  };
+  assert.equal((await publicRow()).accountingTransferredAt, null);
   const route = `/api/integrations/accounting/${source.id}/outbox/${accepted.body.item.outboxId}/ack`;
   const proof = { submissionId: accepted.body.item.id, documentId: "native-document-1", documentKind: "АР_АктСнятияПоказанийСчетчика", number: "000000017", date: today, posted: true, meterId: "meter-native", previous: 0, value: 10, registerRows: 2, allocations: [
     { contractId: "contract-native-1", unitId: "unit-native-1", coefficient: 0.6, consumption: 6, amount: 375 },
@@ -34,9 +40,14 @@ test("A common reading and immutable native allocations survive PostgreSQL, auth
   let state = await pg.readState();
   assert.equal(state.exchange_outbox.find(item => item.id === accepted.body.item.outboxId).status, "pending");
   assert.equal(state.resource_readings.find(item => item.meterId === meter.id).amount, 0);
+  assert.equal((await publicRow()).accountingTransferredAt, null, "Rejected/foreign ACK cannot mark transfer");
   const ack = await call(route, credential.token, "POST", { accepted: true, result: proof });
   assert.equal(ack.status, 200, JSON.stringify(ack.body));
   assert.deepEqual(ack.body.item.result, proof);
+  const transferred = await publicRow();
+  assert.equal(transferred.status, "accepted", "Engineer acceptance remains separate from delivery");
+  assert.equal(transferred.accountingTransferredAt, ack.body.item.updatedAt);
+  assert.equal("result" in transferred, false, "Native money/allocation proof stays private");
   assert.equal((await call(route, credential.token, "POST", { accepted: true, result: proof })).status, 200);
   const changed = structuredClone(proof); changed.allocations[0].amount = 400;
   assert.equal((await call(route, credential.token, "POST", { accepted: true, result: changed })).body.code, "NATIVE_READING_PROOF_CONFLICT");
@@ -46,4 +57,9 @@ test("A common reading and immutable native allocations survive PostgreSQL, auth
   assert.deepEqual(readings[0].allocations.map(item => item.amount), [375, 250]);
   assert.equal(state.exchange_outbox.filter(item => item.kind === "readings").length, 1);
   assert.equal(state.exchange_outbox.find(item => item.id === accepted.body.item.outboxId).status, "applied");
+  assert.equal((await publicRow()).accountingTransferredAt, transferred.accountingTransferredAt, "Replay preserves the first ACK time");
+  const history = state.audit_log.filter(event => event.entityType === "reading_submissions" && event.entityId === submitted.body.item.id);
+  assert.ok(history.some(event => event.action === "created" && event.changes.after.status === "pending"));
+  assert.ok(history.some(event => event.action === "updated" && event.changes.before.status === "pending" && event.changes.after.status === "accepted" && event.actorId === f.manager.id));
+  assert.ok(state.audit_log.some(event => event.entityType === "exchange_outbox" && event.entityId === accepted.body.item.outboxId && event.action === "updated" && event.changes.after.status === "applied" && event.changes.after.result.documentId === proof.documentId), "Existing audit records the actual native ACK transition");
 });
