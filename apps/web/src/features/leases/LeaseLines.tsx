@@ -1,10 +1,13 @@
 import { type CSSProperties, type ReactNode } from "react";
 import { daysUntil } from "../../shared/format";
+import type { LeaseContractType } from "../../../../../packages/contracts/src/lease-contract-type";
+import { NativeContractType } from "./NativeContractType";
 import "./lease-lines.css";
 
 type LineLease = {
   id: string;
   contractNumber: string;
+  contractType?: LeaseContractType | null;
   stage: string;
   startDate: string;
   endDate: string;
@@ -146,6 +149,7 @@ export function LeaseLines<T extends LineLease>({
                     .filter(Boolean)
                     .join(" · ")}
                 </small>
+                <NativeContractType value={lease.contractType} />
               </div>
 
               <div

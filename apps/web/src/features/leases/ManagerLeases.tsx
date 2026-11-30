@@ -10,6 +10,7 @@ import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { useSurfaceView } from "../operations/useSurfaceView";
 import { LeaseLines } from "./LeaseLines";
+import { NativeContractType } from "./NativeContractType";
 export function ManagerLeases() {
   const {
     managerUi,
@@ -181,7 +182,7 @@ export function ManagerLeases() {
                         : ""
                     }
                   >
-                    <td>{lease.contractNumber}</td>
+                    <td>{lease.contractNumber}<NativeContractType value={lease.contractType} /></td>
                     <td>{lease.tenantName ?? "—"}</td>
                     <td>
                       {lease.propertyName ?? "—"} · {lease.unitNumber ?? "—"}

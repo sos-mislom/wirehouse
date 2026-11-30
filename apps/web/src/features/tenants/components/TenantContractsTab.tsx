@@ -2,6 +2,7 @@ import { useWorkspace } from "../../../app/WorkspaceContext";
 import { ResponsiveTable } from "../../../ResponsiveTable";
 import { daysUntil, formatDate, formatMoney } from "../../../shared/format";
 import { Button } from "../../../ui";
+import { NativeContractType } from "../../leases/NativeContractType";
 
 export function TenantContractsTab() {
   const {
@@ -42,7 +43,7 @@ export function TenantContractsTab() {
                     : ""
                 }
               >
-                <td>{lease.contractNumber}</td>
+                <td>{lease.contractNumber}<NativeContractType value={lease.contractType} /></td>
                 <td>{lease.unitNumber ?? "—"}</td>
                 <td>
                   {

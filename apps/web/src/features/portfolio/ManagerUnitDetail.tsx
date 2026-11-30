@@ -6,6 +6,7 @@ import { Button, IconButton, Input } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { useWorkspaceViewState } from "../../ui/useWorkspaceViewState";
 import { DocumentRegistry } from "../business/DocumentRegistry";
+import { NativeContractType } from "../leases/NativeContractType";
 export function ManagerUnitDetail() {
   const {
     setManagerScreen,
@@ -278,6 +279,7 @@ export function ManagerUnitDetail() {
                   <div className="mvp-list-row" key={lease.id}>
                     <div>
                       <strong>{lease.contractNumber}</strong>
+                      <NativeContractType value={lease.contractType} />
                       <p>{lease.tenantName ?? "—"}</p>
                     </div>
                     <div className="mvp-list-aside">

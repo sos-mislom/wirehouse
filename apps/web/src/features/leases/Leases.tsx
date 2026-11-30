@@ -18,6 +18,7 @@ import { documentCategoryOptions } from "../../shared/navigation";
 import { Badge, Button, IconButton, Input, Select } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { SidePanel } from "../../ui/SidePanel";
+import { NativeContractType } from "./NativeContractType";
 import { ActionIcon } from "../business/ActionIcon";
 import "../tenants/personal-mobile.css";
 export function Leases() {
@@ -185,6 +186,7 @@ export function Leases() {
               <div className="list-row" key={lease.id}>
                 <div>
                   <strong>{lease.contractNumber}</strong>
+                  <NativeContractType value={lease.contractType} />
                   <p>
                     {isTenant ? (
                       <>

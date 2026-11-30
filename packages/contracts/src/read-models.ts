@@ -1,4 +1,5 @@
 import type { TicketFieldDefinition } from "./ticket-catalog.ts";
+import type { LeaseContractType } from "./lease-contract-type.ts";
 export type SessionUser = {
   permissions: string[];
   id: string;
@@ -63,6 +64,7 @@ export type Lease = {
   tenantId: string;
   unitId: string;
   contractNumber: string;
+  contractType?: LeaseContractType | null;
   stage: string;
   startDate: string;
   endDate: string;

@@ -647,7 +647,7 @@ function applyCatalog(db, source, kind, items, { forceMappingId = null } = {}) {
         db.data.tenants.push(record);
       }
     } else if (kind === "leases") {
-      const { tenantExternalId, unitExternalId, ...conditions } = fields;
+      const { tenantExternalId, unitExternalId, contractType, ...conditions } = fields;
       const data = {
         ...conditions,
         tenantId: resolve("tenants", tenantExternalId).id,

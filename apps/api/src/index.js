@@ -150,7 +150,7 @@ const {
   normalizeTicketAttachment,
   sanitizeUser,
   normalizeNotification,
-} = createNormalizersService({});
+} = createNormalizersService({ db });
 const authSessions=createAuthSessionsService({db,config,sanitizeUser});
 const authChallenges=createAuthChallenges({db,config,otpStore,mfaChallengeStore});
 const {
