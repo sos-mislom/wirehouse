@@ -42,6 +42,7 @@ test(
       receipts = new Map();
     let drop = true,
       applications = 0;
+    let browser;
     const server = http
       .createServer(async (req, res) => {
         if (req.method === "POST") {
@@ -101,6 +102,14 @@ test(
         res.end(fs.readFileSync(file));
       })
       .listen(0, "127.0.0.1");
+    t.after(async () => {
+      try {
+        await browser?.close();
+      } finally {
+        server.closeAllConnections();
+        await new Promise((resolve, reject) => server.close(error => error && error.code !== "ERR_SERVER_NOT_RUNNING" ? reject(error) : resolve()));
+      }
+    });
     await once(server, "listening");
     const origin = "http://127.0.0.1:" + server.address().port;
     await build({
@@ -115,11 +124,7 @@ test(
       },
       build: { outDir: dist },
     });
-    const browser = await chromium.launch();
-    t.after(async () => {
-      await browser.close();
-      await new Promise((r) => server.close(r));
-    });
+    browser = await chromium.launch({channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : undefined)});
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
     });

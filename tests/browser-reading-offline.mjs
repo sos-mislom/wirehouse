@@ -15,6 +15,18 @@ test(
   async (t) => {
     if (!process.env.TEST_POSTGRES_URL)
       return t.skip("TEST_POSTGRES_URL is required");
+    let browser, server;
+    // Stop polling clients before the API fixture's graceful shutdown hook.
+    t.after(async () => {
+      try {
+        await browser?.close();
+      } finally {
+        if (server) {
+          server.closeAllConnections();
+          await new Promise((resolve, reject) => server.close(error => error && error.code !== "ERR_SERVER_NOT_RUNNING" ? reject(error) : resolve()));
+        }
+      }
+    });
     const f = readingFixture();
     t.after(f.cleanup);
     const { base: api, secret, call, pg } = await startBusinessHttp(t, f);
@@ -58,7 +70,7 @@ test(
       ],
       build: { outDir: dist },
     });
-    const server = http
+    server = http
       .createServer((req, res) => {
         const file = path.resolve(
             dist,
@@ -82,11 +94,7 @@ test(
       })
       .listen(0, "127.0.0.1");
     await once(server, "listening");
-    const browser = await chromium.launch();
-    t.after(async () => {
-      await browser.close();
-      await new Promise((r) => server.close(r));
-    });
+    browser = await chromium.launch({channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : undefined)});
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
       locale: "ru-RU",
