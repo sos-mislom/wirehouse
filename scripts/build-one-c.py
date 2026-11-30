@@ -78,10 +78,13 @@ def field(kind, name, field_type, path):
     return f'<{kind} uuid="{uid(path + name)}"><Properties><Name>{name}</Name><Synonym/><Comment/><Type>{types[field_type]}</Type><FillChecking>DontCheck</FillChecking></Properties></{kind}>'
 
 
-def generate(target, *, native_transport=False, rental_period_boundary_metadata=None, rental_print_cleanup_metadata=None):
+def generate(target, *, native_transport=False, rental_period_boundary_metadata=None, rental_print_cleanup_metadata=None, rental_vat_metadata=None):
     boundary = None
     print_cleanup = None
+    vat = None
     version = VERSION
+    if rental_vat_metadata is not None and (not native_transport or rental_period_boundary_metadata is None or rental_print_cleanup_metadata is None):
+        raise ValueError('Rental VAT requires native transport, rental period boundary and rental print cleanup metadata')
     if rental_print_cleanup_metadata is not None and (not native_transport or rental_period_boundary_metadata is None):
         raise ValueError('Rental print cleanup requires native transport and rental period boundary metadata')
     if rental_period_boundary_metadata is not None:
@@ -96,6 +99,9 @@ def generate(target, *, native_transport=False, rental_period_boundary_metadata=
         from rental_print_cleanup import prepare as prepare_print_cleanup, VERSION as PRINT_VERSION
         print_cleanup = prepare_print_cleanup(rental_print_cleanup_metadata)
         version = PRINT_VERSION
+    if rental_vat_metadata is not None:
+        from rental_vat_patch import prepare as prepare_vat
+        vat = prepare_vat(rental_vat_metadata)
     registers = {**REGISTERS, **TRANSPORT_REGISTERS} if native_transport else REGISTERS
     children = '<Role>WH_Integration</Role><CommonModule>WH_Exchange</CommonModule>' + ''.join(f'<InformationRegister>{name}</InformationRegister>' for name in REGISTERS)
     if native_transport:
@@ -135,6 +141,8 @@ def generate(target, *, native_transport=False, rental_period_boundary_metadata=
         save(target / f'Documents/{DOCUMENT}/Ext/ObjectModule.bsl', boundary.object_module())
     if print_cleanup:
         common_source = print_cleanup.common_module(common_source)
+    if vat:
+        common_source = vat.common_module(common_source)
     save(target / 'CommonModules/WH_Exchange/Ext/Module.bsl', common_source)
     for name, (dimensions, resources) in registers.items():
         generated = ''
@@ -221,9 +229,10 @@ def main():
     parser.add_argument('--native-transport', action='store_true', help='Add the reviewed native scheduled/manual transport; disabled until explicitly provisioned')
     parser.add_argument('--rental-period-boundary-metadata', type=Path, help='Opt into rental-only 0.4.2 from the exact local vendor XML/BSL export; default remains BP-compatible 0.4.1')
     parser.add_argument('--rental-print-cleanup-metadata', type=Path, help='Opt into rental-only 0.4.3 using the exact BSP print ABI export; requires rental period boundary metadata')
+    parser.add_argument('--rental-vat-metadata', type=Path, help='Add exact native statement VAT facts to rental 0.4.3; requires both rental period boundary and print cleanup profiles')
     args = parser.parse_args()
     args.output = args.output.resolve()
-    generate(args.output / 'extension-src', native_transport=args.native_transport, rental_period_boundary_metadata=args.rental_period_boundary_metadata, rental_print_cleanup_metadata=args.rental_print_cleanup_metadata)
+    generate(args.output / 'extension-src', native_transport=args.native_transport, rental_period_boundary_metadata=args.rental_period_boundary_metadata, rental_print_cleanup_metadata=args.rental_print_cleanup_metadata, rental_vat_metadata=args.rental_vat_metadata)
     version = VERSION
     if args.rental_period_boundary_metadata is not None:
         from rental_boundary_patch import VERSION as version
