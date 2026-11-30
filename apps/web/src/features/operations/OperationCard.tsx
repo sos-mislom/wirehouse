@@ -324,7 +324,7 @@ export function OperationCard({
               >
                 Внести показания
               </Button>
-              <Disclosure title="История и распределение">
+              <Disclosure title="История показаний">
                 {data.readings
                   .filter((r) => r.meterId === row.id)
                   .sort((a, b) => b.period.localeCompare(a.period))
@@ -357,10 +357,6 @@ export function OperationCard({
                     </div>
                   ))}
               </Disclosure>
-              <small className="field-hint">
-                Распределение для проверки. Начисления в счета переносятся
-                менеджером после сверки.
-              </small>
             </>
           )}
           {tab === "news" && (

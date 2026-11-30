@@ -76,8 +76,9 @@ function App(){const[open,setOpen]=useState(false);const model={overview:{proper
         await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
         await page.screenshot({ path: path.join(directory, `${item.key}-${width}.png`), fullPage: true });
         fs.writeFileSync(path.join(directory, `${item.key}-${width}.console.json`), JSON.stringify(errors, null, 2));
-        const history = page.getByRole("region", { name: "История и распределение", exact: true });
+        const history = page.getByRole("region", { name: "История показаний", exact: true });
         assert.equal(await history.count(), 1, "Physical history opens instead of the error boundary");
+        assert.equal(await page.getByText("Распределение для проверки.", { exact: false }).count(), 0);
         assert.equal(await page.getByText("Не удалось открыть страницу", { exact: true }).count(), 0);
         const row = history.locator('.reading-row'); assert.equal(await row.count(), 1);
         const text = await row.innerText(); assert.match(text, /2026-11: 70 → 70\.812 · расход 0\.812/);
