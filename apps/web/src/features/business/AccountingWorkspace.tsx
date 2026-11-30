@@ -15,6 +15,7 @@ import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { DocumentRegistry } from "./DocumentRegistry";
 import { AccountStatementLines } from "./AccountStatementLines";
 import { formatBillingMoney } from "../billing/format";
+import { personalAccountTitle } from "../billing/personal-account-title";
 import { ActionIcon, Feedback, Register, date, useResource } from "./shared";
 import "../billing/workspace.css";
 
@@ -533,7 +534,7 @@ export function AccountingWorkspace({
         <ExchangeJournal token={token} sources={data.sources} />
       )}
       {panel === "account" && account && (
-        <SidePanel title={`ЛС ${account.number}`} onClose={closePanel}>
+        <SidePanel title={personalAccountTitle(account.number)} onClose={closePanel}>
           <WorkspaceTabs
             label="Карточка лицевого счёта"
             items={[

@@ -961,6 +961,20 @@ export function getOperations(db, user) {
       });
     result[key] = rows;
   }
+  // Bind pricing provenance to the accepted historical submission, never to
+  // the meter's current mapping (a local meter can be linked to 1C later).
+  const readingSources = new Map();
+  const readingPeriods = new Map(db.data.reading_periods.map((period) => [period.id, period]));
+  const readingKey = (meterId, propertyId, period, previous, value) =>
+    JSON.stringify([meterId, propertyId, period, previous, value]);
+  for (const submission of db.data.reading_submissions) {
+    if (submission.status !== "accepted") continue;
+    const period = readingPeriods.get(submission.periodId);
+    if (!period) continue;
+    const key = readingKey(submission.meterId, period.propertyId, period.startsOn.slice(0, 7), submission.previous, submission.value);
+    // More than one exact candidate cannot establish a unique owner.
+    readingSources.set(key, readingSources.has(key) ? false : Boolean(submission.sourceId));
+  }
   result.readings = staff
     ? db.data.resource_readings
         .filter(
@@ -968,6 +982,10 @@ export function getOperations(db, user) {
             scope(r.propertyId) &&
             contextCan(db, user, "workspace.read", "meters", r.meterId),
         )
+        .map((r) => ({
+          ...r,
+          accountingOwned: readingSources.get(readingKey(r.meterId, r.propertyId, r.period, r.previous, r.value)) === true,
+        }))
         .map((r) =>
           contextCan(db, user, "finance.read", "meters", r.meterId)
             ? r

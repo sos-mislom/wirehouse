@@ -19,6 +19,7 @@ import { tabPermission } from "./shared";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { MaintenanceTeamName } from "../business/MaintenanceTeamSelect";
 import {AuditEventDetails} from '../platform/AuditEventDetails';
+import { hasKnownReadingTariff } from "./reading-tariff";
 export function OperationCard({
   row,
   model,
@@ -331,7 +332,9 @@ export function OperationCard({
                         {r.period}: {r.previous} → {r.value} · расход{" "}
                         {r.consumption} · {currency(r.amount)}
                       </strong>
-                      <p>Тариф на момент ввода: {currency(r.tariff)}</p>
+                      {hasKnownReadingTariff(r.tariff, r.accountingOwned) && (
+                        <p>Тариф на момент ввода: {currency(r.tariff)}</p>
+                      )}
                       {r.allocations.map((a: Row, i: number) => (
                         <p key={i}>
                           {overview.tenants?.find((t) => t.id === a.tenantId)
