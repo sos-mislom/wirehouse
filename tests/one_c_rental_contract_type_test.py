@@ -1,9 +1,8 @@
 """Portable046 checks. No compilation, COM, database, network or native calls."""
-from contextlib import ExitStack
+import codecs
 import hashlib
+import json
 from pathlib import Path
-import re
-import subprocess
 import tempfile
 import types
 import unittest
@@ -12,6 +11,21 @@ from unittest.mock import patch
 from one_c_rental_meter_unit_test import ROOT, builder, mocked_profiles, args_for_profile, files, function
 import rental_meter_unit_patch as measured
 import rental_contract_type_patch as contract
+
+
+def canonical_output(raw):
+    """Keep required UTF-8 BOM; normalize only declared platform CRLF/LF."""
+    if not raw.startswith(codecs.BOM_UTF8):
+        raise ValueError("GENERATED_UTF8_BOM_REQUIRED")
+    text = raw[len(codecs.BOM_UTF8):].decode("utf-8", errors="strict")
+    if "\r" in text.replace("\r\n", ""):
+        raise ValueError("UNDECLARED_BARE_CR")
+    return codecs.BOM_UTF8 + text.replace("\r\n", "\n").encode("utf-8")
+
+
+def canonical_manifest(output):
+    return {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            for name, raw in sorted(output.items()) for data in [canonical_output(raw)]}
 
 
 class ContractTypeTests(unittest.TestCase):
@@ -95,13 +109,31 @@ class ContractTypeTests(unittest.TestCase):
             self.assertFalse(out.exists())
 
     def test_045_generator_matches_frozen_b2_in_all_files(self):
-        baseline = subprocess.check_output(["git", "show", "b2da9a5ef86eab0f39984b34642b37a472f4ca35:scripts/build-one-c.py"], cwd=ROOT).decode("utf8")
-        scope = {"__file__": str(ROOT / "scripts/build-one-c.py"), "__name__": "frozen_b2"}
-        exec(compile(baseline, "frozen-b2.py", "exec"), scope)
-        with tempfile.TemporaryDirectory() as temporary, mocked_profiles(), patch.object(measured, "prepare", return_value=self.meter):
-            root = Path(temporary); args = {**args_for_profile(4), "rental_meter_unit_metadata": Path("portable")}
-            scope["generate"](root / "old", **args); builder().generate(root / "new", **args)
-            self.assertEqual(files(root / "old"), files(root / "new"))
+        golden = json.loads((ROOT / "tests/fixtures/one-c/rental045-b2-golden.json").read_text(encoding="utf-8"))
+        self.assertEqual(golden["baselineRevision"], "b2da9a5ef86eab0f39984b34642b37a472f4ca35")
+        self.assertEqual(golden["normalization"], {"encoding": "utf-8", "bom": "required-and-preserved",
+                                                 "lineEndings": "CRLF-or-LF-to-LF", "bareCR": "reject"})
+        self.assertEqual(golden["mockedProfiles"], True)
+        self.assertEqual(len(golden["files"]), 44)
+        self.assertEqual(canonical_manifest(self.generated(45)), golden["files"])
+
+    def test_golden_normalization_accepts_only_platform_eol_and_preserves_bom_and_text(self):
+        lf = codecs.BOM_UTF8 + "<Name>Договоры</Name>\n".encode("utf-8")
+        crlf = lf.replace(b"\n", b"\r\n")
+        self.assertEqual(canonical_manifest({"file.xml": lf}), canonical_manifest({"file.xml": crlf}))
+        for raw in [lf.removeprefix(codecs.BOM_UTF8), codecs.BOM_UTF8 + b"bad\rline", codecs.BOM_UTF8 + b"\xff"]:
+            with self.assertRaises((ValueError, UnicodeDecodeError)):
+                canonical_output(raw)
+        self.assertNotEqual(canonical_manifest({"file.xml": lf}), canonical_manifest({"file.xml": lf.replace(b"Name", b"Other")}))
+
+    def test_golden_keeps_all_names_and_rejects_one_changed_file(self):
+        output = self.generated(45)
+        expected = canonical_manifest(output)
+        name = "Configuration.xml"
+        for changed in [{k: v for k, v in output.items() if k != name},
+                        {**output, "extra.xml": output[name]},
+                        {**output, name: output[name].replace(b"0.4.5", b"0.4.9")}]:
+            self.assertNotEqual(canonical_manifest(changed), expected)
 
     def test_patch_pin_and_native_attribute_enum_abi(self):
         self.assertEqual(hashlib.sha256(self.source.encode()).hexdigest(), contract.PATCH_SHA256)

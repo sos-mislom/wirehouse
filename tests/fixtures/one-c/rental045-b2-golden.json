@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "baselineRevision": "b2da9a5ef86eab0f39984b34642b37a472f4ca35",
+  "baselineBuilderSha256": "653ce012b2715749466f19ec5d66a74c63a851e98c81238c34a61420114020d5",
+  "adapterVersion": "0.4.5",
+  "mockedProfiles": true,
+  "normalization": {
+    "encoding": "utf-8",
+    "bom": "required-and-preserved",
+    "lineEndings": "CRLF-or-LF-to-LF",
+    "bareCR": "reject"
+  },
+  "files": {
+    "CommonModules/WH_Exchange.xml": {
+      "bytes": 826,
+      "sha256": "c75de70ca8a8046e4622ffc12160d5598893ed8e08094a959e47af7c7eaece91"
+    },
+    "CommonModules/WH_Exchange/Ext/Module.bsl": {
+      "bytes": 202114,
+      "sha256": "bdf49c5b6143bf19e408bea45ce93acc8561f42bbc8acecf27b922d371ff6f9d"
+    },
+    "CommonModules/WH_ExchangeUI.xml": {
+      "bytes": 825,
+      "sha256": "eb19ef196518e8c460aaeb8fb4cdf0f16bb1a9a595e1737eae085a809374d219"
+    },
+    "CommonModules/WH_ExchangeUI/Ext/Module.bsl": {
+      "bytes": 6232,
+      "sha256": "266985ad9c01922182edc738ae924783fb9b3985b39aebd6200ad45fabff0167"
+    },
+    "CommonModules/WH_Transport.xml": {
+      "bytes": 825,
+      "sha256": "91327bf1d37e1aa77d22525dcc2e7e81cb4501bc1ff2751fbfa61f72a1a10eb4"
+    },
+    "CommonModules/WH_Transport/Ext/Module.bsl": {
+      "bytes": 30457,
+      "sha256": "e5b31d8eeb90417ae1f43cd7bc455f2ac00db9b68c1af2e4d2088691834f1610"
+    },
+    "CommonModules/WH_TransportSecrets.xml": {
+      "bytes": 832,
+      "sha256": "0daf73026c062cd97c1d307905d689adf35276fe2afdd25576863b7485a3acfe"
+    },
+    "CommonModules/WH_TransportSecrets/Ext/Module.bsl": {
+      "bytes": 1567,
+      "sha256": "b080c65dd7789832ffe51c0e93abfc602b61cdaf913fb05dbaecd14fea76bff4"
+    },
+    "CommonModules/WH_TransportSetup.xml": {
+      "bytes": 829,
+      "sha256": "009154f8f54e1259e674c8c39f43b097f0fc4dc9b9545c2485cf1a6337ed8be7"
+    },
+    "CommonModules/WH_TransportSetup/Ext/Module.bsl": {
+      "bytes": 6026,
+      "sha256": "b1f140c103247c498366fbba18912385c80692eb05a22d45fb74e27d474241fb"
+    },
+    "Configuration.xml": {
+      "bytes": 3755,
+      "sha256": "491fd8042ae24ed91ba5ab1fb2bfcfb939fecfb2cd6bdabdfb14050e6f62ffcc"
+    },
+    "DataProcessors/WH_ExchangeConsole.xml": {
+      "bytes": 1368,
+      "sha256": "e4927f98d5c3ba89ac952aa7676fe8977fe859c7c42caaba03ba4660b98c7bbd"
+    },
+    "DataProcessors/WH_ExchangeConsole/Forms/MainForm.xml": {
+      "bytes": 699,
+      "sha256": "e17e7bd79e36224608d65ae35399e1bf9b7b9965d29fa35a3c784c865b82e3d2"
+    },
+    "DataProcessors/WH_ExchangeConsole/Forms/MainForm/Ext/Form.xml": {
+      "bytes": 14740,
+      "sha256": "4429656ae484738b36db2f72ae41506462122e63daf47ec702dfe1aac500e73e"
+    },
+    "DataProcessors/WH_ExchangeConsole/Forms/MainForm/Ext/Form/Module.bsl": {
+      "bytes": 9250,
+      "sha256": "1602b0c1b116e199751f6276c335ce53e2cfbda1c68e4810eb122fdba8f3a385"
+    },
+    "Documents/АР_АктСнятияПоказанийСчетчика.xml": {
+      "bytes": 1993,
+      "sha256": "f56ce2a4f823024611a79e6865892b7cefef787afb791ca5e91c449999d8b026"
+    },
+    "Documents/АР_АктСнятияПоказанийСчетчика/Ext/ObjectModule.bsl": {
+      "bytes": 1267,
+      "sha256": "9a7bb09724c51e0355055ca34cb1740659e8e6e8d011c926acf43ea49550d8f4"
+    },
+    "InformationRegisters/WH_Accounts.xml": {
+      "bytes": 5508,
+      "sha256": "9a9c1dea3fa0bad1e374848069c3d88a1e3ae75bbbc8a741db3500628f3b77b4"
+    },
+    "InformationRegisters/WH_ActDocuments.xml": {
+      "bytes": 4175,
+      "sha256": "cfca7c856c9a476fe995a6b8c156f9294584fbfa111e5a47bcd191afd26e613f"
+    },
+    "InformationRegisters/WH_Catalog.xml": {
+      "bytes": 4849,
+      "sha256": "b5f7cf5e24a781a59a3079d1d82144050f3bba4f8e2e44bb405ce76d41eac33e"
+    },
+    "InformationRegisters/WH_Demos.xml": {
+      "bytes": 3791,
+      "sha256": "12f7b191c2ae4e43a67edc910ac35dd8c5e4bbc28e1aa8b6c8839e5fa5c4901e"
+    },
+    "InformationRegisters/WH_Finance.xml": {
+      "bytes": 3520,
+      "sha256": "99e2b433f80017d58b32b87975b67d658315a7a50180da3de164c5a4e9cebcd8"
+    },
+    "InformationRegisters/WH_Inbox.xml": {
+      "bytes": 4445,
+      "sha256": "11b61164bf93dae4742ac743144215c5300d6cdd6b32da42e5d02119f3a69f81"
+    },
+    "InformationRegisters/WH_MeterBindings.xml": {
+      "bytes": 4196,
+      "sha256": "85eefdeb4896147cf49d73a413f6f43e3fa23f46d686d71372352d7e1b35b605"
+    },
+    "InformationRegisters/WH_Meters.xml": {
+      "bytes": 4414,
+      "sha256": "ea5a0224672e45b4c74d7ba9edd1a56f92c0772c74e18cad4ffe971b40534dd4"
+    },
+    "InformationRegisters/WH_NativeReadings.xml": {
+      "bytes": 3874,
+      "sha256": "b8d349cd4b4402ec83202d92f722e651cf956945922714423711bdf1b4f31b69"
+    },
+    "InformationRegisters/WH_Outbox.xml": {
+      "bytes": 6119,
+      "sha256": "9024b623df3b8652497c6f1c918c51482392256d6c18a4bdb44ce06691f14e49"
+    },
+    "InformationRegisters/WH_Readings.xml": {
+      "bytes": 5527,
+      "sha256": "c1e77b3e1ce83aa7be1840c8d8d109dbae2e73cbded82fc0ebf187983bfd89b9"
+    },
+    "InformationRegisters/WH_RentalProfiles.xml": {
+      "bytes": 4236,
+      "sha256": "6abd87b293b3106e99ad2c972e8ad43377f33b077c3a0f69bef01544456d23b9"
+    },
+    "InformationRegisters/WH_Snapshots.xml": {
+      "bytes": 4539,
+      "sha256": "9686053808ccab5d873d3d1504afb41eb7466c96ff26c3f1b443c93b3ef20b4a"
+    },
+    "InformationRegisters/WH_Sources.xml": {
+      "bytes": 3190,
+      "sha256": "bb8018a4a3fb9179754dfc9659c7b260ccb4f812deed0fe910b8e5a802d95a5d"
+    },
+    "InformationRegisters/WH_Streams.xml": {
+      "bytes": 3837,
+      "sha256": "d85c861a06a94499f0486996f391eba5abd9b1c4a20401e4a7d6c75b9d8ecf95"
+    },
+    "InformationRegisters/WH_TransportConnections.xml": {
+      "bytes": 5041,
+      "sha256": "d554e243fabbcc6d2e99cc8166b45b3bd7f5add4cf5046718be9b3ce4dc0a498"
+    },
+    "InformationRegisters/WH_TransportJournal.xml": {
+      "bytes": 6612,
+      "sha256": "a5317d0e9ad417005cc59df65f749a8ea865fe26c4d348407474888f933d753a"
+    },
+    "InformationRegisters/WH_TransportLease.xml": {
+      "bytes": 3538,
+      "sha256": "fe4f12c7ab5d6d88261b7ec9c0b85e5876a60cbfeb119c8e8e13fc8c3e72eee0"
+    },
+    "InformationRegisters/WH_WorkEvents.xml": {
+      "bytes": 5138,
+      "sha256": "1620b1ab55a15d3134a6698acf477c58ae7b7eace2cbf951097c9ae608829a34"
+    },
+    "Roles/WH_ExchangeAdmin.xml": {
+      "bytes": 500,
+      "sha256": "611b12fc7acb8fcd27d3b75e873b56fecf965c276c5a19e324b10612cbef370d"
+    },
+    "Roles/WH_ExchangeAdmin/Ext/Rights.xml": {
+      "bytes": 3618,
+      "sha256": "161ab632d430810bae76ada7507ddca33b3a6ab02e1b5794b68530baee2bf2f3"
+    },
+    "Roles/WH_ExchangeOperator.xml": {
+      "bytes": 503,
+      "sha256": "4564220745303b80a7171f11e7b72dc132768462906f4b74a6ea68860bce2084"
+    },
+    "Roles/WH_ExchangeOperator/Ext/Rights.xml": {
+      "bytes": 3619,
+      "sha256": "2624784472f35b333d7b74c330872e80a916149e6d25cc5d8792268add130870"
+    },
+    "Roles/WH_Integration.xml": {
+      "bytes": 498,
+      "sha256": "4116b57c9209b35be126e9031ea0d78335d83c4a706e23175c9c0c6f4df6d261"
+    },
+    "Roles/WH_Integration/Ext/Rights.xml": {
+      "bytes": 2985,
+      "sha256": "1f4817bd11998579ac646d84f19968ef580e6ecf46bc5c378fd5097daa5b8f78"
+    },
+    "ScheduledJobs/WH_AccountingExchange.xml": {
+      "bytes": 899,
+      "sha256": "7a87a338ebb14b78c12194012284805a5118a62ad9442c85b7671c9a429aca19"
+    },
+    "ScheduledJobs/WH_AccountingExchange/Ext/Schedule.xml": {
+      "bytes": 630,
+      "sha256": "a94b74c04ce171342976223a725cd28d6d63de0cd5ceff37e0c79370f337878e"
+    }
+  }
+}
