@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import { parseDto } from "../http/body.js";
 import { meterExchangeInput } from "../../../../packages/contracts/src/accounting.ts";
+import { meterMeasurementUnitInput, meterMeasurementMismatch } from "../../../../packages/contracts/src/meter-measurements.ts";
 import { requireContext } from "./context-access.js";
 import { nativeConfirmedReading } from "./meter-baseline.js";
 import { sourceContextDeactivated } from "./accounting-lifecycle.js";
 import {
   businessError,
+  stableJson,
   requiredRecord,
   saveExternalLink,
   enqueueExchange,
@@ -43,7 +45,35 @@ export function meterIntegration(db, meter) {
     sourceId:
       registration?.sourceId ?? (links.length === 1 ? links[0].sourceId : null),
     nativeLastReading: nativeConfirmedReading(db, meter.id),
+    ...meterMeasurement(db, meter, links),
   };
+}
+
+/** Only the unique current master can describe the physical source unit. */
+function meterMeasurement(db, meter, links) {
+  const masters = links.filter(link => (link.syncMode ?? "master") === "master");
+  const master = masters.length === 1 ? masters[0] : null;
+  const source = master && db.data.accounting_sources.find(row => row.id === master.sourceId);
+  const snapshot = master?.sourceSnapshot;
+  if (!master || !source?.active || master.sourceDeleted || !snapshot || snapshot.deleted ||
+      master.version < 1 || snapshot.version !== master.version ||
+      crypto.createHash("sha256").update(stableJson(snapshot)).digest("hex") !== master.payloadHash ||
+      snapshot.externalId !== master.externalId || snapshot.resource !== meter.resource ||
+      !linksTo("properties", snapshot.propertyExternalId, meter.propertyId) ||
+      (meter.unitId ? !linksTo("units", snapshot.unitExternalId, meter.unitId) : snapshot.unitExternalId !== null))
+    return { measurementUnit: null, measurementUnitStatus: "unknown" };
+  if (!Object.hasOwn(snapshot, "measurementUnit"))
+    return { measurementUnit: null, measurementUnitStatus: "legacy" };
+  const parsed = meterMeasurementUnitInput.safeParse(snapshot.measurementUnit);
+  if (!parsed.success || meterMeasurementMismatch(meter.resource, parsed.data))
+    return { measurementUnit: null, measurementUnitStatus: "unknown" };
+  const unit = parsed.data;
+  return { measurementUnit: unit, measurementUnitStatus:
+    ({ water: "113", electricity: "245", heating: "233" })[meter.resource] === unit.code ? "verified" : "unknown" };
+  function linksTo(kind, externalId, localId) {
+    return db.data.external_links.some(link => link.sourceId === master.sourceId &&
+      link.entityType === kind && link.externalId === externalId && link.localId === localId && !link.sourceDeleted);
+  }
 }
 
 export function registerCreatedMeter(db, actor, meter, accountId) {

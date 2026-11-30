@@ -20,6 +20,7 @@ import { hasPermission } from "../../../../../packages/contracts/src/permissions
 import { MaintenanceTeamName } from "../business/MaintenanceTeamSelect";
 import {AuditEventDetails} from '../platform/AuditEventDetails';
 import { hasKnownReadingTariff } from "./reading-tariff";
+import { meterMeasurementLabel } from "../../../../../packages/contracts/src/meter-measurements";
 export function OperationCard({
   row,
   model,
@@ -311,6 +312,7 @@ export function OperationCard({
                   "Не назначен"}
               </p>
                 <p>Коэффициент {row.coefficient??1} · Разрядность {row.digits??12}, дробных знаков {row.decimalPlaces??10}{row.commissionedOn?` · Введён ${new Date(row.commissionedOn).toLocaleDateString("ru-RU")}`:""}</p>
+              <p>Единица измерения: {meterMeasurementLabel(row.measurementUnit)}</p>
               <Button
                 variant="secondary"
                 type="button"

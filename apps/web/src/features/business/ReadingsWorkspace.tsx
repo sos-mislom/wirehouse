@@ -27,6 +27,7 @@ import { useWorkspace } from "../../app/WorkspaceContext";
 import { apiRequest, authenticatedFetch } from "../../api/client";
 import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
 import { sessionIdentity } from "../../platform/session-identity";
+import { meterMeasurementLabel, type MeterMeasurementUnit } from "../../../../../packages/contracts/src/meter-measurements";
 import {QUEUED_MESSAGE,onCommandDelivered,tokenOwner} from '../../platform/outbox';
 import {
   Button,
@@ -64,6 +65,7 @@ type Meter = {
   registrationId?: string | null;
   sourceId?: string | null;
   resource?: keyof typeof readingUnits;
+  measurementUnit?: MeterMeasurementUnit | null;
 };
 type Data = {
   meters: Meter[];
@@ -863,6 +865,10 @@ export function ReadingsWorkspace({
           <Feedback error={resource.error} notice={resource.notice} />
           {resource.notice === QUEUED_MESSAGE && <p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
           <dl className="business-stats">
+            <div>
+              <dt>Единица измерения</dt>
+              <dd>{meterMeasurementLabel(data.meters.find(m => m.id === current.meterId)?.measurementUnit)}</dd>
+            </div>
             <div>
               <dt>Предыдущее</dt>
               <dd>{current.previous}</dd>

@@ -78,12 +78,15 @@ def field(kind, name, field_type, path):
     return f'<{kind} uuid="{uid(path + name)}"><Properties><Name>{name}</Name><Synonym/><Comment/><Type>{types[field_type]}</Type><FillChecking>DontCheck</FillChecking></Properties></{kind}>'
 
 
-def generate(target, *, native_transport=False, rental_period_boundary_metadata=None, rental_print_cleanup_metadata=None, rental_vat_metadata=None, rental_vat_single_metadata=None):
+def generate(target, *, native_transport=False, rental_period_boundary_metadata=None, rental_print_cleanup_metadata=None, rental_vat_metadata=None, rental_vat_single_metadata=None, rental_meter_unit_metadata=None):
     boundary = None
     print_cleanup = None
     vat = None
     vat_single = None
+    meter_unit = None
     version = VERSION
+    if rental_meter_unit_metadata is not None and (not native_transport or rental_period_boundary_metadata is None or rental_print_cleanup_metadata is None or rental_vat_metadata is None or rental_vat_single_metadata is None):
+        raise ValueError('Rental meter measurement unit0.4.5 requires all reviewed rental0.4.4 profiles')
     if rental_vat_single_metadata is not None and (not native_transport or rental_period_boundary_metadata is None or rental_print_cleanup_metadata is None or rental_vat_metadata is None):
         raise ValueError('Rental single-row VAT0.4.4 requires native transport and rental boundary, print cleanup and VAT0.4.3 metadata')
     if rental_vat_metadata is not None and (not native_transport or rental_period_boundary_metadata is None or rental_print_cleanup_metadata is None):
@@ -109,6 +112,10 @@ def generate(target, *, native_transport=False, rental_period_boundary_metadata=
         from rental_vat_single_patch import prepare as prepare_vat_single, VERSION as SINGLE_VAT_VERSION
         vat_single = prepare_vat_single(rental_vat_single_metadata)
         version = SINGLE_VAT_VERSION
+    if rental_meter_unit_metadata is not None:
+        from rental_meter_unit_patch import prepare as prepare_meter_unit, VERSION as METER_UNIT_VERSION
+        meter_unit = prepare_meter_unit(rental_meter_unit_metadata)
+        version = METER_UNIT_VERSION
     registers = {**REGISTERS, **TRANSPORT_REGISTERS} if native_transport else REGISTERS
     children = '<Role>WH_Integration</Role><CommonModule>WH_Exchange</CommonModule>' + ''.join(f'<InformationRegister>{name}</InformationRegister>' for name in REGISTERS)
     if native_transport:
@@ -152,6 +159,8 @@ def generate(target, *, native_transport=False, rental_period_boundary_metadata=
         common_source = vat.common_module(common_source)
     if vat_single:
         common_source = vat_single.common_module(common_source)
+    if meter_unit:
+        common_source = meter_unit.common_module(common_source)
     save(target / 'CommonModules/WH_Exchange/Ext/Module.bsl', common_source)
     for name, (dimensions, resources) in registers.items():
         generated = ''
@@ -240,9 +249,10 @@ def main():
     parser.add_argument('--rental-print-cleanup-metadata', type=Path, help='Opt into rental-only 0.4.3 using the exact BSP print ABI export; requires rental period boundary metadata')
     parser.add_argument('--rental-vat-metadata', type=Path, help='Add exact native statement VAT facts to rental 0.4.3; requires both rental period boundary and print cleanup profiles')
     parser.add_argument('--rental-vat-single-metadata', type=Path, help='Opt into separate rental0.4.4 whole-document single-row VAT; requires all rental0.4.3 VAT profiles')
+    parser.add_argument('--rental-meter-unit-metadata', type=Path, help='Opt into rental0.4.5 physical service unit; requires all rental0.4.4 profiles')
     args = parser.parse_args()
     args.output = args.output.resolve()
-    generate(args.output / 'extension-src', native_transport=args.native_transport, rental_period_boundary_metadata=args.rental_period_boundary_metadata, rental_print_cleanup_metadata=args.rental_print_cleanup_metadata, rental_vat_metadata=args.rental_vat_metadata, rental_vat_single_metadata=args.rental_vat_single_metadata)
+    generate(args.output / 'extension-src', native_transport=args.native_transport, rental_period_boundary_metadata=args.rental_period_boundary_metadata, rental_print_cleanup_metadata=args.rental_print_cleanup_metadata, rental_vat_metadata=args.rental_vat_metadata, rental_vat_single_metadata=args.rental_vat_single_metadata, rental_meter_unit_metadata=args.rental_meter_unit_metadata)
     version = VERSION
     if args.rental_period_boundary_metadata is not None:
         from rental_boundary_patch import VERSION as version
@@ -250,6 +260,8 @@ def main():
         from rental_print_cleanup import VERSION as version
     if args.rental_vat_single_metadata is not None:
         from rental_vat_single_patch import VERSION as version
+    if args.rental_meter_unit_metadata is not None:
+        from rental_meter_unit_patch import VERSION as version
     if not args.database:
         print('Generated extension metadata:', args.output / 'extension-src')
         return

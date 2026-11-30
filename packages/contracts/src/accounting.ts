@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sourceDeletionFields } from "./integration-operations.ts";
+import { meterMeasurementUnitInput } from "./meter-measurements.ts";
 export const identity = z.string().regex(/^[a-zA-Z0-9-]{1,100}$/);
 export const label = z.string().trim().min(1).max(300);
 export const note = z.string().trim().max(10000);
@@ -178,6 +179,7 @@ export const meterExchangeInput = z
     resource: z.enum(["electricity", "water", "heating"]),
     scope: z.enum(["individual", "common"]),
     serialNumber: z.string().trim().max(300),
+    measurementUnit: meterMeasurementUnitInput.nullable().optional(),
     commissionedOn:date.nullable().optional(),
     coefficient:z.number().finite().positive().max(1000000).optional(),
     digits:z.number().int().min(1).max(12).optional(),

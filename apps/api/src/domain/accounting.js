@@ -17,6 +17,7 @@ import {
 import { saveOperation } from "../operations.js";
 import { contextCan } from "./context-access.js";
 import { applySourceLifecycle } from "./accounting-lifecycle.js";
+import { meterMeasurementMismatch } from "../../../../packages/contracts/src/meter-measurements.ts";
 export const stableJson = (value) => JSON.stringify(stableValue(value));
 function stableValue(value) {
   return Array.isArray(value)
@@ -481,6 +482,8 @@ function applyCatalog(db, source, kind, items, { forceMappingId = null } = {}) {
       }[kind],
       input,
     );
+    if (kind === "meters" && meterMeasurementMismatch(body.resource, body.measurementUnit))
+      throw businessError("Единица измерения из 1С не соответствует ресурсу прибора", 409, "METER_MEASUREMENT_UNIT_MISMATCH");
     if (seen.has(body.externalId))
       throw businessError(
         "В пакете повторен внешний ID",
@@ -654,7 +657,9 @@ function applyCatalog(db, source, kind, items, { forceMappingId = null } = {}) {
         ? db.updateLease(mapping.localId, data)
         : db.createLease(data);
     } else if (kind === "meters") {
-      const { unitExternalId, confirmedReading, ...values } = fields;
+      // The independent source unit is persisted in the exact sourceSnapshot,
+      // not as a user-writable meter column or the premises' unitId.
+      const { unitExternalId, confirmedReading, measurementUnit, ...values } = fields;
       if (confirmedReading && confirmedReading.period > now().slice(0, 7))
         throw businessError("Подтверждённое показание относится к будущему периоду", 409, "NATIVE_READING_IN_FUTURE");
       const existingMeter = mapping

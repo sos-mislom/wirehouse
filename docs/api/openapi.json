@@ -62061,7 +62061,7 @@
       },
       {
         "file": "packages/contracts/src/accounting.ts",
-        "sha256": "d3a876c7b55c735105bb9aca579d66be5d69070c299cc0f45ee0089cfde8d0b9"
+        "sha256": "c29f8a194072d630627ff2ddda932635748fb043d26ba0b3d2af7d7c37aa727f"
       },
       {
         "file": "packages/contracts/src/agenda.ts",
@@ -62109,7 +62109,7 @@
       },
       {
         "file": "packages/contracts/src/index.ts",
-        "sha256": "dee7fdcc14de0db2d9613c67a96a25d639c9ead759e42e3ef6d90ceebca5cebd"
+        "sha256": "1ad495dba896f75f601ec4d981a098d09605b8568a8eafc418cdaf4010bd964e"
       },
       {
         "file": "packages/contracts/src/indexed-search.ts",
@@ -62126,6 +62126,10 @@
       {
         "file": "packages/contracts/src/maintenance-progress.ts",
         "sha256": "863b1f2c4a44b7527712824a4084743049139b224d4f4002bc775b99c91df188"
+      },
+      {
+        "file": "packages/contracts/src/meter-measurements.ts",
+        "sha256": "fc1ab7e1d2826eacb711caa941bf43c8de148366149c4cae1b4f0376e75c2806"
       },
       {
         "file": "packages/contracts/src/notifications.ts",
