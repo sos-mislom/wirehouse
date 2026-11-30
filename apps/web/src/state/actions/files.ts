@@ -1,5 +1,6 @@
 import { authenticatedFetch } from "../../api/client";
 import { deliverFile } from "../../platform/native";
+import { contentDispositionFileName } from "../../platform/file-name";
 import {
   type BillingInvoice,
   type ImportBatch,
@@ -37,12 +38,9 @@ export function useFilesActions(
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const disposition = response.headers.get("Content-Disposition") ?? "";
-      const rawFilename =
-        disposition.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
-      const filename = rawFilename.includes("%")
-        ? decodeURIComponent(rawFilename)
-        : rawFilename;
+      const filename = contentDispositionFileName(
+        response.headers.get("Content-Disposition"), fallbackName,
+      );
       await deliverFile(await response.blob(), filename, { preferPreview: true });
     } catch (caughtError) {
       setError(
@@ -66,15 +64,9 @@ export function useFilesActions(
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const encoded = response.headers
-        .get("Content-Disposition")
-        ?.match(/filename="([^"]+)"/)?.[1];
-      let fileName = "document";
-      try {
-        if (encoded) fileName = decodeURIComponent(encoded);
-      } catch {
-        // Keep the generic name for a malformed header.
-      }
+      const fileName = contentDispositionFileName(
+        response.headers.get("Content-Disposition"), "document",
+      );
       await deliverFile(await response.blob(), fileName, {
         preferPreview: true,
       });
