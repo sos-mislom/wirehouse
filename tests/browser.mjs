@@ -1099,7 +1099,7 @@ try {
     .getByRole("button", { name: "Показания", exact: true })
     .click();
   await workerPage
-    .getByRole("button", { name: "Передать показание", exact: true })
+    .getByRole("button", { name: "Прикрепить показания", exact: true })
     .click();
   await workerPage
     .getByRole("combobox", { name: "Прибор", exact: true })
