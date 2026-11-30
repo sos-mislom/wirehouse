@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "package-lock.json",
-  "lockSha256": "92e72c5164d454c5c9dd10109d3675691fb70844aa24b52581965cda0da84c47",
+  "lockSha256": "6e83db6c34265edc39075b69a29248617934018e418d23dd0563f36d02c7229e",
   "scope": "All third-party npm package installations in the lockfile, including development and optional packages. Native Maven/CocoaPods/OS components and cloud service terms are documented separately in VENDOR_SDK_SERVICES_RU.md.",
   "declarations": [
     {

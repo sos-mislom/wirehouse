@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { apiRequest, runtimeApiBase } from "../../api/client";
 import { deliverFile } from "../../platform/native";
+import { contentDispositionFileName } from "../../platform/file-name";
 import { prepareUpload } from "../../platform/photo";
 import {readPhotoCapture} from "../../platform/photo-metadata";
 import type { UploadProgress } from "../../api/upload-transport";
@@ -127,9 +128,7 @@ export async function openDocument(token: string, id: string) {
   const grant=await apiRequest<{url:string}>(`/api/documents/${id}/access`,{token,method:"POST",body:{}});
   const response=await fetch(`${runtimeApiBase}${grant.url}`,{signal:AbortSignal.timeout(30000),referrerPolicy:"no-referrer"});
   if (!response.ok) throw new Error("Не удалось открыть документ");
-  let name = "Документ";
-  const encoded = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];
-  try { if (encoded) name = decodeURIComponent(encoded); } catch { /* Keep the safe fallback. */ }
+  const name = contentDispositionFileName(response.headers.get("Content-Disposition"), "Документ");
   await deliverFile(await response.blob(), name, { preferPreview: true });
 }
 export const date = (v: string | null) =>
