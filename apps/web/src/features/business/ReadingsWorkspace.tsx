@@ -434,6 +434,7 @@ export function ReadingsWorkspace({
     accounts: [],
   });
   const readingUnitId = useId();
+  const reviewFormId = useId();
   const [selected, setSelected] = useState(""),
     [meterId, setMeterId] = useState(initialMeterId),
     [periodId, setPeriodId] = useState(""),
@@ -861,6 +862,11 @@ export function ReadingsWorkspace({
           onClose={() => setSelected("")}
           busy={resource.busy}
           dirty={reviewDirty || photoDirty}
+          footer={current.status === "pending" && !photoEditing && hasPermission(user, "readings.review") ? (
+            <Button variant="primary" type="submit" form={reviewFormId} busy={resource.busy}>
+              Сохранить решение
+            </Button>
+          ) : undefined}
         >
           <Feedback error={resource.error} notice={resource.notice} />
           {resource.notice === QUEUED_MESSAGE && <p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
@@ -884,8 +890,12 @@ export function ReadingsWorkspace({
           </dl>
           {current.anomaly && (
             <p className="notice">
-              Расход отличается от предыдущего периода больше допустимого
-              порога. Решение требует обоснования инженера.
+              Отклонение расхода.{" "}
+              {current.status === "pending"
+                ? "Решение требует обоснования инженера."
+                : current.status === "accepted"
+                  ? "Показание принято."
+                  : "Показание отклонено."}
             </p>
           )}
           <section
@@ -1050,6 +1060,7 @@ export function ReadingsWorkspace({
             !photoEditing &&
             hasPermission(user, "readings.review") && (
               <form
+                id={reviewFormId}
                 key={current.id}
                 className="form-grid"
                 onChange={() => setReviewDirty(true)}
@@ -1101,9 +1112,6 @@ export function ReadingsWorkspace({
                     maxLength={10000}
                   />
                 </label>
-                <Button variant="primary" type="submit" busy={resource.busy}>
-                  Сохранить решение
-                </Button>
               </form>
             )}
         </SidePanel>

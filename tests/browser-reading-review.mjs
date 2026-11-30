@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import http from "node:http";
+import { once } from "node:events";
+import { build } from "vite";
+import { chromium } from "playwright";
+
+test("Reading review keeps its mobile action visible and accepted anomalies retain facts without a pending instruction", { timeout: 90000 }, async (t) => {
+  const base = path.resolve(".local/reading-review-tests");
+  fs.mkdirSync(base, { recursive: true });
+  const directory = fs.mkdtempSync(path.join(base, "run-")), dist = path.join(directory, "dist");
+  let browser, server;
+  t.after(async () => {
+    await browser?.close();
+    if (server) {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+    // Retain local screenshots for whole-frame review, never production evidence.
+  });
+  const originalVersion = "2026-11-30T05:00:00.000Z", reason = "Значение сверено с фотографией; отклонение подтверждено.";
+  let chosenStatus = "pending", submission, requests = [];
+  const data = () => ({
+    meters: [{ id: "meter", name: "Водомер ХВС А-101", propertyId: "property", unitId: "unit", resource: "water", scope: "individual", active: true, tariff: 95, coefficient: 1, digits: 5, decimalPlaces: 3, initialValue: 70 }],
+    periods: [{ id: "period", name: "Ноябрь 2026", propertyId: "property", startsOn: "2026-11-01", endsOn: "2026-11-30", photoRequired: true, thresholdPercent: 50 }],
+    submissions: [submission], readings: [], accounts: [],
+  });
+  const reset = () => {
+    requests = [];
+    submission = { id: "submission", meterId: "meter", periodId: "period", propertyId: "property", value: 70.812, previous: 70, consumption: 0.812, status: chosenStatus, anomaly: true, reason: chosenStatus === "pending" ? "" : reason, photoDocumentId: "photo", submittedBy: "tenant", reviewedBy: chosenStatus === "pending" ? null : "engineer", updatedAt: originalVersion, createdAt: originalVersion };
+  };
+  server = http.createServer(async (request, response) => {
+    const pathname = new URL(request.url, "http://127.0.0.1").pathname;
+    if (request.method === "GET" && pathname === "/api/readings") {
+      response.setHeader("Content-Type", "application/json"); response.end(JSON.stringify(data())); return;
+    }
+    if (request.method === "GET" && pathname === "/api/documents/photo/file") {
+      response.setHeader("Content-Type", "image/svg+xml");
+      response.end('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="900"><rect width="640" height="900" fill="#dde6ea"/><text x="50" y="450" font-size="72">70.812</text></svg>'); return;
+    }
+    if (request.method === "POST" && pathname === "/api/readings/submissions/submission/review") {
+      let text = ""; for await (const chunk of request) text += chunk;
+      const body = JSON.parse(text); requests.push({ pathname, body });
+      submission = { ...submission, status: body.accepted ? "accepted" : "rejected", reason: body.reason, reviewedBy: "engineer", updatedAt: "2026-11-30T05:01:00.000Z" };
+      response.setHeader("Content-Type", "application/json"); response.end(JSON.stringify({ item: submission })); return;
+    }
+    const file = path.resolve(dist, "." + pathname), selected = file === dist ? path.join(dist, "index.html") : file;
+    if (!selected.startsWith(dist + path.sep) || !fs.existsSync(selected) || !fs.statSync(selected).isFile()) { response.writeHead(404); response.end(); return; }
+    response.setHeader("Content-Type", selected.endsWith(".js") ? "text/javascript" : selected.endsWith(".css") ? "text/css" : "text/html"); response.end(fs.readFileSync(selected));
+  });
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  fs.writeFileSync(path.join(directory, "index.html"), '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.jsx"></script></html>');
+  const workspace = path.join(directory, "workspace.jsx").replaceAll("\\", "/");
+  fs.writeFileSync(workspace, `export function useWorkspace(){return {session:{token:'isolated-component-token',user:{id:'engineer',role:'manager',permissions:['workspace.read','readings.review']}},overview:{properties:[{id:'property',name:'Логопарк'}],units:[{id:'unit',number:'А-101'}]},refreshWorkspace:async()=>{},readingNotification:null,setReadingNotification:()=>{}}}`);
+  fs.writeFileSync(path.join(directory, "entry.jsx"), `import React from'react';import{createRoot}from'react-dom/client';import{ReadingsWorkspace}from'../../../apps/web/src/features/business/ReadingsWorkspace.tsx';import{RealtimeProvider}from'../../../apps/web/src/realtime/RealtimeContext.tsx';import{SidePanelPlacementProvider}from'../../../apps/web/src/ui/SidePanel.tsx';import'../../../apps/web/src/styles.css';createRoot(document.getElementById('root')).render(<RealtimeProvider><SidePanelPlacementProvider value={matchMedia('(max-width:1080px)').matches?'bottom':'side'}><main><ReadingsWorkspace/></main></SidePanelPlacementProvider></RealtimeProvider>);`);
+  await build({ root: directory, configFile: false, logLevel: "silent", esbuild: { jsx: "automatic" }, plugins: [{ name: "own-reading-review-context", enforce: "pre", resolveId(source) { if (/(?:^|\/)WorkspaceContext(?:\.tsx)?$/.test(source)) return workspace; } }], define: { "import.meta.env.VITE_WAREHOUSE_API_BASE_URL": JSON.stringify(origin) }, build: { outDir: dist } });
+  browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
+  for (const width of [390, 1120]) for (const status of ["pending", "accepted", "rejected"]) {
+    await t.test(`${width}px ${status}`, async () => {
+      chosenStatus = status; reset();
+      const context = await browser.newContext({ viewport: { width, height: 844 }, locale: "ru-RU" }), page = await context.newPage();
+      page.setDefaultTimeout(10000); const errors = []; page.on("pageerror", e => errors.push(e.message));
+      try {
+        await page.goto(origin);
+        const row = page.getByRole("region", { name: "Показания", exact: true }).getByRole("row").filter({ hasText: "Водомер ХВС А-101" });
+        await row.waitFor(); await row.click();
+        const panel = page.getByRole("dialog", { name: "Водомер ХВС А-101", exact: true }); await panel.waitFor();
+        const photo = panel.getByRole("img", { name: "Фотография прибора, прикреплённая к показанию", exact: true }); await photo.waitFor(); await photo.evaluate(img => img.decode());
+        await panel.evaluate(el => Promise.all(el.parentElement.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {}))));
+        await page.evaluate(() => document.fonts.ready);
+        const action = panel.getByRole("button", { name: "Сохранить решение", exact: true });
+        if (status === "pending") {
+          await panel.getByText("Решение требует обоснования инженера.", { exact: false }).waitFor();
+          const box = await action.boundingBox(); assert.ok(box && box.y >= 0 && box.y + box.height <= 844.01, "Review action is visible before scrolling the photo/form body");
+          assert.equal(await action.evaluate(el => el.closest('.ui-side-panel__footer') !== null), true);
+          assert.equal(await panel.locator('.ui-side-panel__body').evaluate(el => el.scrollTop), 0);
+          assert.equal(await action.evaluate(el => el.form?.id === el.getAttribute('form')), true, "Footer button is associated with the original review form");
+          const explanation = panel.getByRole("textbox", { name: "Обоснование", exact: true });
+          await action.click();
+          assert.equal(requests.length, 0, "Blank anomaly reason is still blocked by native HTML validation");
+          assert.equal(await explanation.evaluate(el => el.validity.valueMissing), true);
+          await explanation.fill(reason);
+          await page.screenshot({ path: path.join(directory, `pending-action-${width}.png`), fullPage: true });
+          await action.click();
+          await panel.getByText("Решение: " + reason, { exact: true }).waitFor();
+          assert.equal(await action.count(), 0); assert.equal(await panel.getByText(/Решение требует обоснования инженера/).count(), 0);
+          assert.deepEqual(requests, [{ pathname: "/api/readings/submissions/submission/review", body: { updatedAt: originalVersion, accepted: true, reason } }]);
+        } else {
+          assert.equal(await action.count(), 0);
+          assert.equal(await panel.getByRole("combobox", { name: "Решение инженера", exact: true }).count(), 0);
+          assert.equal(await panel.getByText(/Решение требует обоснования инженера/).count(), 0);
+          await panel.getByText("Решение: " + reason, { exact: true }).waitFor();
+          assert.ok((await panel.innerText()).includes("Отклонение расхода."));
+          assert.ok((await panel.innerText()).includes(status === "accepted" ? "Показание принято." : "Показание отклонено."));
+          await page.screenshot({ path: path.join(directory, `${status}-${width}.png`), fullPage: true });
+          assert.equal(requests.length, 0);
+        }
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
+    });
+  }
+});
