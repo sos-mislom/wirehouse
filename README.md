@@ -1,6 +1,6 @@
 # Склад Контур
 
-Текущий выпуск: [0.5.7 · 30 ноября 2026](docs/DEPLOY_20261130_0_5_7_RU.md) · [изменения](docs/RELEASE_NOTES_0.5.7_RU.md) · [Android APK 507](https://sklad-kontur.92.118.115.96.nip.io/downloads/Wirehouse-0.5.7-debug.apk).
+??????? ??????: [0.5.8 ? 30 ?????? 2026](docs/RELEASE_NOTES_0.5.8_RU.md) ? [Android APK 508](https://sklad-kontur.92.118.115.96.nip.io/downloads/Wirehouse-0.5.8-debug.apk).
 
 Управление складской недвижимостью: помещения, арендаторы, договоры, начисления, заявки и эксплуатация. Браузерный интерфейс с кабинетами управляющего, исполнителя и арендатора; Telegram и VK для привязки и кодов входа.
 
