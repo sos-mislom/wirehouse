@@ -657,17 +657,28 @@ function applyCatalog(db, source, kind, items, { forceMappingId = null } = {}) {
       const { unitExternalId, confirmedReading, ...values } = fields;
       if (confirmedReading && confirmedReading.period > now().slice(0, 7))
         throw businessError("Подтверждённое показание относится к будущему периоду", 409, "NATIVE_READING_IN_FUTURE");
+      const existingMeter = mapping
+        ? db.getById("meters", mapping.localId)
+        : null;
       const data = {
+        // Older native catalogs omit optional passport fields. Preserve the
+        // existing values; an explicitly supplied value (including null for
+        // commissionedOn) below still goes through ordinary domain validation.
+        ...(existingMeter ? {
+          commissionedOn: existingMeter.commissionedOn,
+          coefficient: existingMeter.coefficient,
+          digits: existingMeter.digits,
+          decimalPlaces: existingMeter.decimalPlaces,
+          // This local anomaly threshold is outside the native catalog DTO.
+          maxConsumption: existingMeter.maxConsumption,
+        } : {}),
         ...values,
         propertyId: resolve("properties", propertyExternalId).id,
         unitId:
           unitExternalId === null ? null : resolve("units", unitExternalId).id,
         responsibleId: null,
       };
-      const existingMeter = mapping
-          ? db.getById("meters", mapping.localId)
-          : null,
-        assigned = existingMeter?.responsibleId
+      const assigned = existingMeter?.responsibleId
           ? db.getUserById(existingMeter.responsibleId)
           : null;
       if (
