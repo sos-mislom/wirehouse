@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "package-lock.json",
-  "lockSha256": "6e83db6c34265edc39075b69a29248617934018e418d23dd0563f36d02c7229e",
+  "lockSha256": "f9b26dfd6e630ca566c11369c353083b3ab83987b83141da245133d3abca3eaa",
   "scope": "All third-party npm package installations in the lockfile, including development and optional packages. Native Maven/CocoaPods/OS components and cloud service terms are documented separately in VENDOR_SDK_SERVICES_RU.md.",
   "declarations": [
     {
@@ -49,7 +49,7 @@
     {
       "workspace": "apps/api",
       "name": "ws",
-      "range": "8.22.0",
+      "range": "8.23.1",
       "kind": "dependencies"
     },
     {
@@ -1945,7 +1945,7 @@
     {
       "location": "node_modules/cross-spawn",
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "license": "MIT",
       "developmentOnly": true,
       "optional": false
@@ -4345,7 +4345,7 @@
     {
       "location": "node_modules/ws",
       "name": "ws",
-      "version": "8.22.0",
+      "version": "8.23.1",
       "license": "MIT",
       "developmentOnly": false,
       "optional": false

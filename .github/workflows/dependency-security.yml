@@ -22,13 +22,18 @@ jobs:
         run: node scripts/dependency-inventory.mjs --check
       - name: Scan all pinned Python dependencies, including Windows-only pins
         run: node scripts/check-python-dependencies.mjs
+      - name: Scan API production dependency closure
+        run: npm audit --omit=dev --workspace apps/api --include-workspace-root --json --audit-level=high --registry=https://registry.npmjs.org > runtime-api-dependency-audit.json
       - name: Scan runtime and development dependencies
+        if: always() && hashFiles('runtime-api-dependency-audit.json') != ''
         run: npm audit --json --audit-level=high --registry=https://registry.npmjs.org > dependency-audit.json
       - name: Retain the actual advisory report
-        if: always() && hashFiles('dependency-audit.json') != ''
+        if: always() && (hashFiles('dependency-audit.json') != '' || hashFiles('runtime-api-dependency-audit.json') != '')
         uses: actions/upload-artifact@v4
         with:
           name: dependency-audit
-          path: dependency-audit.json
+          path: |
+            dependency-audit.json
+            runtime-api-dependency-audit.json
           if-no-files-found: error
           retention-days: 30

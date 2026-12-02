@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "changes": [
+    {"package": "ws", "from": "8.22.0", "to": "8.23.1", "scope": "API runtime", "advisory": "https://github.com/advisories/GHSA-37g9-w4hg-h9qr"},
+    {"package": "cross-spawn", "from": "7.0.6", "to": "7.1.2", "scope": "Development dependencies; existing compatible ranges retained", "advisory": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m"}
+  ],
+  "runtimeApiAudit": {"command": "npm audit --omit=dev --workspace apps/api --include-workspace-root --json --audit-level=high", "totalAdvisories": 0},
+  "unresolvedDevelopmentTooling": [
+    {"package": "tar", "installed": "7.5.22", "fixedFrom": "8.0.2", "constraint": "Capacitor CLI, app-builder-lib and node-gyp request 7.x. A major override without checking their extraction APIs is not a compatible backend-only fix.", "advisory": "https://github.com/advisories/GHSA-7c32-79xj-j3jp"},
+    {"package": "minimatch", "installedAffected": ["9.0.9", "10.2.5"], "fixedFrom": "11.0.8", "constraint": "Desktop-builder dependency chains require earlier major versions. No builder downgrade or unverified major override was applied.", "advisory": "https://github.com/advisories/GHSA-c859-jr93-m5j4"}
+  ],
+  "fullWorkspaceSecurityGate": "Still enabled for runtime and development dependencies; unresolved development advisories are not suppressed.",
+  "productionDeployment": "Not performed by this dependency update. Production image must be rebuilt with the new runtime dependency closure before it is considered patched."
+}

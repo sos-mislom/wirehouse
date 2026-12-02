@@ -127,7 +127,7 @@ export function correctReadingPhoto(db, actor, id, body) {
     photoDocumentId: doc.id,
     reason,
   });
-  return publicSubmission(db, row);
+  return publicSubmission(db, actor, row);
 }
 export function saveReadingPeriod(db, actor, body) {
   requireContext(db, actor, "meters.write", "properties", body.propertyId);
