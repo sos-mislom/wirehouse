@@ -6,7 +6,7 @@ export const reportExportInput=z.strictObject({
  ids:z.array(z.string().min(1).max(512)).max(10000).nullable(),
  columns:z.array(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/)).min(1).max(40),
  query:z.string().max(300).default(''),
- filters:z.partialRecord(z.enum(['propertyId','teamId','assignedTo','ticketTypeId','from','to','clock','repeatBy','includeMaintenance','status','sourceChannel','workerId','sourceId','groupBy']),z.string().max(300)).default({}),
+ filters:z.partialRecord(z.enum(['propertyId','teamId','assignedTo','ticketTypeId','from','to','clock','repeatBy','includeMaintenance','status','sourceChannel','workerId','sourceId','groupBy','delivery']),z.string().max(300)).default({}),
  reportId:z.string().min(1).max(128).optional(),
  includeCustomFields:z.boolean().default(false),
 }).refine(v=>v.ids!==null||Boolean(v.reportId),'Укажите строки отчёта');

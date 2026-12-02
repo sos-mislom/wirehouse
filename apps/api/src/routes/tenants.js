@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { parseJsonBody } from "../http/body.js";
+import { decodeAttachmentUpload } from "../services/attachment-upload.js";
+import { config } from "../config.js";
 export function createTenantsRoutes({
   requireAuth,
   buildScopedCollections,
@@ -188,16 +190,7 @@ export function createTenantsRoutes({
           return true;
         }
 
-        const content = Buffer.from(String(body.contentBase64), "base64");
-        if (content.length === 0) {
-          badRequest(response, "Empty file");
-          return true;
-        }
-
-        if (content.length > 25 * 1024 * 1024) {
-          badRequest(response, "File is too large");
-          return true;
-        }
+        const content = decodeAttachmentUpload(body, config.uploadPolicies.businessAttachments);
 
         const mimeType = String(body.mimeType || "application/octet-stream");
         await fileStorage.put({

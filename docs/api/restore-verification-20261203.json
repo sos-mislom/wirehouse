@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "criterion": "NFR-011",
+  "passed": true,
+  "scope": "An existing quiesced paired database/files backup was restored into a separate disposable PostgreSQL container. Production database was not contacted.",
+  "database": {"tables": 82, "rows": 12767, "sequences": 67, "dataAndSequenceFingerprintsMatchDump": true},
+  "uploads": {"files": 259, "bytes": 19043355, "exactArchiveContentsVerified": true},
+  "references": {"checked": 266, "uniqueFiles": 258, "unavailable": 0},
+  "constraints": {"total": 329, "notValidatedBefore": 2, "validatedInIsolatedDatabase": 2, "notValidatedAfter": 0, "dataUnchanged": true},
+  "isolation": {"network": "none", "publishedPorts": 0, "hostMounts": 0, "memoryMiB": 384, "cpus": 0.5},
+  "elapsedSeconds": 14.046,
+  "containerRemoved": true,
+  "productionApiUnchanged": true,
+  "sourceBackupModified": false,
+  "scriptSha256": "53df3b51ccf4478852a7e0a566239d38716ed2da7fd834d008bb661c89ef0f82",
+  "boundary": "Local storage only. This proves technical restoration of this backup, not off-host disaster recovery, an agreed RPO/RTO, S3 backup coverage or a production restore. Credentials, customer records and private log paths are omitted."
+}

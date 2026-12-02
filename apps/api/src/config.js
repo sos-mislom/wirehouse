@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createUploadPolicies } from "./services/upload-policy.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(__dirname, "../../..");
@@ -89,6 +90,7 @@ const exchangeEnvironment = process.env.EXCHANGE_ENVIRONMENT ?? "production";
 if (!["test", "production"].includes(exchangeEnvironment))
   throw new Error("EXCHANGE_ENVIRONMENT must be test or production");
 export const config = {
+  uploadPolicies: createUploadPolicies(process.env),
   exchangeEnvironment,
   host: process.env.API_HOST ?? "0.0.0.0",
   port: toNumber(process.env.API_PORT, 3001),

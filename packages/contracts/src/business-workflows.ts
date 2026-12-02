@@ -294,6 +294,10 @@ export type ReadingSubmission = z.infer<typeof readingInput> & {
   outboxId: string | null;
   /** Authenticated source ACK with matching native posting facts; absent on older APIs. */
   accountingTransferredAt?: string | null;
+  /** Delivery is independent of engineer acceptance; additive for older clients. */
+  accountingStatus?: "not_required" | "not_accepted" | "pending" | "failed" | "unconfirmed" | "transferred";
+  /** Safe adapter error, only for the current authorized meter reviewer. */
+  accountingError?: { code: string; message: string; field?: string } | null;
   createdAt: string;
   updatedAt: string;
   reviewedAt: string | null;

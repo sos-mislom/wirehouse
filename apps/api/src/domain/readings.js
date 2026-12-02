@@ -12,6 +12,7 @@ import {validateMeterValue,meterSpecification,meterConsumption} from "./meter-sp
 import { meterReadingBaseline } from "./meter-baseline.js";
 import { assertSourceContextActive } from "./accounting-lifecycle.js";
 import { nativeReadingResult } from "../../../../packages/contracts/src/accounting.ts";
+import { safeTraceCode } from "../http/request-trace.js";
 const now = () => new Date().toISOString();
 function photoCorrectionHistory(db, submissionId) {
   return db.data.audit_log
@@ -31,13 +32,18 @@ function photoCorrectionHistory(db, submissionId) {
       actorName: event.actorName ?? null,
     }));
 }
-function accountingTransferredAt(row, period, message) {
+function ownAccountingMessage(row, period, message) {
   if (row.status !== "accepted" || !row.sourceId || !row.outboxId ||
       message?.id !== row.outboxId || message.sourceId !== row.sourceId ||
-      message.kind !== "readings" || message.status !== "applied") return null;
+      message.kind !== "readings") return null;
   const payload = message.payload;
   if (payload?.submissionId !== row.id || payload.previous !== row.previous ||
       payload.value !== row.value || payload.period !== period) return null;
+  return message;
+}
+function accountingTransferredAt(row, period, message) {
+  if (!ownAccountingMessage(row, period, message) || message.status !== "applied") return null;
+  const payload = message.payload;
   // A queued ID or a legacy ACK without posting facts does not prove delivery.
   const parsed = nativeReadingResult.safeParse(message.result);
   if (!parsed.success) return null;
@@ -47,7 +53,28 @@ function accountingTransferredAt(row, period, message) {
     typeof message.updatedAt === "string" && Number.isFinite(Date.parse(message.updatedAt))
     ? message.updatedAt : null;
 }
-function publicSubmission(db, row, outboxById) {
+const nativeReadingFailures = new Map([
+  ["NATIVE_PREVIOUS_READING_CONFLICT", ["Предыдущее показание в 1С изменилось. Сверьте показания перед повторной передачей.", "previous"]],
+  ["NATIVE_PERIOD_ALREADY_RECORDED", ["За этот период в 1С уже зарегистрировано показание.", "period"]],
+  ["NATIVE_METER_NOT_IN_CONTRACT", ["Прибор не связан с нужным договором в 1С.", "meterId"]],
+  ["NATIVE_METER_NOT_COMMISSIONED", ["Прибор ещё не введён в эксплуатацию в 1С.", "meterId"]],
+  ["NATIVE_METER_MEMBERSHIP_AMBIGUOUS", ["В 1С найдены неоднозначные связи прибора с договорами.", "meterId"]],
+  ["NATIVE_READING_PRECISION_UNSUPPORTED", ["Точность показания не поддерживается настройками 1С.", "value"]],
+  ["NATIVE_READING_FILLING_FAILED", ["Не удалось заполнить документ показания в 1С."]],
+  ["NATIVE_READING_NOT_POSTED", ["Документ показания не проведён в 1С."]],
+  ["NATIVE_READING_DOCUMENT_REJECTED", ["Документ показания отклонён в 1С."]],
+  ["NATIVE_COMMON_READING_NOT_CONFIGURED", ["Для общего прибора не настроено распределение в 1С.", "meterId"]],
+  ["NATIVE_RESOURCE_SERVICE_NOT_CONFIGURED", ["Для ресурса прибора не настроена услуга в 1С.", "meterId"]],
+]);
+function publicAccountingError(error) {
+  const code = safeTraceCode(error, "NATIVE_READING_REJECTED"), details = nativeReadingFailures.get(code);
+  // Only reviewed adapter codes have public copy. Never copy native free text,
+  // stack traces, identifiers or transport credentials into an engineer DTO.
+  return details
+    ? { code, message: details[0], ...(details[1] ? { field: details[1] } : {}) }
+    : { code: "NATIVE_READING_REJECTED", message: "1С отклонила показание. Проверьте настройки обмена и повторите передачу." };
+}
+function publicSubmission(db, actor, row, outboxById) {
   const corrections = photoCorrectionHistory(db, row.id);
   const meter=db.getById('meters',row.meterId),period=db.getById('reading_periods',row.periodId)?.startsOn?.slice(0,7);
   // Accepted facts have their own IDs. The meter/month pair is unique in SQL;
@@ -56,7 +83,13 @@ function publicSubmission(db, row, outboxById) {
   const rawDelta=meterConsumption({coefficient:1},row.value,row.previous);
   const consumption=fact?.consumption??meterConsumption(row.meterSpecification??meter,row.value,row.previous);
   const message=outboxById ? outboxById.get(row.outboxId) : db.getById("exchange_outbox",row.outboxId);
-  return {...row,rawDelta,consumption,accountingTransferredAt:accountingTransferredAt(row,period,message),...(corrections.length?{photoCorrections:corrections}:{})};
+  const ownMessage = ownAccountingMessage(row, period, message);
+  const transferredAt = accountingTransferredAt(row, period, message);
+  const accountingStatus = !row.sourceId ? "not_required" : row.status !== "accepted" ? "not_accepted" :
+    transferredAt ? "transferred" : ownMessage?.status === "failed" ? "failed" : ownMessage?.status === "applied" ? "unconfirmed" : "pending";
+  const accountingError = accountingStatus === "failed" && contextCan(db, actor, "readings.review", "meters", row.meterId)
+    ? publicAccountingError(ownMessage.error) : null;
+  return {...row,rawDelta,consumption,accountingTransferredAt:transferredAt,accountingStatus,accountingError,...(corrections.length?{photoCorrections:corrections}:{})};
 }
 
 export function correctReadingPhoto(db, actor, id, body) {
@@ -355,7 +388,7 @@ export function readingsWorkspace(db, actor) {
                 s.createdAt.slice(0, 10),
               ))),
       )
-      .map((row) => publicSubmission(db, row, outboxById)),
+      .map((row) => publicSubmission(db, actor, row, outboxById)),
     readings: db.data.resource_readings
       .filter(
         (r) =>

@@ -1,0 +1,27 @@
+# Only inputs used by the API image are sent to the Docker daemon.
+**
+!package.json
+!package-lock.json
+!apps/
+!apps/api/
+!apps/api/package.json
+!apps/api/src/
+!apps/api/src/**
+!apps/api/assets/
+!apps/api/assets/**
+!apps/web/
+!apps/web/package.json
+!packages/
+!packages/contracts/
+!packages/contracts/package.json
+!packages/contracts/src/
+!packages/contracts/src/**
+!scripts/
+!scripts/create-initial-admin.mjs
+!docs/
+!docs/api/
+!docs/api/**
+!infra/
+!infra/deploy/
+!infra/deploy/Dockerfile
+!infra/deploy/Dockerfile.runtime-update

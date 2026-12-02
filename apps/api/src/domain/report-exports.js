@@ -8,6 +8,7 @@ import {buildReportFile} from '../services/report-file.js';
 const roleNames={owner:'Собственник',tenant:'Арендатор',manager:'Менеджер',worker:'Исполнитель'};
 const stateNames={active:'Действует',future:'Ещё не начался',history:'Только история',expired:'Истёк',revoked:'Отозван'};
 const readingNames={pending:'На проверке',accepted:'Принято',rejected:'Отклонено'};
+const deliveryNames={not_required:'Не требуется',not_accepted:'Не принято инженером',pending:'Ожидает передачи',failed:'Ошибка передачи',unconfirmed:'Нет подтверждения проводки',transferred:'Передано в 1С'};
 const date=value=>value?new Date(value):'';
 const cell=(group,key,label)=>({group,key,label});
 const single=(key,label)=>cell(key,key,label);
@@ -25,8 +26,28 @@ export function reportDataset(db,actor,kind,input){
  if(kind==='readings'){
   const data=readingsWorkspace(db,actor),workerId=actor.role==='worker'?actor.id:filters.workerId;
   const assigned=new Set(data.meters.filter(m=>m.active&&(!workerId||m.responsibleId===workerId)).map(m=>m.id));
-  const rows=data.submissions.filter(s=>(!workerId||assigned.has(s.meterId))).map(s=>{const meter=data.meters.find(m=>m.id===s.meterId),period=data.periods.find(p=>p.id===s.periodId);return{id:s.id,meter:meter?.name??'Прибор',period:month(period?.startsOn),periodName:period?.name??'',previous:s.previous,value:s.value,consumption:s.consumption,status:readingNames[s.status]??'Неизвестно',statusKey:s.status,date:date(s.createdAt),anomaly:s.anomaly?'Отклонение расхода':''};});
-  return{title:'Показания',rows:rows.filter(r=>!filters.status||r.statusKey===filters.status),authorizedRows:rows,columns:[cell('meter','meter','Прибор'),cell('meter','period','Период'),cell('value','previous','Предыдущее показание'),cell('value','value','Новое показание'),cell('value','consumption','Расход'),cell('status','status','Проверка'),cell('status','anomaly','Отклонение'),single('date','Отправлено')]};
+  if(filters.delivery && filters.delivery!=='not_transferred' && !Object.hasOwn(deliveryNames,filters.delivery))throw businessError('Неизвестное состояние передачи показаний',400,'REPORT_FILTER_INVALID');
+  const rows=data.submissions.filter(s=>(!workerId||assigned.has(s.meterId))).map(s=>{
+   const meter=data.meters.find(m=>m.id===s.meterId),period=data.periods.find(p=>p.id===s.periodId);
+   return {
+    id:s.id,meter:meter?.name??'Прибор',period:month(period?.startsOn),periodName:period?.name??'',
+    previous:s.previous,value:s.value,consumption:s.consumption,
+    status:readingNames[s.status]??'Неизвестно',statusKey:s.status,
+    delivery:deliveryNames[s.accountingStatus]??'Ожидает передачи',deliveryKey:s.accountingStatus,
+    transferredAt:date(s.accountingTransferredAt),
+    deliveryError:s.accountingError?`${s.accountingError.code}: ${s.accountingError.message}`:'',
+    date:date(s.createdAt),anomaly:s.anomaly?'Отклонение расхода':'',
+   };
+  });
+  const matchesDelivery = row => !filters.delivery || (filters.delivery==='not_transferred'
+   ? row.statusKey==='accepted'&&['pending','failed','unconfirmed'].includes(row.deliveryKey)
+   : row.deliveryKey===filters.delivery);
+  return {
+   title:'Показания',
+   rows:rows.filter(row=>(!filters.status||row.statusKey===filters.status)&&matchesDelivery(row)),
+   authorizedRows:rows,
+   columns:[cell('meter','meter','Прибор'),cell('meter','period','Период'),cell('value','previous','Предыдущее показание'),cell('value','value','Новое показание'),cell('value','consumption','Расход'),cell('status','status','Проверка'),cell('status','anomaly','Отклонение'),cell('delivery','delivery','Передача в 1С'),cell('delivery','transferredAt','Подтверждено 1С'),cell('delivery','deliveryError','Ошибка 1С'),single('date','Отправлено')],
+  };
  }
  if(kind==='integration'||kind==='integration-issues'){
   requirePermission(actor,'exchange.manage');

@@ -9,6 +9,7 @@ RUN npm ci --omit=dev --ignore-scripts --workspace apps/api --include-workspace-
 COPY apps/api/src apps/api/src
 COPY apps/api/assets apps/api/assets
 COPY packages/contracts/src packages/contracts/src
+COPY docs/api docs/api
 COPY scripts/create-initial-admin.mjs scripts/create-initial-admin.mjs
 RUN mkdir -p /data && chown node:node /data
 USER node

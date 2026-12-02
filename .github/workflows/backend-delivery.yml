@@ -1,0 +1,37 @@
+name: Backend delivery rehearsal
+on:
+  push:
+    paths:
+      - apps/api/**
+      - packages/contracts/**
+      - package.json
+      - package-lock.json
+      - .dockerignore
+      - infra/deploy/**
+      - scripts/create-initial-admin.mjs
+      - docs/api/**
+      - .github/workflows/backend-delivery.yml
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fresh-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API from clean source and locked dependencies
+        run: docker build -f infra/deploy/Dockerfile -t wirehouse-api:fresh-${{ github.sha }} .
+      - name: Get isolated database image
+        run: docker pull postgres:16-alpine
+      - name: Rehearse migrations, bootstrap, MFA and authenticated API
+        run: python3 infra/deploy/verify-fresh-backend.py --image wirehouse-api:fresh-${{ github.sha }} --output-dir .local/fresh-delivery
+      - name: Retain redacted technical evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fresh-backend-evidence
+          path: .local/fresh-delivery/*.json
+          if-no-files-found: warn
+          retention-days: 30

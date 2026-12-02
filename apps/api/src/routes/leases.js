@@ -4,6 +4,8 @@ import { parseJsonBody } from "../http/body.js";
 import { canReadDocument } from "../domain/documents.js";
 import { contextCan } from "../domain/context-access.js";
 import { businessError } from "../domain/accounting.js";
+import { decodeAttachmentUpload } from "../services/attachment-upload.js";
+import { config } from "../config.js";
 export function createLeasesRoutes({
   requireAuth,
   buildScopedCollections,
@@ -151,16 +153,7 @@ export function createLeasesRoutes({
           return true;
         }
 
-        const content = Buffer.from(String(body.contentBase64), "base64");
-        if (content.length === 0) {
-          badRequest(response, "Empty file");
-          return true;
-        }
-
-        if (content.length > 25 * 1024 * 1024) {
-          badRequest(response, "File is too large");
-          return true;
-        }
+        const content = decodeAttachmentUpload(body, config.uploadPolicies.businessAttachments);
 
         await fileStorage.put({
           key: filePath,

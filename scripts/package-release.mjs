@@ -9,6 +9,7 @@ const allowed = (file) =>
   [
     "package.json",
     "package-lock.json",
+    ".dockerignore",
     "apps/api/package.json",
     "apps/web/package.json",
     "scripts/create-initial-admin.mjs",

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { canReadDocument, registerDocument } from "../domain/documents.js";
 import { decodeDocumentUpload } from "../services/document-upload.js";
 import { validateUploadedFile } from "../services/file-scanner.js";
-import { decodeAttachmentContent } from "../services/attachment-upload.js";
+import { decodeAttachmentUpload } from "../services/attachment-upload.js";
 import path from "node:path";
 import { isOpenTicket } from "../../../../packages/contracts/src/domain.js";
 import { parseJsonBody } from "../http/body.js";
@@ -372,7 +372,7 @@ export function createTicketsRoutes({
           return true;
         }
 
-        const content = decodeAttachmentContent(body.contentBase64);
+        const content = decodeAttachmentUpload(body);
         const mimeType = String(body.mimeType || "application/octet-stream");
         await fileStorage.put({
           key: filePath,
