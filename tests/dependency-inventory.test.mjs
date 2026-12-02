@@ -54,7 +54,9 @@ test("Committed inventory exactly matches the current lockfile; CI scans all dep
   );
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /npm audit --json --audit-level=high/);
-  assert.doesNotMatch(workflow, /continue-on-error|--omit=dev|audit fix/);
+  assert.doesNotMatch(workflow, /continue-on-error|audit fix/);
+  assert.match(workflow, /^\s*run: npm audit --json --audit-level=high --registry=https:\/\/registry\.npmjs\.org > dependency-audit\.json\s*$/m);
+  assert.match(workflow, /^\s*run: npm audit --omit=dev --workspace apps\/api --include-workspace-root --json --audit-level=high --registry=https:\/\/registry\.npmjs\.org > runtime-api-dependency-audit\.json\s*$/m);
   const updates = fs.readFileSync(".github/dependabot.yml", "utf8");
   assert.match(updates, /package-ecosystem: npm/);
   assert.match(updates, /package-ecosystem: github-actions/);
