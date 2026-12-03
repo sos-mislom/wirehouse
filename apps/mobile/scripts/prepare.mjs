@@ -323,6 +323,23 @@ if (platform === "ios") {
         /<\/dict>\s*<\/plist>\s*$/,
         `\t<key>${key}</key>\n\t<string>${text}</string>\n</dict>\n</plist>\n`,
       );
+  // UIKit 27 requires a configured scene to launch an app built with the iOS 27 SDK.
+  if (!plist.includes("<key>UIApplicationSceneManifest</key>")) {
+    const mainStoryboard = /<key>UIMainStoryboardFile<\/key>\s*<string>Main<\/string>/;
+    if (!mainStoryboard.test(plist)) throw Error("Expected iOS Main storyboard");
+    plist = plist.replace(mainStoryboard, `<key>UIApplicationSceneManifest</key>
+    <dict>
+      <key>UIApplicationSupportsMultipleScenes</key><false/>
+      <key>UISceneConfigurations</key>
+      <dict><key>UIWindowSceneSessionRoleApplication</key>
+        <array><dict>
+          <key>UISceneConfigurationName</key><string>Default</string>
+          <key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).WarehouseSceneDelegate</string>
+          <key>UISceneStoryboardFile</key><string>Main</string>
+        </dict></array>
+      </dict>
+    </dict>`);
+  }
   fs.writeFileSync(plistFile, plist);
 }
 // A project prepared earlier with push must not keep it when rebuilt without:
@@ -426,7 +443,7 @@ if (platform === "ios") {
       fs.readFileSync(
         path.join(root, "apps/mobile/assets/ios/SecureSessionPlugin.swift"),
         "utf8",
-      ),
+      ) + "\n" + fs.readFileSync(path.join(root, "apps/mobile/scripts/ios-scene-delegate.swift"), "utf8"),
     ),
   );
   fs.writeFileSync(
