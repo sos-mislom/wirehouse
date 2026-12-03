@@ -1,10 +1,14 @@
 """Install the CI build on each available supported iOS major and retain the screen."""
+import argparse
 import json
 import re
 import subprocess
 import time
 from pathlib import Path
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("major", type=int, choices=[18, 26, 27])
+target_major = parser.parse_args().major
 output = Path(".local/mobile")
 app = output / "ios-derived/Build/Products/Debug-iphonesimulator/App.app"
 bundle = json.loads((output / "app/build-manifest.json").read_text())["appId"]
@@ -19,10 +23,10 @@ for runtime, rows in devices.items():
         continue
     version = tuple(map(int, match[1].split("-")))
     choices = [d for d in rows if d.get("isAvailable") and d["name"].startswith("iPhone")]
-    if choices and version[0] in (18, 26, 27) and version > targets.get(version[0], ((),))[0]:
+    if choices and version[0] == target_major and version > targets.get(version[0], ((),))[0]:
         targets[version[0]] = (version, choices[0])
 if not targets:
-    raise RuntimeError("The runner has no supported iPhone simulator")
+    raise RuntimeError(f"No iPhone simulator for required iOS {target_major}")
 for major, (version, device) in sorted(targets.items()):
     udid = device["udid"]
     try:

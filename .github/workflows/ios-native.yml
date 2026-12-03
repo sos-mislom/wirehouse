@@ -15,7 +15,14 @@ permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, major: 18}
+          - {runner: macos-26, major: 26}
+          - {runner: xcode-27, major: 27}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
       VITE_WAREHOUSE_API_BASE_URL: https://bytrix.ru
@@ -46,7 +53,7 @@ jobs:
       - name: Inspect the compiled app for server credentials
         run: python3 scripts/verify-mobile-package-secrets.py .local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app
       - name: Install and launch the app on the supported iPhone runtimes available on this runner
-        run: python3 apps/mobile/scripts/ios-simulator-smoke.py
+        run: python3 apps/mobile/scripts/ios-simulator-smoke.py ${{ matrix.major }}
       - name: Record the exact source and simulator-only result
         shell: bash
         run: |
@@ -67,7 +74,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-native-compile-${{ github.sha }}
+          name: ios-${{ matrix.major }}-native-compile-${{ github.sha }}
           path: |
             .local/mobile/ios-toolchain.txt
             .local/mobile/ios-*-startup.png
