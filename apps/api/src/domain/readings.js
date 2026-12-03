@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { nativeReadingFailures } from "../services/exchange-error-codes.js";
 import { contextCan, requireContext } from "./context-access.js";
 import {
   businessError,
@@ -53,29 +54,7 @@ function accountingTransferredAt(row, period, message) {
     typeof message.updatedAt === "string" && Number.isFinite(Date.parse(message.updatedAt))
     ? message.updatedAt : null;
 }
-const nativeReadingFailures = new Map([
-  ["ACCOUNTING_ACK_TIMEOUT", ["1С не подтвердила получение. Перед повтором сверьте журнал обмена."]],
-  ["PREVIOUS_READING_CONFLICT", ["Предыдущее показание в 1С изменилось. Сверьте показания перед повторной передачей.", "previous"]],
-  ["PERIOD_ALREADY_RECEIVED", ["В 1С уже есть показание за этот или более поздний период.", "period"]],
-  ["DECREASING_READING", ["Новое показание меньше предыдущего показания.", "value"]],
-  ["METER_NOT_FOUND", ["В 1С не найден прибор учёта.", "meterId"]],
-  ["ACCOUNT_NOT_FOUND", ["В 1С не найден лицевой счёт.", "accountId"]],
-  ["ACCOUNT_NOT_ACTIVE", ["Лицевой счёт в 1С не действует в выбранном периоде.", "accountId"]],
-  ["METER_ACCOUNT_MISMATCH", ["Сверьте привязку прибора к лицевому счёту в 1С.", "accountId"]],
-  ["NATIVE_COMMON_ACCOUNT_FORBIDDEN", ["Для общего прибора лицевой счёт определяется распределением в 1С.", "accountId"]],
-  ["NATIVE_READING_INTERVAL_AMBIGUOUS", ["В 1С пересекаются периоды привязки прибора.", "period"]],
-  ["NATIVE_PREVIOUS_READING_CONFLICT", ["Предыдущее показание в 1С изменилось. Сверьте показания перед повторной передачей.", "previous"]],
-  ["NATIVE_PERIOD_ALREADY_RECORDED", ["За этот период в 1С уже зарегистрировано показание.", "period"]],
-  ["NATIVE_METER_NOT_IN_CONTRACT", ["Прибор не связан с нужным договором в 1С.", "meterId"]],
-  ["NATIVE_METER_NOT_COMMISSIONED", ["Прибор ещё не введён в эксплуатацию в 1С.", "meterId"]],
-  ["NATIVE_METER_MEMBERSHIP_AMBIGUOUS", ["В 1С найдены неоднозначные связи прибора с договорами.", "meterId"]],
-  ["NATIVE_READING_PRECISION_UNSUPPORTED", ["Точность показания не поддерживается настройками 1С.", "value"]],
-  ["NATIVE_READING_FILLING_FAILED", ["Не удалось заполнить документ показания в 1С."]],
-  ["NATIVE_READING_NOT_POSTED", ["Документ показания не проведён в 1С."]],
-  ["NATIVE_READING_DOCUMENT_REJECTED", ["Документ показания отклонён в 1С."]],
-  ["NATIVE_COMMON_READING_NOT_CONFIGURED", ["Для общего прибора не настроено распределение в 1С.", "meterId"]],
-  ["NATIVE_RESOURCE_SERVICE_NOT_CONFIGURED", ["Для ресурса прибора не настроена услуга в 1С.", "meterId"]],
-]);
+
 function publicAccountingError(error) {
   const code = safeTraceCode(error, "NATIVE_READING_REJECTED"), details = nativeReadingFailures.get(code);
   // Only reviewed adapter codes have public copy. Never copy native free text,

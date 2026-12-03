@@ -54,3 +54,15 @@ test("import reports, signed document URLs and opaque connector details stay out
   }
   assert.ok(raw.rows[0].changes.includes("Synthetic Person"));
 });
+
+test("error fields retain only the exact known exchange codes", () => {
+  for (const code of ["NATIVE_PREVIOUS_READING_CONFLICT", "ACCOUNTING_ACK_TIMEOUT", "NATIVE_ACT_PROOF_MISMATCH", "NETWORK_ERROR"]) {
+    const saved = storedAuditChanges("exchange_outbox", "updated", {status:"failed", error:code});
+    assert.deepEqual(saved, {status:"failed", error:code});
+    assert.equal(publicAuditEvent({changes:saved}).changes.error, code);
+  }
+  for (const value of ["NATIVE_PREVIOUS_READING_CONFLICT_SUFFIX", "NETWORK_ERROR private", "ARBITRARY_SECRET"]) {
+    assert.deepEqual(publicAuditEvent({changes:{error:value,lastErrorCode:value}}).changes,
+      {error:"[скрыто]",lastErrorCode:"[скрыто]"});
+  }
+});
