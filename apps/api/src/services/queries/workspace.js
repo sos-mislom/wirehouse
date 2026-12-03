@@ -98,7 +98,9 @@ export function createWorkspaceQueries(deps) {
 
   const buildTeamSummary = (user, scopedProperties, scopedTickets) => {
     const propertyIds = new Set(
-      scopedProperties.map((property) => property.id),
+      scopedProperties
+        .filter((property) => contextCan(db, user, "workspace.read", "properties", property.id))
+        .map((property) => property.id),
     );
     const propertyById = new Map(
       scopedProperties.map((property) => [property.id, property]),
@@ -107,19 +109,9 @@ export function createWorkspaceQueries(deps) {
       .listUsers()
       .filter((member) => member.role !== "tenant")
       .filter((member) => {
-        if (user.role === "admin") {
-          return true;
-        }
-
-        if (member.role === "admin") {
-          return true;
-        }
-
-        if (propertyIds.size === 0) {
-          return member.id === user.id;
-        }
-
-        return member.property_id ? propertyIds.has(member.property_id) : true;
+        if (user.role === "admin" || member.id === user.id) return true;
+        if (!propertyIds.size) return false;
+        return member.role === "admin" || propertyIds.has(member.property_id);
       })
       .sort((left, right) => {
         const roleDelta =
@@ -404,7 +396,6 @@ export function createWorkspaceQueries(deps) {
         (n) => !persistedEntities.has(`${n.entityType}:${n.entityId}`),
       ),
     ].sort(compareNotifications);
-    const team = buildTeamSummary(user, scoped.properties, scopedTickets);
     const exports = buildExportQueue(scoped, scopedTickets);
 
     if (user.role === "worker") {
@@ -442,7 +433,7 @@ export function createWorkspaceQueries(deps) {
       expiringLeaseCount,
       finance,
       notifications,
-      team,
+      team: buildTeamSummary(user, scoped.properties, scopedTickets),
       exports,
       ...scoped,
     };
