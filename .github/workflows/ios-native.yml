@@ -25,7 +25,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
-      VITE_WAREHOUSE_API_BASE_URL: https://bytrix.ru
+      VITE_WAREHOUSE_API_BASE_URL: https://127.0.0.1:9443
       WAREHOUSE_MOBILE_ROLES: tenant,worker,manager,admin
     steps:
       - uses: actions/checkout@v4
@@ -36,9 +36,12 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Prepare the actual native project and secure bridge
         run: node apps/mobile/scripts/prepare.mjs ios
-      - name: Compile against the iOS Simulator SDK without signing
+      - name: Prepare simulator-only Keychain identity and native bridge probe
+        run: python3 apps/mobile/scripts/ios-simulator-smoke.py prepare
+      - name: Compile and ad-hoc sign for iOS Simulator
         shell: bash
         run: |
+          set -euo pipefail
           xcodebuild -version > .local/mobile/ios-toolchain.txt
           xcodebuild \
             -workspace .local/mobile/app/ios/App/App.xcworkspace \
@@ -46,13 +49,14 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath .local/mobile/ios-derived \
             -resultBundlePath .local/mobile/ios-build.xcresult \
-            CODE_SIGNING_ALLOWED=NO build > .local/mobile/ios-xcodebuild.log 2>&1 || {
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build > .local/mobile/ios-xcodebuild.log 2>&1 || {
               tail -100 .local/mobile/ios-xcodebuild.log
               exit 1
             }
+          codesign --verify --strict .local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app
       - name: Inspect the compiled app for server credentials
         run: python3 scripts/verify-mobile-package-secrets.py .local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app
-      - name: Install and launch the app on the supported iPhone runtimes available on this runner
+      - name: Check a clean login and the app’s actual Keychain bridge on a fresh iPhone simulator
         run: python3 apps/mobile/scripts/ios-simulator-smoke.py ${{ matrix.major }}
       - name: Record the exact source and simulator-only result
         shell: bash
@@ -66,7 +70,7 @@ jobs:
             revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
             version:JSON.parse(fs.readFileSync('apps/mobile/package.json','utf8')).version,
             toolchain:fs.readFileSync('.local/mobile/ios-toolchain.txt','utf8'),
-            nativeCompilePassed:true,platform:'iOS Simulator',signed:false,
+            nativeCompilePassed:true,platform:'iOS Simulator',signing:'ad-hoc simulator',distributionSigned:false,
             physicalDeviceTested:false,apnsTested:false,storeRelease:false,
           },null,2)+'\n');
           JS
@@ -78,6 +82,7 @@ jobs:
           path: |
             .local/mobile/ios-toolchain.txt
             .local/mobile/ios-*-startup.png
+            .local/mobile/ios-*-keychain.json
             .local/mobile/ios-xcodebuild.log
             .local/mobile/ios-build.xcresult
             .local/mobile/ios-compile-proof.json
