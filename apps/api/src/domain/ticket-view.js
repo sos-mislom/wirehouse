@@ -38,6 +38,10 @@ export function workflowView(db, actor, id) {
   const financial =
     contextCan(db, actor, "finance.read", "tickets", id) || approve;
   return {
+    location: { building: db.getById("units", ticket.unit_id)?.building || null },
+    accountNumber: w.accountId && financial && contextCan(db, actor, "finance.read", "personal_accounts", w.accountId)
+      ? db.getById("personal_accounts", w.accountId)?.number ?? null
+      : null,
     routing: ticketRoutingOptions(db, actor, ticket, w),
     item: {
       ...w,

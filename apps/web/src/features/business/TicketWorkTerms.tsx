@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { useEffect, useState } from "react";
 import type {
   TicketWorkflow,
@@ -40,7 +41,7 @@ export function TicketWorkTerms({
       setDraft(draftFor(w));
     }
   }, [w, baseline.updatedAt, dirty]);
-  const today = new Date().toISOString().slice(0, 10),
+  const today = localDay(),
     eligible = accounts.accounts.filter(
       (a) =>
         a.leaseId === leaseId &&

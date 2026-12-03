@@ -1,0 +1,86 @@
+name: Android runtime compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "release/mandatory-*"]
+    paths: ['apps/mobile/**', 'apps/web/**', 'packages/contracts/**', '.github/workflows/android-runtime.yml']
+  pull_request:
+    paths: ['apps/mobile/**', 'apps/web/**', 'packages/contracts/**', '.github/workflows/android-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.21.0"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci --ignore-scripts
+      - run: npm run mobile:android && npm run android:debug
+        env:
+          VITE_WAREHOUSE_API_BASE_URL: https://bytrix.ru
+          WAREHOUSE_MOBILE_ROLES: tenant,worker,manager,admin
+      - name: Inspect the packaged mobile client for server credentials
+        run: python3 scripts/verify-mobile-package-secrets.py .local/mobile/app/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compatibility-apk
+          path: .local/mobile/app/android/app/build/outputs/apk/debug/app-debug.apk
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+  startup:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36, 37]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: compatibility-apk
+      - name: Boot the selected Android runtime and open the installed application
+        env:
+          LEVEL: ${{ matrix.api }}
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-${LEVEL};google_apis;x86_64"
+          "$sdk/sdkmanager" "emulator" "$image"
+          echo no | "$sdk/avdmanager" create avd --name bytrix --package "$image"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd bytrix -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >emulator.log 2>&1 &
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install app-debug.apk
+          adb shell am start -W -n ru.skladkontur.app/.MainActivity | tee startup.txt
+          grep -q 'Status: ok' startup.txt
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$LEVEL"
+          for attempt in $(seq 1 25); do
+            adb shell uiautomator dump /sdcard/bytrix-ui.xml >/dev/null 2>&1 || true
+            if adb shell cat /sdcard/bytrix-ui.xml | grep -Eq 'По паролю|По телефону|Войти|Вход в личный кабинет'; then break; fi
+            sleep 2
+          done
+          adb shell cat /sdcard/bytrix-ui.xml >ui.xml
+          grep -Eq 'По паролю|По телефону|Войти|Вход в личный кабинет' ui.xml
+          adb exec-out screencap -p >login.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-api-${{ matrix.api }}
+          path: |
+            startup.txt
+            login.png
+            ui.xml
+            emulator.log
+          retention-days: 14

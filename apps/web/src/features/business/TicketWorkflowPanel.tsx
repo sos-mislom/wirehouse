@@ -69,6 +69,8 @@ export function useTicketWorkflowModel(ticketId: string) {
     routing: TicketRoutingOptions | null;
     payment: WorkPayment | null;
     execution: { startedAt: string | null; completedAt: string | null };
+    location?: { building: string | null };
+    accountNumber?: string | null;
     contacts: WorkContact[];
     capabilities: {
       approve: boolean;

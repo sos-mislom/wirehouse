@@ -1,0 +1,8 @@
+# Use only for the running API. The maintenance CLI uses the base compose
+# file with the migration owner's connection. Keep the two credentials apart.
+services:
+  api:
+    environment:
+      DB_PASSWORD: ""
+      POSTGRES_PASSWORD: ""
+      DATABASE_URL: postgresql://wirehouse_runtime:${RUNTIME_DB_PASSWORD:?Set a URL-safe runtime password}@db:5432/wirehouse

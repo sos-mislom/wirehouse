@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ExchangeJournal } from "./ExchangeJournal";
 import { IntegrationOperations } from "./IntegrationOperations";
@@ -753,7 +754,7 @@ export function AccountingWorkspace({
                 required
                 type="date"
                 name="validFrom"
-                defaultValue={new Date().toISOString().slice(0, 10)}
+                defaultValue={localDay()}
               />
             </label>
           </form>

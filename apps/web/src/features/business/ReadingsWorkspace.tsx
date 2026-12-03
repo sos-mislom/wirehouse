@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { ActionIcon } from "./ActionIcon";
 import { SidePanel } from "../../ui/SidePanel";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
@@ -442,13 +443,13 @@ export function ReadingsWorkspace({
     [meterId, setMeterId] = useState(initialMeterId),
     [periodId, setPeriodId] = useState(""),
     [readingMonth, setReadingMonth] = useState(() =>
-      new Date().toISOString().slice(0, 7),
+      localDay().slice(0, 7),
     ),
     [periodMonth, setPeriodMonth] = useState(() =>
-      new Date().toISOString().slice(0, 7),
+      localDay().slice(0, 7),
     ),
     [periodDates, setPeriodDates] = useState(() =>
-      monthBounds(new Date().toISOString().slice(0, 7)),
+      monthBounds(localDay().slice(0, 7)),
     ),
     [reviewAccepted, setReviewAccepted] = useState(true),
     [status, setStatus] = useState(""),
@@ -513,7 +514,7 @@ export function ReadingsWorkspace({
     if (initialMeterId) {
       setMeterId(initialMeterId);
       setPeriodId("");
-      setReadingMonth(new Date().toISOString().slice(0, 7));
+      setReadingMonth(localDay().slice(0, 7));
       setDirty(false);
       if (canSubmit) setPanel("send");
     }
@@ -527,7 +528,7 @@ export function ReadingsWorkspace({
         p.propertyId === meter?.propertyId,
     ),
     current = data.submissions.find((s) => s.id === selected),
-    today = new Date().toISOString().slice(0, 10);
+    today = localDay();
   const meters = data.meters.filter(
     (m) => m.active && (!workerId || m.responsibleId === workerId),
   );
@@ -883,6 +884,7 @@ export function ReadingsWorkspace({
               <span>Отправлено</span>
               <time dateTime={current.createdAt}>{readingEventTime(current.createdAt)}</time>
             </li>
+            {current.status !== "pending" && <li><span>На проверке</span><time dateTime={current.createdAt}>{readingEventTime(current.createdAt)}</time></li>}
             <li>
               <span>{reviewLabels[current.status]}</span>
               {current.status !== "pending" && current.reviewedAt && <time dateTime={current.reviewedAt}>{readingEventTime(current.reviewedAt)}</time>}

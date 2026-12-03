@@ -1,3 +1,4 @@
+import { calendarDate } from "../../shared/calendar";
 import { useRef, useState } from "react";
 import { apiRequest, runtimeApiBase } from "../../api/client";
 import { deliverFile } from "../../platform/native";
@@ -132,7 +133,7 @@ export async function openDocument(token: string, id: string) {
   await deliverFile(await response.blob(), name, { preferPreview: true });
 }
 export const date = (v: string | null) =>
-  v ? new Date(v).toLocaleDateString("ru-RU") : "—";
+  v ? calendarDate(v).toLocaleDateString("ru-RU") : "—";
 export const money = (v: number) =>
   new Intl.NumberFormat("ru-RU", {
     style: "currency",

@@ -6,6 +6,7 @@ import { assertMigrated } from "./migrate.js";
 import { loadRows, flushRows } from "./rows.js";
 import { isDeepStrictEqual } from "node:util";
 import { appendAudit } from "./audit.js";
+import { publicAuditEvent, storedAuditChanges } from "../services/audit-privacy.js";
 import { decodeRow } from "./schema.js";
 import { tables } from "./schema.js";
 import { readChatComments } from "./chat-comments.js";
@@ -185,7 +186,7 @@ export async function openDatabase({ databaseUrl }) {
       const scope = context.getStore();
       if (scope) scope.audit.actor = actor;
     },
-    async auditPage({ query = "", entityId = null, offset = 0, limit = 50 }) {
+    async auditPage({ query = "", entityId = null, offset = 0, limit = 50 }, { fixtureReceipts = false } = {}) {
       const client = context.getStore()?.client;
       if (!client) throw new Error("Audit read outside request scope");
       query = literalSearch(query);
@@ -199,7 +200,11 @@ export async function openDatabase({ databaseUrl }) {
         [entityId, query, limit, offset],
       );
       return {
-        items: rows.rows.map((r) => decodeRow("audit_log", r)),
+        items: rows.rows.map(r => {
+          const item = decodeRow("audit_log", r);
+          if (!fixtureReceipts) return publicAuditEvent(item);
+          return { ...item, changes: storedAuditChanges(item.entityType, item.action, item.changes) };
+        }),
         total: count.rows[0].total,
         offset,
         limit,

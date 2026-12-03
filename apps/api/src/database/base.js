@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { storedAuditChanges } from "../services/audit-privacy.js";
 import {
   isOpenTicket,
   leaseOverlaps,
@@ -64,7 +65,7 @@ export class WarehouseDatabaseBase {
       action,
       entityType,
       entityId,
-      changes,
+        changes: storedAuditChanges(entityType, action, changes),
       createdAt: nowIso(),
     });
   }

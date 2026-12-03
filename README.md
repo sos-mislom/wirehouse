@@ -1,6 +1,6 @@
 # bytrix
 
-Android 0.5.11 · [Скачать bytrix для Android](https://bytrix.ru/downloads/bytrix-0.5.11.apk).
+Android 0.5.12 · [Скачать bytrix для Android](https://bytrix.ru/downloads/bytrix-0.5.12.apk).
 
 [Скачать расширение bytrix 0.4.6 для «1С:Аренда и управление недвижимостью»](https://bytrix.ru/downloads/bytrix-1c-rentestate-0.4.6.zip).
 

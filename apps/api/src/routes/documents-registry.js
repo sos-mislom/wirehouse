@@ -11,6 +11,7 @@ import {
 import {
   canReadDocument,
   listDocuments,
+  listTicketDocuments,
   validateDocumentLinks,
   registerDocument,
   registerDocumentVersion,
@@ -138,8 +139,13 @@ export function createDocumentsRegistryRoutes({
       if (request.method === "GET" && url.pathname === "/api/documents") {
         const type = url.searchParams.get("entityType"),
           id = url.searchParams.get("entityId");
+        const query = url.searchParams.get("q") ?? "";
+        if (type === "tickets" && id && url.searchParams.get("includeInstructions") === "1") {
+          ok(response, { items: listTicketDocuments(db, actor, id, query) });
+          return true;
+        }
         ok(response, {
-          items: listDocuments(db, actor,{query:url.searchParams.get("q")??""}).filter(
+          items: listDocuments(db, actor, {query}).filter(
             (d) =>
               !type ||
               d.links.some(

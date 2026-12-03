@@ -1,3 +1,4 @@
+import { publicAuditEvent } from "./services/audit-privacy.js";
 import {
   syncStaffAssignment,
   contextCan,
@@ -1042,7 +1043,7 @@ export function getOperations(db, user, { includeFloorplans = true } = {}) {
         .map(publicUser)
     : [];
   result.audit = hasPermission(user, "audit.read")
-    ? db.data.audit_log.slice(-200).reverse()
+    ? db.data.audit_log.slice(-200).reverse().map(publicAuditEvent)
     : [];
   return result;
 }

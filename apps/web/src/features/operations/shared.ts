@@ -1,3 +1,4 @@
+import { calendarDate } from "../../shared/calendar";
 import { apiRequest } from "../../api/client";
 import type { Dispatch, SetStateAction } from "react";
 import type { OperationsRoute } from "../../shared/operations-route";
@@ -138,7 +139,7 @@ export const currency = (value: number) =>
   }).format(value || 0);
 
 export const date = (value?: string) =>
-  value ? new Date(value).toLocaleDateString("ru-RU") : "—";
+  value ? calendarDate(value).toLocaleDateString("ru-RU") : "—";
 
 export async function request<T>(
   path: string,

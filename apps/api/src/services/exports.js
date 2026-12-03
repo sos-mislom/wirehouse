@@ -316,9 +316,9 @@ export function createExportsService({
 
     return excelFile(filename, [
       {
-        name: "Invoice",
+        name: "Начисления",
         rows: [
-          excelRow(["bytrix invoice"], "Title"),
+          excelRow(["Расшифровка начислений · отчёт CRM"], "Title"),
           excelRow(["Field", "Value"], "Header"),
           excelRow(["Period", invoice.period]),
           excelRow(["Tenant", invoice.tenantName ?? ""]),
@@ -409,9 +409,9 @@ export function createExportsService({
 
     return excelFile(filename, [
       {
-        name: "Act",
+        name: "Сверка услуг",
         rows: [
-          excelRow(["bytrix closing act"], "Title"),
+          excelRow(["Сверка оказанных услуг · отчёт CRM"], "Title"),
           excelRow(["Field", "Value"], "Header"),
           excelRow(["Act period", invoice.period]),
           excelRow(["Tenant", invoice.tenantName ?? ""]),

@@ -1,3 +1,4 @@
+import { calendarDate } from "../../shared/calendar";
 import { Disclosure } from "../../ui/Disclosure";
 import { useState } from "react";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
@@ -318,7 +319,7 @@ export function OperationCard({
                 {data.users.find((u) => u.id === row.responsibleId)?.fullName ||
                   "Не назначен"}
               </p>
-                <p>Коэффициент {row.coefficient??1} · Разрядность {row.digits??12}, дробных знаков {row.decimalPlaces??10}{row.commissionedOn?` · Введён ${new Date(row.commissionedOn).toLocaleDateString("ru-RU")}`:""}</p>
+                <p>Коэффициент {row.coefficient??1} · Разрядность {row.digits??12}, дробных знаков {row.decimalPlaces??10}{row.commissionedOn?` · Введён ${calendarDate(row.commissionedOn).toLocaleDateString("ru-RU")}`:""}</p>
               <p>Единица измерения: {meterMeasurementLabel(row.measurementUnit)}</p>
               <Button
                 variant="secondary"

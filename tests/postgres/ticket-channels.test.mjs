@@ -26,6 +26,16 @@ test('Dispatcher registers four manual channels and current-scope filters/histor
  assert.equal((await call('/api/tickets/oversight?status=closed',f.manager)).body.summary.total,0);
  assert.equal((await call('/api/tickets?sourceChannel=email&assignedTo=unassigned',f.manager)).body.items.length,0);
  assert.equal((await call('/api/tickets/oversight',f.worker)).status,403);
+ const mobile=await call('/api/tickets',tenant,'POST',{
+  unitId:f.unit.id,leaseId:f.lease.id,category:'other',priority:'medium',sourceChannel:'android',
+  title:'Осмотр из приложения',description:'Проверить окно',});
+ assert.equal(mobile.status,201,JSON.stringify(mobile.body));
+ const inbox=await call('/api/notifications',f.manager);
+ assert.ok(inbox.body.items.some(event=>event.entityId===mobile.body.item.id&&event.type==='ticket_created'));
+ const registry=await call('/api/tickets',f.manager);
+ assert.equal(registry.status,200);
+ for(const id of [...ids,mobile.body.item.id])assert.equal(registry.body.items.filter(ticket=>ticket.id===id).length,1);
+ assert.equal(registry.body.items.find(ticket=>ticket.id===mobile.body.item.id).sourceChannel,'android');
  const stored=await pg.pool.query('SELECT id,source_channel FROM warehouse.tickets WHERE id=ANY($1::text[])',[ids]);assert.equal(stored.rowCount,4);
  const dir=fs.mkdtempSync(path.resolve('.local/ticket-channels-pg-'));fs.writeFileSync(path.join(dir,'proof.json'),JSON.stringify({passed:true,channels:['phone','email','messenger','in_person'],ticketIds:ids,exactlyOneEach:true,tenantAndWorkerManualDenied:true,historyAndScopedStatisticsVerified:true},null,2));console.log('Evidence directory: '+dir);
 });

@@ -5,6 +5,7 @@ import {
 import { contextCan } from "../domain/context-access.js";
 import { assertSourceContextActive } from "../domain/accounting-lifecycle.js";
 import {
+  canReadDocument,
   registerExistingDocument,
   removeExistingDocument,
 } from "../domain/documents.js";
@@ -401,9 +402,34 @@ export class TicketsDatabase extends LeasesDatabase {
     return clone(current);
   }
 
-  listTicketHistory(ticketId) {
-    const rows = this.data.ticket_history
-      .filter((event) => event.ticket_id === ticketId)
+  listTicketHistory(ticketId, actor) {
+    const seeFiles = actor && contextCan(this, actor, "documents.read", "tickets", ticketId);
+    const events = this.data.ticket_history.filter(event =>
+      event.ticket_id === ticketId && (!actor || seeFiles || !["attachment_added", "attachment_removed"].includes(event.type)),
+    );
+    if (actor) {
+      for (const comment of this.listTicketComments(ticketId, actor)) {
+        events.push({
+          id: "comment-" + comment.id, type: "comment_added", ticket_id: ticketId,
+          created_by: comment.author_id, created_at: comment.created_at,
+          from_status: null, to_status: null, reason: comment.content,
+        });
+      }
+      if (seeFiles) {
+        const ids = new Set(this.data.document_links
+          .filter(link => link.entityType === "tickets" && link.entityId === ticketId)
+          .map(link => link.documentId));
+        for (const id of ids) {
+          if (!canReadDocument(this, actor, id)) continue;
+          const doc = this.getById("entity_documents", id);
+          events.push(this.attachmentHistoryEvent({
+            id: doc.id, ticket_id: ticketId, file_name: doc.name,
+            uploaded_by: doc.uploadedBy, created_at: doc.createdAt,
+          }));
+        }
+      }
+    }
+    const rows = events
       .map((event) => {
         const author = event.created_by
           ? this.getById("users", event.created_by)
@@ -558,13 +584,25 @@ export class TicketsDatabase extends LeasesDatabase {
     return clone(record);
   }
 
-  deleteTicketAttachment(id) {
+  attachmentHistoryEvent(attachment) {
+    return {
+      id: "attachment-" + attachment.id, ticket_id: attachment.ticket_id, type: "attachment_added",
+      from_status: null, to_status: null, reason: attachment.file_name,
+      created_by: attachment.uploaded_by, created_at: attachment.created_at,
+    };
+  }
+
+  deleteTicketAttachment(id, actorId) {
     const current = this.getById("ticket_attachments", id);
     if (!current) {
       return { result: createChangeResult(0), attachment: null };
     }
 
     removeExistingDocument(this, id);
+    this.data.ticket_history.push(this.attachmentHistoryEvent(current), {
+      id: createId(), ticket_id: current.ticket_id, type: "attachment_removed",
+      from_status: null, to_status: null, reason: current.file_name, created_by: actorId ?? null, created_at: nowIso(),
+    });
     this.data.ticket_attachments = this.data.ticket_attachments.filter(
       (attachment) => attachment.id !== id,
     );

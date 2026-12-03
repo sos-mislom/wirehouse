@@ -370,6 +370,12 @@ export function TicketRecord({
                 <dt>{t.fields.property}</dt>
                 <dd>{ticket.propertyName ?? "—"}</dd>
               </div>
+              {model.resource.data.location?.building && (
+                <div>
+                  <dt>{locale === "ru" ? "Корпус" : "Building"}</dt>
+                  <dd>{model.resource.data.location.building}</dd>
+                </div>
+              )}
               <div>
                 <dt>{t.fields.unit}</dt>
                 <dd>{ticket.unitNumber ?? "—"}</dd>
@@ -378,6 +384,18 @@ export function TicketRecord({
                 <dt>{t.fields.tenant}</dt>
                 <dd>{ticket.tenantName ?? "—"}</dd>
               </div>
+              {ticket.createdByName && (
+                <div>
+                  <dt>{locale === "ru" ? "Зарегистрировал" : "Registered by"}</dt>
+                  <dd>{ticket.createdByName}</dd>
+                </div>
+              )}
+              {model.resource.data.accountNumber && (
+                <div>
+                  <dt>{locale === "ru" ? "Лицевой счёт" : "Personal account"}</dt>
+                  <dd>{model.resource.data.accountNumber}</dd>
+                </div>
+              )}
               <div>
                 <dt>{t.fields.priority}</dt>
                 <dd>
@@ -521,7 +539,7 @@ export function TicketRecord({
         {...panel("documents")}
         className="workspace-surface ticket-documents-panel"
       >
-        <DocumentRegistry entityType="tickets" entityId={ticket.id} />
+        <DocumentRegistry entityType="tickets" entityId={ticket.id} includeInstructions />
       </section>
 
       <section
@@ -539,6 +557,9 @@ export function TicketRecord({
                     <strong>
                       {(
                         {
+                          comment_added: locale === "ru" ? "Комментарий" : "Comment",
+                          attachment_added: locale === "ru" ? "Файл прикреплён" : "File attached",
+                          attachment_removed: locale === "ru" ? "Файл удалён" : "File removed",
                           assignment_changed:
                             locale === "ru"
                               ? "Назначение исполнителя"

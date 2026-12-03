@@ -47,13 +47,18 @@ export function safeTraceCode(value, fallback = "REQUEST_ERROR") {
 }
 export function errorEnvelope(value, trace) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const omitDiagnostics = (item) => {
+    if (Array.isArray(item)) return item.map(omitDiagnostics);
+    if (item === null || typeof item !== "object") return item;
+    return Object.fromEntries(Object.entries(item)
+      .filter(([name]) => !["stack", "stackTrace", "cause", "debug"].includes(name))
+      .map(([name, child]) => [name, omitDiagnostics(child)]));
+  };
   const result = {
-    ...value,
+    ...omitDiagnostics(value),
     requestId: trace.requestId,
     traceId: trace.traceId,
   };
-  for (const name of ["stack", "stackTrace", "cause", "debug"])
-    delete result[name];
   if (
     typeof result.error === "string" &&
     /(?:\r?\n\s*at\s|\b(?:Error|Exception):[^\n]*\n)/.test(result.error)

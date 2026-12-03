@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { useState, type FormEvent } from "react";
 import type { Assignment } from "../../../../../packages/contracts/src/access";
 import { businessRolePermissions } from "../../../../../packages/contracts/src/access";
@@ -240,10 +241,10 @@ export function AccessWorkspace() {
                   <small>
                     {a.report?accessStates[a.report.state]:a.revokedAt
                       ? "Доступ отозван"
-                      : a.validFrom > new Date().toISOString().slice(0, 10)
+                      : a.validFrom > localDay()
                         ? "Еще не начался"
                         : a.validTo &&
-                            a.validTo < new Date().toISOString().slice(0, 10)
+                            a.validTo < localDay()
                           ? a.retainHistory
                             ? "Только история"
                             : "Завершен"
@@ -483,7 +484,7 @@ export function AccessWorkspace() {
                 name="validFrom"
                 required
                 defaultValue={
-                  edit?.validFrom ?? new Date().toISOString().slice(0, 10)
+                  edit?.validFrom ?? localDay()
                 }
               />
             </label>

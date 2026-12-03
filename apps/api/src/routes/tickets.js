@@ -483,7 +483,7 @@ export function createTicketsRoutes({
           return true;
         }
 
-        const deleted = db.deleteTicketAttachment(attachmentId);
+        const deleted = db.deleteTicketAttachment(attachmentId, user.id);
         if (deleted.result.changes === 0) {
           notFound(response);
           return true;
@@ -514,7 +514,7 @@ export function createTicketsRoutes({
       }
 
       ok(response, {
-        items: db.listTicketHistory(ticketId).map(normalizeTicketHistory),
+        items: db.listTicketHistory(ticketId, user).map(normalizeTicketHistory),
       });
       return true;
     }
@@ -662,7 +662,11 @@ export function createTicketsRoutes({
             ticket: updatedTicket,
             type: "ticket_updated",
             title: `${updatedTicket.number} · ${updatedTicket.title}`,
-            message: `Статус: ${translateStatus(updatedTicket.status)}. Ответственный: ${updatedTicket.assignedToName ?? "не назначен"}`,
+            message: updatedTicket.slaDueAt && updatedTicket.slaDueAt !== ticket.slaDueAt
+              ? "Изменён срок выполнения заявки. Новый срок указан в карточке."
+              : updatedTicket.assignedTo !== ticket.assignedTo
+                ? "Изменён исполнитель заявки"
+                : "Статус: " + translateStatus(updatedTicket.status),
             tone: !isOpenTicket(updatedTicket.status) ? "success" : "info",
             actor: user,
           });

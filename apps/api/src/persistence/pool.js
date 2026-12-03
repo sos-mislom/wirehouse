@@ -1,12 +1,19 @@
 import pg from "pg";
 export const WRITE_LOCK = [782144, 1];
+export function verifiedDatabaseUrl(databaseUrl, caFile = process.env.PG_TLS_CA_FILE) {
+  if (!caFile) return databaseUrl;
+  const url = new URL(databaseUrl);
+  url.searchParams.set("sslmode", "verify-full");
+  url.searchParams.set("sslrootcert", caFile);
+  return url.toString();
+}
 export function createPool(databaseUrl) {
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
   const max = Number(process.env.DATABASE_POOL_SIZE ?? 8);
   if (!Number.isInteger(max) || max < 1 || max > 50)
     throw new Error("DATABASE_POOL_SIZE must be an integer from 1 to 50");
   const pool = new pg.Pool({
-    connectionString: databaseUrl,
+    connectionString: verifiedDatabaseUrl(databaseUrl),
     max,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,

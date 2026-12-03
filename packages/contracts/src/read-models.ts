@@ -105,6 +105,7 @@ export type Ticket = {
   serviceId?: string | null;
   leaseId?: string | null;
   maintenancePlanId?: string | null;
+  maintenanceDate?: string | null;
   /** Planned classification; does not determine payment terms or hourly rates. */
   maintenanceServiceId?: string | null;
   workLogs?: Array<{

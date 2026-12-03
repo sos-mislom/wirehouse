@@ -61,7 +61,7 @@ export async function bootstrapCrm(db, dataset, index, intent, persistIntent) {
         query: "rental_seed_bootstrap",
         limit: 100,
         offset: 0,
-      })
+      }, { fixtureReceipts: true })
     ).items;
   else receipts = db.data.audit_log;
   const previous = receipts.find(

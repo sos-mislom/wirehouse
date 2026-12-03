@@ -98,7 +98,7 @@ export function saveResponse(
   if (!token || !isCacheablePath(path)) return;
   const started = generation;
   if (isNativeRecordRuntime()) {
-    void (async () => {
+    return (async () => {
       if (!sameNativeSession(token)) return;
       const identity = recordIdentity(token);
       const key = await opaqueRecordKey(
@@ -133,7 +133,6 @@ export function saveResponse(
         await prune();
       }
     })().catch(() => undefined);
-    return;
   }
   void run("readwrite", (store) => {
     if (started !== generation) return;

@@ -1,3 +1,4 @@
+import { exchangeAttemptLimit, exchangeRetryAt } from "./exchange-retry.js";
 import crypto from "node:crypto";
 import { parseDto } from "../http/body.js";
 import {
@@ -754,7 +755,7 @@ function applyCatalog(db, source, kind, items, { forceMappingId = null } = {}) {
   }
   return result;
 }
-export function processExchange(db, sourceId, input, serverEnvironment) {
+export function processExchange(db, sourceId, input, serverEnvironment, { respectSchedule = false } = {}) {
   const body = parseDto(exchangeMessage, input),
     source = requiredRecord(db, "accounting_sources", sourceId);
   if (!source.active) throw businessError("Источник отключен", 403);
@@ -780,7 +781,8 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
       409,
       "MESSAGE_CONFLICT",
     );
-  if (row?.status === "applied")
+  if (row?.status === "applied" || (respectSchedule && row?.status === "failed" &&
+      (row.attempts >= exchangeAttemptLimit || row.nextAttemptAt > now())))
     return {
       ...row,
       payload: undefined,
@@ -839,9 +841,7 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
     row.status = "failed";
     row.updatedAt = now();
     row.error = error.message;
-    row.nextAttemptAt = new Date(
-      Date.now() + Math.min(3600, 30 * 2 ** Math.min(row.attempts, 7)) * 1000,
-    ).toISOString();
+    row.nextAttemptAt = row.attempts >= exchangeAttemptLimit ? null : exchangeRetryAt(row.attempts);
   }
   return {
     ...row,

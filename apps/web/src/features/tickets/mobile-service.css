@@ -156,3 +156,6 @@
     position: static;
   }
 }
+
+.service-task-views { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
+.service-task-views > * { width: auto; max-width: 100%; }

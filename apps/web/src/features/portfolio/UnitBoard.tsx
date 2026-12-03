@@ -1,3 +1,4 @@
+import { calendarDate } from "../../shared/calendar";
 import { type CSSProperties } from "react";
 import {
   isOpenTicket,
@@ -185,7 +186,7 @@ export function UnitBoard({
                       data-expiring={expiring || undefined}
                     >
                       до{" "}
-                      {new Date(unit.leaseEndDate).toLocaleDateString("ru-RU")}
+                      {calendarDate(unit.leaseEndDate).toLocaleDateString("ru-RU")}
                     </span>
                   )}
                 </button>

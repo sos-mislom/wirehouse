@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { useEffect, useId, useState } from "react";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import type { BillingInvoice } from "../../shared/types";
@@ -148,7 +149,7 @@ export function ManagerBilling() {
     setSelectedBillingInvoiceId(invoice.id);
     setBillingPaymentForm({
       amount: String(Math.max(0, invoice.totalAmount - invoice.paidAmount)),
-      paidAt: new Date().toISOString().slice(0, 10),
+      paidAt: localDay(),
       method: "bank_transfer",
       reference,
     });
@@ -160,7 +161,7 @@ export function ManagerBilling() {
     setPaymentDirty(false);
     setBillingPaymentForm({
       amount: String(remaining),
-      paidAt: new Date().toISOString().slice(0, 10),
+      paidAt: localDay(),
       method: "bank_transfer",
       reference: "",
     });
@@ -607,7 +608,7 @@ export function ManagerBilling() {
             aria-label="Документы счёта"
           >
             <IconButton
-              label="Скачать счёт XLSX"
+              label="Расшифровка начислений из CRM · XLSX"
               onClick={() =>
                 void downloadBillingInvoice(selectedBillingInvoice)
               }
@@ -615,7 +616,7 @@ export function ManagerBilling() {
               <ActionIcon name="download" />
             </IconButton>
             <IconButton
-              label="Скачать закрывающие XLSX"
+              label="Сверка оказанных услуг из CRM · XLSX"
               onClick={() =>
                 void downloadBillingClosingPack(selectedBillingInvoice)
               }

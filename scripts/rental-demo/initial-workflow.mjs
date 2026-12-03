@@ -37,7 +37,7 @@ export async function initializeTicketConditions(
         query: "rental_seed_command",
         limit: 500,
         offset,
-      });
+      }, { fixtureReceipts: true });
       receipts.push(
         ...page.items.filter(
           (record) => record.action === "rental_seed_command",

@@ -7,7 +7,10 @@ import { TenantChat } from "../tenants/TenantChat";
 import { WorkerMeters } from "../operations/WorkerMeters";
 import { ticketStatusOptions } from "../../projectData";
 import { getSlaState, getTicketStatusLabel } from "../../shared/format";
-import { Button, IconButton } from "../../ui";
+import { localDay } from "../../shared/calendar";
+import { slaState } from "../../../../../packages/contracts/src/domain";
+import { scheduleEvents, TicketSchedule } from "./TicketSchedule";
+import { Button, IconButton, Select } from "../../ui";
 import { ServiceStatusFilter } from "./ServiceStatusFilter";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { NavigationIcon } from "../shell/NavigationIcon";
@@ -48,6 +51,14 @@ export function Service() {
   } = useWorkspace();
   const key = `wirehouse.service.view.v2:${session.user.id}`;
   const listScroll = useRef(0);
+  const [workerView, setWorkerView] = useState("all");
+  const [scheduleDay, setScheduleDay] = useState(() => localDay());
+  const today = localDay();
+  const scheduledToday = isWorker && workerView === "today"
+    ? new Set(scheduleEvents(filteredTickets, today).map(event => event.ticket.id)) : null;
+  const visibleTickets = scheduledToday ? filteredTickets.filter(ticket => scheduledToday.has(ticket.id))
+    : isWorker && workerView === "overdue" ? filteredTickets.filter(ticket => slaState(ticket).state === "overdue")
+    : filteredTickets;
   const [navHost, setNavHost] = useState<HTMLElement | null>(null);
   const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null);
   const [titleHost, setTitleHost] = useState<HTMLElement | null>(null);
@@ -133,6 +144,27 @@ export function Service() {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
   };
+  const openTask = (id: string) => {
+    listScroll.current = window.scrollY;
+    openTicketDetail(id);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const statusFilter = (
+<ServiceStatusFilter
+                value={ticketFilter}
+                onChange={setTicketFilter}
+                options={[
+                  {
+                    value: "all",
+                    label: locale === "ru" ? "Все статусы" : "All",
+                  },
+                  ...ticketStatusOptions.map((status) => ({
+                    value: status,
+                    label: t.ticketStatuses[status],
+                  })),
+                ]}
+              />
+  );
   const panel = (id: ServiceView) => ({
     id: `${prefix}-panel-${id}`,
     role: "tabpanel" as const,
@@ -161,19 +193,28 @@ export function Service() {
           {...panel("list")}
           className="workspace-surface service-list-panel personal-register"
         >
-          <Register
+          {isWorker && (
+            <div className="service-task-views">
+              <Select value={workerView} aria-label="Представление заданий" onChange={event => setWorkerView(event.target.value)}>
+                <option value="all">Все задания</option>
+                <option value="today">Сегодня</option>
+                <option value="overdue">Просроченные</option>
+                <option value="calendar">Календарь</option>
+              </Select>
+              {statusFilter}
+            </div>
+          )}
+          {isWorker && workerView === "calendar" ? (
+            <TicketSchedule events={scheduleEvents(filteredTickets, scheduleDay)} day={scheduleDay} setDay={setScheduleDay} onOpen={openTask} />
+          ) : <Register
             title={isWorker ? "Мои задания" : "Мои заявки"}
             action={isWorker && <Button onClick={()=>selectView("handovers")}>Осмотры помещений</Button>}
-            rows={filteredTickets}
+            rows={visibleTickets}
             searchText={(ticket) =>
               `${ticket.number} ${ticket.title} ${ticket.propertyName ?? ""} ${ticket.unitNumber ?? ""}`
             }
             selectedId={selectedTicketId}
-            onSelect={(ticket) => {
-              listScroll.current = window.scrollY;
-              openTicketDetail(ticket.id);
-              window.scrollTo({ top: 0, behavior: "instant" });
-            }}
+            onSelect={ticket => openTask(ticket.id)}
             empty={
               locale === "ru"
                 ? isWorker
@@ -184,22 +225,7 @@ export function Service() {
                   : "No requests yet."
             }
             filtersActive={ticketFilter !== "all"}
-            filters={
-              <ServiceStatusFilter
-                value={ticketFilter}
-                onChange={setTicketFilter}
-                options={[
-                  {
-                    value: "all",
-                    label: locale === "ru" ? "Все статусы" : "All",
-                  },
-                  ...ticketStatusOptions.map((status) => ({
-                    value: status,
-                    label: t.ticketStatuses[status],
-                  })),
-                ]}
-              />
-            }
+            filters={isWorker ? undefined : statusFilter}
             columns={[
               {
                 key: "ticket",
@@ -254,7 +280,7 @@ export function Service() {
                 optional: true,
               },
             ]}
-          />
+          />}
         </section>
         {canCreate && (
           <section

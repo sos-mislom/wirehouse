@@ -1,3 +1,4 @@
+import { calendarDate, remainingDays } from "./calendar";
 import { slaState } from "../../../../packages/contracts/src/domain";
 import { copy, type Locale } from "../projectData";
 import {
@@ -15,7 +16,7 @@ export const formatDate = (value: string | null, locale: Locale) => {
     day: "2-digit",
     month: "short",
     year: "numeric",
-  }).format(new Date(value));
+  }).format(calendarDate(value));
 };
 
 export const daysUntil = (isoDate: string | null) => {
@@ -23,8 +24,7 @@ export const daysUntil = (isoDate: string | null) => {
     return null;
   }
 
-  const ms = new Date(isoDate).getTime() - Date.now();
-  return Math.ceil(ms / (1000 * 60 * 60 * 24));
+  return remainingDays(isoDate);
 };
 
 export const formatMoney = (value: number, locale: Locale) =>

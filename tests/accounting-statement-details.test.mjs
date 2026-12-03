@@ -128,7 +128,7 @@ test("A package with malformed tax or duplicate line identities rolls back every
     const { source } = sourceAndAccount(f);
     const valid = statement([{ service: "Аренда", amount: 100 }]);
     for (const malformed of [
-      { service: "Неверный налог", amount: 100, vatAmount: "17.13" },
+      { service: "Неверный налог", amount: 100, vatAmount: "17.1301" },
       { service: "Неверный налог", amount: 100, vatRate: -1 },
       { service: "Неверный статус", amount: 100, status: "" },
       { service: "Неверная валюта", amount: 100, currency: "EURO" },
@@ -242,4 +242,16 @@ test("Account-only HTTP projection preserves explicit tax/status without leaking
   assert.equal(response.statements[0].period, "2026-11");
   assert.deepEqual(response.statements[0].lines, [own]);
   assert.equal(JSON.stringify(response).includes("Чужая услуга"), false);
+});
+
+test("Statement balances are exact in minor units across JSON decimals and strings", () => {
+  const values = (opening, charged, paid, closing) => statement([{ service: "Аренда", amount: "0.29", vatAmount: "0.01" }], { opening, charged, paid, closing });
+  const result = statementInput.parse(values("0.10", 0.20, "0.01", 0.29));
+  assert.equal(result.closing, 0.29);
+  assert.equal(result.lines[0].amount, 0.29);
+  assert.equal(result.lines[0].vatAmount, 0.01);
+  assert.equal(statementInput.safeParse(values("0.10", 0.20, 0, 0.29)).success, false);
+  assert.equal(statementInput.safeParse(values(0, 0.30000000000000004, 0, 0.30)).success, false);
+  assert.equal(statementInput.safeParse(values("0,10", "0.20", 0, "0.30")).success, false);
+  assert.equal(statementInput.parse(values("999999999999.99", 0.01, 0, "1000000000000.00")).closing, 1e12);
 });

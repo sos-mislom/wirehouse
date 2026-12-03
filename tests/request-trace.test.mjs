@@ -9,6 +9,7 @@ import {
 import {
   canonicalizeApiUrl,
   currentRequestTrace,
+  errorEnvelope,
   traceForRequest,
   withRequestTrace,
 } from "../apps/api/src/http/request-trace.js";
@@ -76,6 +77,18 @@ test("Request identity is immutable and independent from untrusted correlation/a
     assert.match(actual.traceId, /^[a-f0-9]{32}$/);
     assert.notEqual(actual.traceId, bad);
   }
+});
+
+test("nested error fields preserve field validation and remove internal diagnostics", () => {
+  const trace = { requestId: "request-id", traceId: "trace-id" };
+  const envelope = errorEnvelope({
+    error: "Check a field",
+    fields: [{ field: "period", detail: { code: "REQUIRED", stackTrace: "private", cause: { internal: true } } }],
+    debug: { value: "private" },
+  }, trace);
+  assert.deepEqual(envelope, {
+    error: "Check a field", fields: [{ field: "period", detail: { code: "REQUIRED" } }], ...trace,
+  });
 });
 
 test(

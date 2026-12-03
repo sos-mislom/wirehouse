@@ -149,7 +149,12 @@ test(
     );
     fs.writeFileSync(
       path.join(directory, "entry.js"),
-      `import*as queue from${source("platform/outbox.ts")};import*as cache from${source("platform/offline-cache.ts")};import*as session from${source("api/session.ts")};window.fixture={queue,cache,session};`,
+      `import*as queue from${source("platform/outbox.ts")};import*as cache from${source("platform/offline-cache.ts")};import*as session from${source("api/session.ts")};import React from "react";import {createRoot} from "react-dom/client";
+import {usePrivateFilters,scrubLegacyNativeFilters} from ${source("platform/private-filters.ts")};
+const normalize = data => ({query:typeof data.query==="string"?data.query:"",overdue:data.overdue===true});
+let mount; function Probe(){const [data,store]=usePrivateFilters("wirehouse.ticket-filters:alice","localStorage",normalize);window.writeFilters=store;return React.createElement("output",null,data.query);}
+function mountFilters(){mount?.unmount();const el=document.createElement("div");document.body.append(el);mount=createRoot(el);mount.render(React.createElement(Probe));}
+window.fixture={queue,cache,session,scrubLegacyNativeFilters,mountFilters};`,
     );
     await build({
       root: directory,
@@ -333,5 +338,33 @@ test(
     ]);
     assert.deepEqual(sent.entries, []);
     assert.deepEqual(await records(page, "wirehouse-outbox", "commands"), []);
+    const legacy = await page.evaluate(() => {
+      localStorage.setItem("wirehouse.ticket-filters:former-user",JSON.stringify({query:"Sensitive legacy name",applicant:"secret contact",overdue:true}));
+      sessionStorage.setItem("wirehouse.dashboard.filters.v1:former-user",JSON.stringify({query:"secret number",status:"new",deadline:"overdue"}));
+      localStorage.setItem("wirehouse.ticket-filters:corrupt","{legacy personal content");
+      window.fixture.scrubLegacyNativeFilters();
+      return [
+        JSON.parse(localStorage.getItem("wirehouse.ticket-filters:former-user")),
+        JSON.parse(sessionStorage.getItem("wirehouse.dashboard.filters.v1:former-user")),
+        localStorage.getItem("wirehouse.ticket-filters:corrupt"),
+      ];
+    });
+    assert.deepEqual(legacy,[{overdue:true},{status:"new",deadline:"overdue"},null]);
+    await page.evaluate(()=>window.fixture.mountFilters());
+    await page.waitForFunction(()=>window.writeFilters);
+    await page.evaluate(()=>window.writeFilters({query:"Private search in a task",overdue:true}));
+    await page.waitForFunction(async()=>Boolean(await window.fixture.cache.readSavedResponse("/preferences/wirehouse.ticket-filters:alice",window.fixture.session.getAccessToken())));
+    const encrypted=await records(page,"wirehouse-offline","responses");
+    assert.ok(encrypted.length);assert.equal(JSON.stringify(encrypted).includes("Private search"),false);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("wirehouse.ticket-filters:alice"))),{overdue:true});
+    await page.evaluate(()=>window.fixture.mountFilters());
+    await page.getByText("Private search in a task",{exact:true}).waitFor();
+    await page.evaluate(()=>{
+      window.Capacitor.isPluginAvailable=()=>false;
+      window.writeFilters({query:"Unavailable key store",overdue:false});
+    });
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("wirehouse.ticket-filters:alice"))),{overdue:false});
+    assert.equal(JSON.stringify(await records(page,"wirehouse-offline","responses")).includes("Unavailable key store"),false);
   },
 );

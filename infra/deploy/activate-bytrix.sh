@@ -31,10 +31,10 @@ publish() (
   backup=$(mktemp "${site}.previous.XXXXXX")
   trap 'rm -f -- "$candidate" "$backup"' EXIT
   cp -p "$site" "$backup"
-  python3 - "$base" "$candidate" "$old" "$include_www" <<'PY'
+  python3 - "$base" "$candidate" "$old" "$include_www" "$site" <<'PY'
 from pathlib import Path
 import sys
-base, candidate, old, include_www = sys.argv[1:]
+base, candidate, old, include_www, previous = sys.argv[1:]
 source = Path(base).read_text()
 name = f"    server_name {old};"
 assert source.count(name) == 1
@@ -46,6 +46,7 @@ http = """server {
     listen 80;
     listen [::]:80;
     server_name bytrix.ru www.bytrix.ru;
+    access_log off;
     location ^~ /.well-known/acme-challenge/ {
         root /var/www/wirehouse/acme;
         default_type text/plain;
@@ -59,12 +60,17 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
     server_name www.bytrix.ru;
+    access_log off;
     ssl_certificate /etc/letsencrypt/live/www.bytrix.ru/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/www.bytrix.ru/privkey.pem;
     return 308 https://bytrix.ru$request_uri;
 }
 """
-Path(candidate).write_text(http + block + (www if include_www == "yes" else ""))
+# This alias loads before the original site on Debian. Preserve the format
+# installed here by enable-private-access-log.py across hostname renewals.
+declaration = "".join(line for line in Path(previous).read_text().splitlines(keepends=True)
+                      if line.startswith("log_format wirehouse_minimal "))
+Path(candidate).write_text(declaration + http + block + (www if include_www == "yes" else ""))
 PY
   if ! cmp -s "$candidate" "$site"; then
     chmod 644 "$candidate"
@@ -88,6 +94,10 @@ PY
   fi
 )
 
+if grep -q '^log_format wirehouse_minimal ' "$base"; then
+  # The earlier alias must declare the shared format before using it.
+  python3 "$(dirname "$(realpath "$0")")/enable-private-access-log.py"
+fi
 ensure_certificate bytrix.ru
 if ! [[ -s /etc/letsencrypt/live/www.bytrix.ru/fullchain.pem ]] && ! grep -Eq '^[[:space:]]*server_name .*www\.bytrix\.ru.*;' <(sed -n '/listen .*443/,$p' "$site"); then
   publish no

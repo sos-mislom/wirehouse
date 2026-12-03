@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { useEffect, useId, useState } from "react";
 import { AccountingWorkspace } from "../business/AccountingWorkspace";
 import { ReadingsWorkspace } from "../business/ReadingsWorkspace";
@@ -68,7 +69,7 @@ export function Leases() {
       ...current,
       amount: "",
       reference: "",
-      paidAt: new Date().toISOString().slice(0, 10),
+      paidAt: localDay(),
     }));
     setPaymentProofFile(null);
   };
@@ -243,7 +244,7 @@ export function Leases() {
               paymentProofForm.amount ||
               paymentProofForm.reference ||
               paymentProofFile ||
-              paymentProofForm.paidAt !== new Date().toISOString().slice(0, 10),
+              paymentProofForm.paidAt !== localDay(),
             )}
             footer={
               <Button

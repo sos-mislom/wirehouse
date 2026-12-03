@@ -1,3 +1,4 @@
+import { scrubLegacyNativeFilters } from "./private-filters";
 import { TOKEN_KEY } from "../shared/navigation";
 import { wipeSavedResponses } from "./offline-cache";
 import {
@@ -28,6 +29,7 @@ const withPreferences = async <T>(
 // Legacy plaintext credentials are removed. Native credentials are restored
 // only through the OS-protected, atomic session store; the web uses a cookie.
 export async function restoreSessionToken() {
+  scrubLegacyNativeFilters();
   const legacy = window.localStorage.getItem(TOKEN_KEY);
   window.localStorage.removeItem(TOKEN_KEY);
   // A current short-lived access token can seed memory, never a refresh token.

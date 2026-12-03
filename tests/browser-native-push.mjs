@@ -265,6 +265,7 @@ test(
             owner: "Bearer worker-a",
             body: { token: "native-test-only-token", platform: "android" },
           });
+          assert.equal(await page.evaluate(() => localStorage.getItem("warehouse-push-device")), null);
           await page.evaluate(() => fixture.logout());
           await page.waitForTimeout(100);
           assert.equal(

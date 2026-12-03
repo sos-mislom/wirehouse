@@ -10,7 +10,7 @@ import {overdueTicketFacts} from "./domain/ticket-sla.js";
 import { createAccountingRoutes } from "./routes/accounting.js";
 import { createMaintenanceImportRoutes } from "./routes/maintenance-import.js";
 import fs from "node:fs";
-import http from "node:http";
+import { createApiServer } from "./http/server-transport.js";
 import { createAgendaRoutes } from "./routes/agenda.js";
 import { createAuthRoutes } from "./routes/auth.js";
 import { createBillingRoutes } from "./routes/billing.js";
@@ -675,7 +675,7 @@ const openApiRoute=createOpenApiRoutes();
 const observabilityRoute = createObservabilityRoutes({ db, monitor: operationalMonitor, requireAuth, ok, json });
 const backgroundJobsRoute=createBackgroundJobsRoutes({db,requireAuth,ok,json});
 const indexedSearchRoute=createIndexedSearchRoutes({db,requireAuth,ok,json});
-const server = http.createServer(withRequestTrace(async (request, response) => {
+const server = createApiServer(withRequestTrace(async (request, response) => {
   try {
     const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
     canonicalizeApiUrl(request, url);
@@ -822,13 +822,12 @@ const server = http.createServer(withRequestTrace(async (request, response) => {
       });
       return;
     }
-    json(response, error.status ?? (error instanceof SyntaxError ? 400 : 500), {
-      error:
-        error.status || error instanceof SyntaxError
-          ? error.message
-          : "Внутренняя ошибка сервера",
-      code: error.code ?? (error.status ? "REQUEST_ERROR" : "INTERNAL_ERROR"),
-      ...(error.fields ? { fields: error.fields } : {}),
+    const status = error.status ?? (error instanceof SyntaxError ? 400 : 500);
+    json(response, status, {
+      error: status >= 500 ? "Внутренняя ошибка сервера"
+        : error instanceof SyntaxError ? "Некорректный формат данных" : error.message,
+      code: safeTraceCode(error.code, status >= 500 ? "INTERNAL_ERROR" : "REQUEST_ERROR"),
+      ...(status < 500 && error.fields ? { fields: error.fields } : {}),
     });
   }
 }));
@@ -871,7 +870,7 @@ const operationalTimer = setInterval(() => { void performOperationalCycle(); }, 
 operationalTimer.unref();
 server.listen(config.port, config.host, () => {
   console.log(
-    `warehouse-api listening on http://${config.host}:${config.port}`,
+    `warehouse-api listening on ${process.env.API_TLS_CERT_FILE ? "https" : "http"}://${config.host}:${config.port}`,
   );
 });
 for (const signal of ["SIGTERM", "SIGINT"])

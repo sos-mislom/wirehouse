@@ -77,6 +77,8 @@ major override или автоматическое понижение electron-b
 
 | Сервис | Условия / передаваемые данные | Как заменить |
 |---|---|---|
+| Cloudflare DNS | Управляемая DNS-зона и временные TXT-записи для проверки домена. [Условия сервиса](https://www.cloudflare.com/terms/) | Перенести записи к другому авторитетному оператору, сменить NS у регистратора и настроить новый DNS-адаптер Certbot. Проверить выпуск сертификатов для обоих имён до переключения. |
+| Let's Encrypt / Certbot | Центр сертификации выдаёт сертификаты на публичные имена по ACME. Certbot распространяется по Apache-2.0. [Документы центра](https://letsencrypt.org/repository/) · [Лицензия клиента](https://github.com/certbot/certbot/blob/master/LICENSE.txt) | Стандартный TLS в nginx. Можно установить доверенную цепочку другого центра и настроить его продление с перечитыванием nginx. |
 | Firebase Cloud Messaging | [Firebase Terms](https://firebase.google.com/terms), для FCM отдельно применимы Google APIs Terms и Data Processing Terms. Передаются device token, фиксированный нейтральный текст и opaque type/entity ID | `services/push.js`; inbox остаётся источником содержания. Отключение push не удаляет inbox |
 | Apple Push Notification service | Apple Developer agreements; токен устройства и нейтральные ссылки на сущности | Отдельный APNs-адаптер `services/push.js`; на iOS системный удалённый push использует APNs |
 | Telegram Bot API | [Bot Developer Terms](https://telegram.org/tos/bot-developers); доставка по явно связанному пользователю | `services/bots/telegram.js`; OTP и уведомления можно переводить на иной проверенный канал |

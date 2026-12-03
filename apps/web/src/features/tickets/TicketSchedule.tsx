@@ -1,19 +1,14 @@
+import { calendarDate, localDay } from "../../shared/calendar";
 import { type Ticket } from "../../shared/types";
 import { Button, Input } from "../../ui";
 import "./ticket-schedule.css";
 
 type Event = {
   ticket: Ticket;
-  kind: "Визит" | "Срок выполнения" | "Без даты";
+  kind: "Визит" | "Плановый осмотр" | "Срок выполнения" | "Без даты";
   date: Date | null;
   end?: Date;
 };
-const dayKey = (date: Date) =>
-  [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
 const clock = (date: Date) =>
   date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 const heading = (date: Date) =>
@@ -34,16 +29,19 @@ export function scheduleEvents(tickets: Ticket[], day: string) {
     const visit = dateValue(ticket.preferredVisit?.from),
       end = dateValue(ticket.preferredVisit?.to),
       due = dateValue(ticket.slaDueAt);
+    const planned = ticket.maintenanceDate ? calendarDate(ticket.maintenanceDate) : null;
+    if (planned && Number.isFinite(planned.getTime()))
+      items.push({ ticket, kind: "Плановый осмотр", date: planned });
     if (visit)
       items.push({ ticket, kind: "Визит", date: visit, end: end ?? undefined });
     if (due) items.push({ ticket, kind: "Срок выполнения", date: due });
-    if (!visit && !due) items.push({ ticket, kind: "Без даты", date: null });
+    if (!visit && !due && !planned) items.push({ ticket, kind: "Без даты", date: null });
   }
   return items
     .filter(
       (e) =>
         !day ||
-        (e.date && dayKey(e.date) <= day && day <= dayKey(e.end ?? e.date)),
+        (e.date && localDay(e.date) <= day && day <= localDay(e.end ?? e.date)),
     )
     .sort(
       (a, b) =>
@@ -64,7 +62,7 @@ export function TicketSchedule({
 }) {
   const groups = new Map<string, Event[]>();
   for (const event of events) {
-    const eventDay = day || (event.date ? dayKey(event.date) : "");
+    const eventDay = day || (event.date ? localDay(event.date) : "");
     const rows = groups.get(eventDay) ?? [];
     rows.push(event);
     groups.set(eventDay, rows);
@@ -101,13 +99,13 @@ export function TicketSchedule({
             >
               <span>
                 <strong>
-                  {date && day && dayKey(date) !== day
+                  {date && day && localDay(date) !== day
                     ? date.toLocaleDateString("ru-RU") + " "
                     : ""}
-                  {date ? clock(date) : "—"}
+                  {kind === "Плановый осмотр" ? "Весь день" : date ? clock(date) : "—"}
                   {date &&
                     end &&
-                    ` — ${dayKey(date) !== dayKey(end) ? end.toLocaleDateString("ru-RU") + " " : ""}${clock(end)}`}
+                    ` — ${localDay(date) !== localDay(end) ? end.toLocaleDateString("ru-RU") + " " : ""}${clock(end)}`}
                 </strong>
                 <small>{kind}</small>
               </span>

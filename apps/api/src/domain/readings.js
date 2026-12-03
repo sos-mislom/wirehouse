@@ -54,6 +54,16 @@ function accountingTransferredAt(row, period, message) {
     ? message.updatedAt : null;
 }
 const nativeReadingFailures = new Map([
+  ["ACCOUNTING_ACK_TIMEOUT", ["1С не подтвердила получение. Перед повтором сверьте журнал обмена."]],
+  ["PREVIOUS_READING_CONFLICT", ["Предыдущее показание в 1С изменилось. Сверьте показания перед повторной передачей.", "previous"]],
+  ["PERIOD_ALREADY_RECEIVED", ["В 1С уже есть показание за этот или более поздний период.", "period"]],
+  ["DECREASING_READING", ["Новое показание меньше предыдущего показания.", "value"]],
+  ["METER_NOT_FOUND", ["В 1С не найден прибор учёта.", "meterId"]],
+  ["ACCOUNT_NOT_FOUND", ["В 1С не найден лицевой счёт.", "accountId"]],
+  ["ACCOUNT_NOT_ACTIVE", ["Лицевой счёт в 1С не действует в выбранном периоде.", "accountId"]],
+  ["METER_ACCOUNT_MISMATCH", ["Сверьте привязку прибора к лицевому счёту в 1С.", "accountId"]],
+  ["NATIVE_COMMON_ACCOUNT_FORBIDDEN", ["Для общего прибора лицевой счёт определяется распределением в 1С.", "accountId"]],
+  ["NATIVE_READING_INTERVAL_AMBIGUOUS", ["В 1С пересекаются периоды привязки прибора.", "period"]],
   ["NATIVE_PREVIOUS_READING_CONFLICT", ["Предыдущее показание в 1С изменилось. Сверьте показания перед повторной передачей.", "previous"]],
   ["NATIVE_PERIOD_ALREADY_RECORDED", ["За этот период в 1С уже зарегистрировано показание.", "period"]],
   ["NATIVE_METER_NOT_IN_CONTRACT", ["Прибор не связан с нужным договором в 1С.", "meterId"]],
@@ -259,6 +269,7 @@ export function submitReading(db, actor, body) {
     reviewedAt: null,
   };
   db.data.reading_submissions.push(row);
+  db.audit(actor, "reading_submitted", "reading_submissions", row.id, { status: "pending", queuedForReviewAt: row.createdAt });
   return row;
 }
 export function reviewReading(db, actor, id, body) {
@@ -335,7 +346,8 @@ export function reviewReading(db, actor, id, body) {
   row.reason = body.reason;
   row.reviewedBy = actor.id;
   row.reviewedAt = now();
-  row.updatedAt = now();
+  row.updatedAt = row.reviewedAt;
+  db.audit(actor, "reading_reviewed", "reading_submissions", row.id, { from: "pending", to: row.status, reviewedAt: row.reviewedAt });
   return row;
 }
 export function readingsWorkspace(db, actor) {

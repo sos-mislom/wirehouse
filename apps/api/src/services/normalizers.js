@@ -126,6 +126,7 @@ export function createNormalizersService({ db } = {}) {
     serviceId: record.service_id ?? null,
     leaseId: record.lease_id ?? null,
     maintenancePlanId: record.maintenance_plan_id ?? null,
+    maintenanceDate: record.maintenance_date ?? null,
     maintenanceServiceId: record.maintenance_service_id ?? null,
     workLogs: record.work_logs ?? [],
     sourceChannel: record.source_channel ?? "web",

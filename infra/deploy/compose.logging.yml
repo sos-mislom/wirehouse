@@ -1,0 +1,15 @@
+# Use the Docker daemon's trusted root file and verify the collector's hostname.
+# Database health and queue alerts arrive via the sanitized API event stream.
+x-central-logging: &central
+  driver: syslog
+  options: !override
+    syslog-address: tcp+tls://${WIREHOUSE_SYSLOG_HOSTPORT:?Set collector hostname and port}
+    syslog-tls-ca-cert: ${WIREHOUSE_SYSLOG_CA_FILE:?Set absolute CA path on Docker host}
+    syslog-tls-skip-verify: "false"
+    syslog-format: rfc5424micro
+    tag: "bytrix/{{.Name}}"
+    mode: non-blocking
+    max-buffer-size: 4m
+services:
+  api:
+    logging: *central

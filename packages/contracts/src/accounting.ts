@@ -48,9 +48,17 @@ export const linkInput = z.strictObject({
 export const linkAuthorityInput = z.strictObject({ updatedAt: stamp });
 // Accounting details are source facts. Optional fields keep older adapters
 // compatible; the CRM must never derive tax, posting or payment from totals.
+const statementMoney = z.union([
+  z.number(),
+  z.string().regex(/^-?(?:0|[1-9]\d{0,12})(?:\.\d{1,2})?$/).transform(Number),
+]).pipe(z.number().finite().min(-1e12).max(1e12).refine(
+  value => value === Number(value.toFixed(2)), "Сумма должна быть указана с точностью до копейки",
+));
+const minorUnits = (value: number) => Math.round(value * 100);
+
 export const statementLineInput = z.strictObject({
   service: label,
-  amount: z.number().finite().min(-1e12).max(1e12),
+  amount: statementMoney,
   externalId: label.optional(),
   status: z.string().trim().min(1).max(120).nullable().optional(),
   vatRate: z
@@ -60,7 +68,7 @@ export const statementLineInput = z.strictObject({
     ])
     .nullable()
     .optional(),
-  vatAmount: z.number().finite().min(-1e12).max(1e12).nullable().optional(),
+  vatAmount: statementMoney.nullable().optional(),
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/)
@@ -72,10 +80,10 @@ export const statementInput = z
     externalId: label,
     accountExternalId: label,
     period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-    opening: z.number().finite().min(-1e12).max(1e12),
-    charged: z.number().finite().min(-1e12).max(1e12),
-    paid: z.number().finite().min(-1e12).max(1e12),
-    closing: z.number().finite().min(-1e12).max(1e12),
+    opening: statementMoney,
+    charged: statementMoney,
+    paid: statementMoney,
+    closing: statementMoney,
     lines: z.array(statementLineInput).max(500),
     asOf: stamp,
     version: z.number().int().positive(),
@@ -93,7 +101,7 @@ export const statementInput = z
     },
   )
   .refine(
-    (v) => Math.abs(v.opening + v.charged - v.paid - v.closing) < 0.011,
+    (v) => minorUnits(v.opening) + minorUnits(v.charged) - minorUnits(v.paid) === minorUnits(v.closing),
     "Остаток не сходится с начислениями и оплатами",
   );
 export const accountExchangeInput = z.strictObject({

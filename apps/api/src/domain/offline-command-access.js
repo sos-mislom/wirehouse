@@ -26,6 +26,11 @@ export function authorizeFieldCommandReplay(db,actor,command,body,receipt){
   }
   if(item?.financialAccess||receipt.ticket?.financialAccess)requireContext(db,actor,'finance.read','tickets',ticket.id);
  }
+ if(command.kind==='maintenance-change'){
+  const ticket=requiredRecord(db,'tickets',command.id);
+  if(!ticket.maintenance_plan_id||item?.id!==ticket.id||actor.role==='tenant'||(actor.role==='worker'&&ticket.assigned_to!==actor.id))deny();
+  requireContext(db,actor,body.toDate?'maintenance.write':'tickets.write','tickets',ticket.id);
+ }
  if(command.kind==='reading-review'||command.kind==='reading-photo'){
   const submission=requiredRecord(db,'reading_submissions',command.id);
   requireContext(db,actor,'readings.review','meters',submission.meterId);

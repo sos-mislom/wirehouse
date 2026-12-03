@@ -103,6 +103,10 @@ test("Exchange persists failures but atomically rolls back a whole package, then
     assert.equal(f.db.data.account_statements.length, 0);
     assert.equal(f.db.data.exchange_inbox.length, 1);
     assert.match(failed.error, /ЛС/);
+    const deferred = processExchange(f.db, s.id, packet, "test", { respectSchedule: true });
+    assert.equal(deferred.status, "failed");
+    assert.equal(deferred.attempts, 1, "Early redelivery must keep the original backoff");
+    assert.equal(deferred.nextAttemptAt, failed.nextAttemptAt);
     saveAccount(f.db, null, {
       sourceId: s.id,
       externalId: "unknown",

@@ -20,7 +20,6 @@ try {
 } catch (error) {
   console.error("Database migration failed", {
     code: error.code,
-    message: error.message,
     constraint: error.constraint,
   });
   process.exitCode = 1;

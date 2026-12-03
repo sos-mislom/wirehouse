@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { type FormEvent } from "react";
 import { apiRequest } from "../../api/client";
 import { type TenantDetail } from "../../shared/types";
@@ -71,7 +72,7 @@ export function useBillingActions(
       }
       setBillingPaymentForm({
         amount: "",
-        paidAt: new Date().toISOString().slice(0, 10),
+        paidAt: localDay(),
         method: "bank_transfer",
         reference: "",
       });

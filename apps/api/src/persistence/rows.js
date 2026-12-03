@@ -132,8 +132,12 @@ export async function flushRows(client, before, after, { onTableChange } = {}) {
         .filter((c) => !table.key.includes(c.name))
         .map((c) => `${quote(c.sql)} = EXCLUDED.${quote(c.sql)}`)
         .join(",");
+      // Immutable history uses INSERT privileges only. A duplicate identity is
+      // a conflict and rolls back the transaction instead of rewriting history.
+      const appendOnly = ["audit_log", "service_acts", "handover_events", "handover_documents"].includes(name);
+      const conflict = appendOnly ? "" : ` ON CONFLICT (${keyColumns.map((c) => quote(c.sql)).join(",")}) DO UPDATE SET ${update}`;
       await client.query(
-        `INSERT INTO ${relation(name)} (${table.columns.map((c) => quote(c.sql)).join(",")}) VALUES ${values} ON CONFLICT (${keyColumns.map((c) => quote(c.sql)).join(",")}) DO UPDATE SET ${update}`,
+        `INSERT INTO ${relation(name)} (${table.columns.map((c) => quote(c.sql)).join(",")}) VALUES ${values}${conflict}`,
         params,
       );
       written += chunk.length;

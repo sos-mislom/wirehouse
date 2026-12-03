@@ -24,9 +24,11 @@ export function journalIssue(
 ) {
   if (row.status !== "failed") return "";
   const code = row.error ?? "";
-  if (code === "NATIVE_PERIOD_ALREADY_RECORDED")
+  if (code === "ACCOUNTING_ACK_TIMEOUT")
+    return "Истёк срок подтверждения доставки";
+  if (code === "NATIVE_PERIOD_ALREADY_RECORDED" || code === "PERIOD_ALREADY_RECEIVED")
     return "Показание за период уже зарегистрировано";
-  if (code === "NATIVE_PREVIOUS_READING_CONFLICT")
+  if (code === "NATIVE_PREVIOUS_READING_CONFLICT" || code === "PREVIOUS_READING_CONFLICT")
     return "Изменилось предыдущее показание";
   if (code === "NATIVE_METER_NOT_IN_CONTRACT")
     return "Прибор отсутствует в договоре";

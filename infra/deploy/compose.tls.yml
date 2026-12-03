@@ -1,0 +1,16 @@
+# Internal CA files are provisioned on the host. The api certificate contains
+# DNS:api and IP:127.0.0.1, the PostgreSQL certificate DNS:db.
+services:
+  db:
+    command: [postgres, -c, ssl=on, -c, ssl_min_protocol_version=TLSv1.2, -c, ssl_cert_file=/run/wirehouse-db-tls/server.crt, -c, ssl_key_file=/run/wirehouse-db-tls/server.key, -c, hba_file=/run/wirehouse-db-tls/pg_hba.conf]
+    volumes:
+      - ./tls/db:/run/wirehouse-db-tls:ro
+  api:
+    environment:
+      API_TLS_CERT_FILE: /run/wirehouse-api-tls/server.crt
+      API_TLS_KEY_FILE: /run/wirehouse-api-tls/server.key
+      PG_TLS_CA_FILE: /run/wirehouse-api-tls/ca.crt
+    volumes:
+      - ./tls/api:/run/wirehouse-api-tls:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:https').get({hostname:'127.0.0.1',port:3001,path:'/health',ca:require('node:fs').readFileSync(process.env.PG_TLS_CA_FILE)},r=>{r.resume();process.exitCode=r.statusCode===200?0:1}).on('error',()=>process.exit(1))"]

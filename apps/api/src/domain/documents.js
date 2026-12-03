@@ -1,3 +1,4 @@
+import {documentCategoryLabels, documentEntities} from "../../../../packages/contracts/src/document-labels.ts";
 import crypto from "node:crypto";
 import { contextCan, entityContext } from "./context-access.js";
 import { businessError, requiredRecord } from "./accounting.js";
@@ -52,8 +53,11 @@ function canReadLink(db, actor, document, link) {
       ))
   );
 }
-export function listDocuments(db, actor, {history = false, query = ""} = {}) {
+/** @param {{history?: boolean, query?: string, families?: Set<string>}} [options] */
+export function listDocuments(db, actor, options = {}) {
+  const {history = false, query = "", families} = options;
   const accessible = db.data.entity_documents
+    .filter(d => !families || families.has(d.familyId ?? d.id))
     .filter((d) => canReadDocument(db, actor, d.id))
     .map((d) =>
       publicDocument(
@@ -66,7 +70,40 @@ export function listDocuments(db, actor, {history = false, query = ""} = {}) {
   const latest = new Map();
   for(const document of accessible) if(!latest.has(document.familyId) || latest.get(document.familyId).version < document.version)latest.set(document.familyId,document);
   const search=query.trim().toLocaleLowerCase("ru-RU");
-  return accessible.filter((d)=>(history || latest.get(d.familyId)?.id===d.id) && (!search || [d.name,d.category,d.source,d.version,db.getById("users",d.uploadedBy)?.full_name,...d.links.map((l)=>l.entityType+" "+l.entityId)].join(" ").toLocaleLowerCase("ru-RU").includes(search))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  return accessible.filter(d => {
+    if (!history && latest.get(d.familyId)?.id !== d.id) return false;
+    if (!search) return true;
+    const metadata = [d.name, d.category, documentCategoryLabels[d.category], d.source, d.source === "one_c" ? "1С" : "bytrix",
+      d.version, d.sourceVersion, d.authorName, d.accessLevel,
+      d.accessLevel === "staff" ? "Сотрудникам" : "По правам записи",
+      d.createdAt, d.issuedOn, ...d.links.map(l => [l.entityType, documentEntities[l.entityType], l.entityId].join(" "))];
+    return metadata.join(" ").toLocaleLowerCase("ru-RU").includes(search);
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+// The ticket's Documents tab includes technical instructions inherited from
+// its real work location/equipment. All returned links have already passed
+// the document ACL; ticket access alone never grants access to a file.
+export function listTicketDocuments(db, actor, ticketId, query = "") {
+  const ticket = requiredRecord(db, "tickets", ticketId);
+  if (!contextCan(db, actor, "workspace.read", "tickets", ticketId) ||
+      (actor.role === "worker" && ticket.assigned_to !== actor.id))
+    throw businessError("Нет доступа к документам заявки", 403);
+  const unit = db.getById("units", ticket.unit_id);
+  const floor = unit?.floor_id && db.getById("floors", unit.floor_id);
+  const entrance = floor && db.getById("entrances", floor.entranceId);
+  const context = {
+    properties: ticket.property_id, buildings: entrance?.buildingId,
+    units: ticket.unit_id, equipment: ticket.equipment_id,
+    maintenance_plans: ticket.maintenance_plan_id,
+  };
+  const direct = link => link.entityType === "tickets" && link.entityId === ticketId;
+  const inherited = link => context[link.entityType] === link.entityId;
+  const ids = new Set(db.data.document_links.filter(link => direct(link) || inherited(link)).map(link => link.documentId));
+  const families = new Set(db.data.entity_documents.filter(doc => ids.has(doc.id)).map(doc => doc.familyId ?? doc.id));
+  return listDocuments(db, actor, {query, families}).filter(doc => doc.links.some(link =>
+    direct(link) || (doc.category === "instruction" && inherited(link))
+  ));
 }
 export function validateDocumentLinks(db, actor, body) {
   let propertyId = null;

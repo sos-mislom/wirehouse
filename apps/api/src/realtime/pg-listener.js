@@ -1,4 +1,5 @@
 import pg from "pg";
+import { verifiedDatabaseUrl } from "../persistence/pool.js";
 import { parseRealtimeServerMessage } from "../../../../packages/contracts/src/realtime.ts";
 
 // NOTIFY is only a wake-up signal; the durable SQL revision repairs missed signals.
@@ -10,7 +11,7 @@ export function listenForChanges(databaseUrl, { onChange, onReady }) {
   const connect = async () => {
     if (stopped) return;
     const current = new pg.Client({
-      connectionString: databaseUrl,
+      connectionString: verifiedDatabaseUrl(databaseUrl),
       application_name: "wirehouse-realtime",
       connectionTimeoutMillis: 5000,
     });

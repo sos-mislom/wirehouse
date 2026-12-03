@@ -44,7 +44,7 @@ export async function attachCrmDocuments(
         query: "rental_template_attached",
         limit: 500,
         offset,
-      });
+      }, { fixtureReceipts: true });
       receipts.push(
         ...page.items.filter(
           (record) => record.action === "rental_template_attached",

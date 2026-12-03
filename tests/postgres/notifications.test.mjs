@@ -60,6 +60,11 @@ test("HTTP notifications persist real reading decisions and mobile task changes 
     localId: meter.id,
     version: 0,
   });
+  const reviewMeter=saveOperation(f.db,f.manager,"meters",null,{
+    name:"Холодная вода",propertyId:f.property.id,unitId:f.unit.id,resource:"water",
+    scope:"individual",serialNumber:"N-102",tariff:1,initialValue:10,active:true,responsibleId:f.worker.id,
+  });
+  saveExternalLink(f.db,{sourceId:source.id,entityType:"meters",externalId:"meter-for-rejection",localId:reviewMeter.id,version:0});
   const period = saveReadingPeriod(f.db, f.manager, {
     name: "Текущий месяц",
     propertyId: f.property.id,
@@ -311,6 +316,7 @@ test("HTTP notifications persist real reading decisions and mobile task changes 
     4,
     "One persisted event per actual transition; no replay duplicate or generated replacement",
   );
+  assert.ok(taskItems.some((n) => n.message === "Работа выполнена и принята"));
   assert.ok(taskItems.some((n) => n.message === "Заявка закрыта"));
   assert.equal(
     (await inbox(foreign)).some((n) => n.entityId === ticket.id),
@@ -340,6 +346,16 @@ test("HTTP notifications persist real reading decisions and mobile task changes 
     (await inbox(tenant)).filter((n) => n.entityId === ticket.id).length,
     4,
   );
+  const forReview=await call("/api/readings/submissions",f.admin,"POST",{
+    meterId:reviewMeter.id,periodId:period.id,accountId:account.id,photoDocumentId:null,value:14,
+  });
+  assert.equal(forReview.status,200,JSON.stringify(forReview.body));
+  const pending=forReview.body.item;
+  const rejected=await call("/api/readings/submissions/"+pending.id+"/review",f.manager,"POST",{
+    updatedAt:pending.updatedAt,accepted:false,reason:"Уточнить цифру показания",
+  });
+  assert.equal(rejected.status,200,JSON.stringify(rejected.body));
+  assert.ok((await inbox(tenant)).some(n=>n.entityId===pending.id && n.title==="Показание отклонено"));
   state = await pg.readState();
   assert.equal(
     state.exchange_outbox.filter((n) => n.kind === "readings").length,

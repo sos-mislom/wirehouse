@@ -1,3 +1,5 @@
+import { ticketSourceForClient } from "../platform/client-platform";
+import { localDay } from "../shared/calendar";
 import { useRef, useState } from "react";
 import type { z } from "zod";
 import type { initialTicketPhoto } from "../../../../packages/contracts/src/ticket-catalog";
@@ -252,7 +254,7 @@ export function useWorkspaceState() {
     initialPhotos: [],
     equipmentId: null,
     serviceId: null,
-    sourceChannel: 'web',
+    sourceChannel: ticketSourceForClient(),
   });
   const [ticketPhotoPending, setTicketPhotoPending] = useState(false);
   const [commentForm, setCommentForm] = useState<{
@@ -279,14 +281,14 @@ export function useWorkspaceState() {
   });
   const [billingPaymentForm, setBillingPaymentForm] = useState({
     amount: "",
-    paidAt: new Date().toISOString().slice(0, 10),
+    paidAt: localDay(),
     method: "bank_transfer",
     reference: "",
   });
   const [paymentProofForm, setPaymentProofForm] = useState({
     leaseId: "",
     amount: "",
-    paidAt: new Date().toISOString().slice(0, 10),
+    paidAt: localDay(),
     reference: "",
   });
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);

@@ -66,22 +66,17 @@ let sessionToken: string | undefined;
 let listening: Promise<void> | undefined;
 let registrationChain = Promise.resolve();
 let deviceToken: string | undefined;
-const readDevice = () => {
+// The OS supplies its registration token on each native registration. Keeping it
+// in memory is sufficient; the server also checks the bound session at send time.
+function takeLegacyDevice() {
   try {
-    return window.localStorage.getItem(deviceKey) || deviceToken;
+    const value = window.localStorage.getItem(deviceKey);
+    window.localStorage.removeItem(deviceKey);
+    return value || undefined;
   } catch {
-    return deviceToken;
+    return undefined;
   }
-};
-const rememberDevice = (value: string | undefined) => {
-  deviceToken = value;
-  try {
-    if (value) window.localStorage.setItem(deviceKey, value);
-    else window.localStorage.removeItem(deviceKey);
-  } catch {
-    /* In-memory registration still works when storage is restricted. */
-  }
-};
+}
 
 async function installPushListeners() {
   if (
@@ -99,7 +94,7 @@ async function installPushListeners() {
           const owner = sessionToken;
           const platform = nativePlatform();
           if (!owner || !platform) return;
-          rememberDevice(value);
+          deviceToken = value;
           // Serialize account changes, so a late old registration cannot replace
           // the current account's device mapping on the server.
           registrationChain = registrationChain
@@ -163,8 +158,8 @@ async function registerPush(token: string, mounted: () => boolean) {
 export function disablePush(token: string | undefined) {
   sessionToken = undefined;
   lifecycle.clear();
-  const device = readDevice();
-  rememberDevice(undefined);
+  const device = deviceToken ?? takeLegacyDevice();
+  deviceToken = undefined;
   if (!token || !device) return;
   registrationChain = registrationChain
     .catch(() => undefined)
@@ -187,6 +182,8 @@ export function usePushNotifications(
   callbacks.current = { onOpen, onReceive };
   useEffect(() => {
     if (!isNativeApp) return;
+    const legacy = takeLegacyDevice();
+    deviceToken ??= legacy;
     let mounted = true;
     sessionToken = token;
     const release = lifecycle.bind(

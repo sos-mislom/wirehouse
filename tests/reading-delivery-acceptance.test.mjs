@@ -49,6 +49,13 @@ test('An authorized reviewer sees a safe own-source native rejection without exc
   for (const actor of [f.worker, { ...f.manager, permissions: ['workspace.read'] }])
     assert.equal(f.shown(row, actor).accountingError, null);
   assert.deepEqual(f.db.data, before, 'Projection must not change financial, reading, audit or transport facts');
+  for (const [code, field] of [["PREVIOUS_READING_CONFLICT", "previous"], ["PERIOD_ALREADY_RECEIVED", "period"], ["ACCOUNT_NOT_ACTIVE", "accountId"], ["DECREASING_READING", "value"]]) {
+    message.error = code;
+    const failure = f.shown(row, engineer).accountingError;
+    assert.equal(failure.code, code);
+    assert.equal(failure.field, field);
+    assert.equal(f.shown(row, f.worker).accountingError, null);
+  }
   message.error = 'Exception: PASSWORD=PRIVATE_TOKEN\n at C:/private/bridge.js:12';
   assert.deepEqual(f.shown(row, engineer).accountingError, { code: 'NATIVE_READING_REJECTED', message: '1С отклонила показание. Проверьте настройки обмена и повторите передачу.' });
   const own = structuredClone(message);

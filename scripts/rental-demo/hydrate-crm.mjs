@@ -55,7 +55,7 @@ async function receiptsFor(db, namespace) {
       query: "rental_seed_created",
       limit: 500,
       offset,
-    });
+    }, { fixtureReceipts: true });
     items.push(
       ...page.items.filter((item) => item.action === "rental_seed_created"),
     );

@@ -1,3 +1,4 @@
+import { calendarDate } from "../../shared/calendar";
 import { type CSSProperties, type ReactNode } from "react";
 import { daysUntil } from "../../shared/format";
 import type { LeaseContractType } from "../../../../../packages/contracts/src/lease-contract-type";
@@ -49,8 +50,8 @@ export function LeaseLines<T extends LineLease>({
   const parsed = leases
     .map((lease) => ({
       lease,
-      start: Date.parse(lease.startDate),
-      end: Date.parse(lease.endDate),
+      start: calendarDate(lease.startDate).getTime(),
+      end: calendarDate(lease.endDate).getTime(),
     }))
     .filter((item) => !Number.isNaN(item.start) && !Number.isNaN(item.end));
 

@@ -1,8 +1,10 @@
 name: iOS native compile
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ["apps/mobile/**", "apps/web/**", "packages/contracts/**", ".github/workflows/ios-native.yml"]
   push:
-    branches: [main, codex/rental-exchange-20261129]
+    branches: [main, "release/mandatory-*", codex/rental-exchange-20261129]
     paths:
       - apps/mobile/**
       - apps/web/**
@@ -16,7 +18,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     env:
-      VITE_WAREHOUSE_API_BASE_URL: https://sklad-kontur.92.118.115.96.nip.io
+      VITE_WAREHOUSE_API_BASE_URL: https://bytrix.ru
       WAREHOUSE_MOBILE_ROLES: tenant,worker,manager,admin
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +43,10 @@ jobs:
               tail -100 .local/mobile/ios-xcodebuild.log
               exit 1
             }
+      - name: Inspect the compiled app for server credentials
+        run: python3 scripts/verify-mobile-package-secrets.py .local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app
+      - name: Install and launch the app on the supported iPhone runtimes available on this runner
+        run: python3 apps/mobile/scripts/ios-simulator-smoke.py
       - name: Record the exact source and simulator-only result
         shell: bash
         run: |
@@ -64,9 +70,11 @@ jobs:
           name: ios-native-compile-${{ github.sha }}
           path: |
             .local/mobile/ios-toolchain.txt
+            .local/mobile/ios-*-startup.png
             .local/mobile/ios-xcodebuild.log
             .local/mobile/ios-build.xcresult
             .local/mobile/ios-compile-proof.json
             .local/mobile/app/build-manifest.json
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 14

@@ -1,3 +1,4 @@
+import { localDay } from "../../shared/calendar";
 import { useLiveQuery } from "../../realtime/RealtimeContext";
 import { useEffect,useRef,useState, type FormEvent } from "react";
 import {onCommandDelivered,tokenOwner} from '../../platform/outbox';
@@ -119,7 +120,7 @@ export function useOperationsModel({
       qualification: "",
       intervalCount: 1,
       leadDays: 0,
-      nextDate: new Date().toISOString().slice(0, 10),
+      nextDate: localDay(),
       checklist: "",
       active: true,
       paid: false,
@@ -127,7 +128,7 @@ export function useOperationsModel({
       hourlyRate: 0,
       tariff: 0,
       initialValue: 0,
-        coefficient:1,digits:8,decimalPlaces:3,commissionedOn:new Date().toISOString().slice(0,10),maxConsumption:null,
+        coefficient:1,digits:8,decimalPlaces:3,commissionedOn:localDay(),maxConsumption:null,
       scope: "individual",
       resource: "electricity",
       audience: "all",
@@ -135,7 +136,7 @@ export function useOperationsModel({
       published: tab!=='news',
       filters:{buildingIds:[],roles:[],userIds:[]},
       sendNow:false,
-      date: new Date().toISOString().slice(0, 10),
+      date: localDay(),
       amount: "",
       takeReading: tab === "meters",
     });

@@ -8,6 +8,10 @@ flock -n 9 || { echo 'Another Wirehouse deployment is running'; exit 2; }
 compose_args=(-p wirehouse -f compose.yml)
 if [[ -f compose.network.yml ]]; then compose_args+=(-f compose.network.yml); fi
 if [[ -f compose.fcm.yml ]]; then compose_args+=(-f compose.fcm.yml); fi
+if [[ -f compose.tls.yml ]]; then compose_args+=(-f compose.tls.yml); fi
+runtime_args=("${compose_args[@]}")
+if [[ -f compose.logging.yml ]]; then runtime_args+=(-f compose.logging.yml); fi
+if [[ -f compose.runtime.yml ]]; then runtime_args+=(-f compose.runtime.yml); fi
 release_tag=${1:?Usage: update-wirehouse.sh RELEASE_TAG [ARCHIVE] [migrate|status] [PREBUILT_IMAGE_ID]}
 [[ "$release_tag" =~ ^[A-Za-z0-9_.-]+$ ]] || exit 2
 archive=$(realpath -- "${2:-release.tar.gz}")
@@ -25,6 +29,9 @@ mkdir "$release/previous-deployment"
 cp .env compose.yml deployed-revision.txt "$release/previous-deployment/"
 if [[ -f compose.network.yml ]]; then cp compose.network.yml "$release/previous-deployment/"; fi
 if [[ -f compose.fcm.yml ]]; then cp compose.fcm.yml "$release/previous-deployment/"; fi
+if [[ -f compose.runtime.yml ]]; then cp compose.runtime.yml "$release/previous-deployment/"; fi
+if [[ -f compose.tls.yml ]]; then cp compose.tls.yml "$release/previous-deployment/"; fi
+if [[ -f compose.logging.yml ]]; then cp compose.logging.yml "$release/previous-deployment/"; fi
 readlink -f /var/www/wirehouse/current > "$release/previous-deployment/web-release.txt"
 if [[ -f deployed-web-revision.txt ]]; then cp deployed-web-revision.txt "$release/previous-deployment/"; fi
 cp /etc/nginx/sites-available/wirehouse.conf "$release/previous-deployment/nginx.conf"
@@ -40,10 +47,15 @@ bash "$release/infra/deploy/backup-wirehouse.sh" > "$release/predeploy-backup.tx
 sed -i "s/^RELEASE_TAG=.*/RELEASE_TAG=$release_tag/" .env
 cp "$release/infra/deploy/compose.wirehouse.yml" compose.yml
 docker compose "${compose_args[@]}" run --rm --no-deps api node apps/api/src/persistence/cli.js "$schema_action" > "$release/migration.json"
-docker compose "${compose_args[@]}" up -d api </dev/null
+if [[ -f compose.runtime.yml ]]; then
+  docker compose "${compose_args[@]}" exec -T db psql -X -U wirehouse -d wirehouse -v runtime_role=wirehouse_runtime < "$release/infra/deploy/runtime-grants.sql"
+fi
+docker compose "${runtime_args[@]}" up -d api </dev/null
 healthy=false
+health_args=(http://127.0.0.1:18044/health)
+if [[ -f compose.tls.yml ]]; then health_args=(--cacert /opt/wirehouse/tls/api/ca.crt https://127.0.0.1:18044/health); fi
 for attempt in $(seq 1 30); do
-  if curl --connect-timeout 2 --max-time 5 -fsS http://127.0.0.1:18044/health > "$release/health.json"; then healthy=true; break; fi
+  if curl --connect-timeout 2 --max-time 5 -fsS "${health_args[@]}" > "$release/health.json"; then healthy=true; break; fi
   sleep 2
 done
 [[ "$healthy" == true ]]
@@ -65,6 +77,8 @@ nginx -t
 curl --connect-timeout 5 --max-time 30 -fsS --resolve sklad-kontur.92.118.115.96.nip.io:443:127.0.0.1 \
   https://sklad-kontur.92.118.115.96.nip.io/health > "$release/public-health.json"
 cp "$release/infra/deploy/backup-wirehouse.sh" backup.sh
+cp "$release/infra/deploy/seal-backup.sh" seal-backup.sh
+chmod 700 seal-backup.sh
 chmod 700 backup.sh
 cp "$release/REVISION" deployed-revision.txt
 cp "$release/REVISION" deployed-web-revision.txt

@@ -94,19 +94,20 @@ export function createBusinessWorkflowRoutes({
               ? saveTerms(db, actor, workflow[1], body)
               : decideTicket(db, actor, workflow[1], body),
           );
+          const view = workflowView(db, actor, workflow[1]);
           await notifyTicketEvent({
             ticket: db.getById("tickets", workflow[1]),
             type: "ticket_updated",
             title: `${ticket.number} · ${ticket.title}`,
             message:
               workflow[2] === "terms"
-                ? "Условия работы обновлены"
+                ? (view.item.state === "awaiting_approval" ? "Требуется согласование условий работы" : "Условия работы обновлены")
                 : ({
                     start: "Работа начата",
                     resume: "Работа продолжена",
                     pause: "Работа приостановлена",
                     submit: "Результат передан на приёмку",
-                    accept: "Результат принят",
+                    accept: "Работа выполнена и принята",
                     return: "Работа возвращена исполнителю",
                     close: "Заявка закрыта",
                     refuse: "Исполнитель отказался от работы",
@@ -117,7 +118,7 @@ export function createBusinessWorkflowRoutes({
                   }[body.action] ?? "Заявка обновлена"),
             actor,
           });
-          ok(response, workflowView(db, actor, workflow[1]));
+          ok(response, view);
           return true;
         }
       }
@@ -192,7 +193,18 @@ export function createBusinessWorkflowRoutes({
                 : "reading_submitted",
               actor,
             });
-          ok(response, { item });
+          if (change && body.toDate)
+            await notifyTicketEvent({
+              ticket: item,
+              type: "ticket_updated",
+              title: item.number + " · " + item.title,
+              message: "Изменён срок выполнения задания ППР. Новый срок указан в карточке.",
+              actor,
+            });
+          ok(response, { item: change ? {
+            id: item.id, updatedAt: item.updated_at, updated_at: item.updated_at,
+            slaDueAt: item.sla_due_at, sla_due_at: item.sla_due_at,
+          } : item });
           return true;
         }
       }

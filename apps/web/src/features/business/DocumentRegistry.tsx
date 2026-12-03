@@ -21,35 +21,15 @@ import {
   useResource,
 } from "./shared";
 import { DocumentVersions } from "./DocumentVersions";
-const entities = {
-  properties: "Объект",
-  buildings: "Корпус / строение",
-  units: "Помещение",
-  equipment: "Оборудование",
-  leases: "Договор",
-  personal_accounts: "Лицевой счет",
-  tickets: "Заявка",
-  meters: "Прибор учета",
-  maintenance_plans: "ППР",
-};
-const categories = {
-  contract: "Договор",
-  act: "Акт",
-  instruction: "Инструкция",
-  photo: "Фотография",
-  other: "Прочее",
-};
-const categoryLabels = {
-  ...categories,
-  lease: "Договор",
-  appendix: "Приложение",
-  invoice: "Счёт",
-  payment: "Платёжное поручение",
-  receipt: "Чек",
-};
+import {
+  documentEntities as entities,
+  documentUploadCategories as categories,
+  documentCategoryLabels as categoryLabels,
+} from "../../../../../packages/contracts/src/document-labels";
 export function DocumentRegistry({
   entityType,
   entityId,
+  includeInstructions = false,
   targetDocumentId,
   targetRequestId,
   targetOnly = false,
@@ -57,6 +37,7 @@ export function DocumentRegistry({
 }: {
   entityType?: keyof typeof entities;
   entityId?: string;
+  includeInstructions?: boolean;
   targetDocumentId?: string;
   targetRequestId?: string;
   targetOnly?: boolean;
@@ -67,7 +48,8 @@ export function DocumentRegistry({
   const transfer = useFileTransfer(`${sessionIdentity(token)}/documents`);
   const path = targetOnly && targetDocumentId ? `/api/documents/${targetDocumentId}` :
     "/api/documents" +
-    (entityType ? `?entityType=${entityType}&entityId=${entityId}` : "");
+    (entityType ? `?entityType=${entityType}&entityId=${entityId}` : "") +
+    (entityType === "tickets" && includeInstructions ? "&includeInstructions=1" : "");
   const resource = useResource<{ items: EntityDocument[] }>(token, path, {
       items: [],
     }),
@@ -168,7 +150,7 @@ export function DocumentRegistry({
       <p className="field-hint">
         {doc.source==="one_c" ? "1С" : "bytrix"} · Версия {doc.sourceVersion??doc.version??1} · {doc.accessLevel==="staff" ? "Сотрудникам" : "По правам записи"} · {" "}
         {doc.sizeBytes ? `${(doc.sizeBytes / 1024).toFixed(1)} КБ · ` : ""}
-        {date(doc.createdAt)}
+        {date(doc.createdAt)}{doc.authorName ? " · " + doc.authorName : ""}
       </p>
       {(doc.capturedAt||doc.captureLocalTime)&&<p className="field-hint">Снято: {doc.capturedAt?new Date(doc.capturedAt).toLocaleString("ru-RU"):doc.captureLocalTime?.replace("T"," ")}</p>}
       <div className="mvp-actions">
@@ -227,7 +209,12 @@ export function DocumentRegistry({
             rows={resource.data.items.filter(
               (d) => !category || d.category === category,
             )}
-            searchText={(d) => `${d.name} ${d.source==="one_c"?"1С":"bytrix"} ${d.version??1} ${d.accessLevel==="staff"?"Сотрудникам":""} ${d.links.map(linkLabel).join(" ")}`}
+            searchText={(d) => [
+              d.name, d.category, categoryLabels[d.category as keyof typeof categoryLabels],
+              d.authorName, d.source === "one_c" ? "1С" : "bytrix", d.version ?? 1, d.sourceVersion,
+              d.accessLevel === "staff" ? "Сотрудникам" : "По правам записи",
+              d.createdAt, date(d.createdAt), d.issuedOn, ...d.links.map(linkLabel),
+            ].join(" ")}
             selectedId={selected}
             onSelect={(d) => setSelected(d.id)}
             columns={[

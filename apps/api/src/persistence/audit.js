@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { tables } from "./schema.js";
 import { currentRequestTrace } from "../http/request-trace.js";
+import { auditChanges } from "../services/audit-privacy.js";
 // Authentication material and upload contents must never be copied to history.
 const excluded = new Set([
   "audit_log",
@@ -10,8 +11,6 @@ const excluded = new Set([
   "password_resets",
   "notification_reads",
 ]);
-const privateKey =
-  /password|secret|token|hash|content_base64|contentBase64|image|photo_url|photoUrl|stored_name/i;
 function identity(entityType, row) {
   const key = tables[entityType]?.key ?? ["id"];
   const values = key.map((name) => row[name]);
@@ -29,17 +28,6 @@ const sourceConfiguration = (row) =>
         ),
     ),
   );
-function safe(value) {
-  if (Array.isArray(value)) return value.map(safe);
-  if (value && typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        privateKey.test(key) ? (item ? "[скрыто]" : null) : safe(item),
-      ]),
-    );
-  return value;
-}
 export function appendAudit(
   before,
   after,
@@ -74,8 +62,8 @@ export function appendAudit(
         entityType,
         entityId,
         changes: {
-          before: safe(old ?? null),
-          after: safe(next ?? null),
+          before: auditChanges(old ?? null),
+          after: auditChanges(next ?? null),
           requestId,
           ...(currentRequestTrace()
             ? { trace_id: currentRequestTrace().traceId }

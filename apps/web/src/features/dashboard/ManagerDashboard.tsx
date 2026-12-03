@@ -1,4 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { usePrivateFilters } from "../../platform/private-filters";
+import { calendarDate } from "../../shared/calendar";
+import { useState, type CSSProperties } from "react";
 import {
   isCriticalTicket,
   isOpenTicket,
@@ -41,21 +43,14 @@ const defaultFilters: DashboardFilters = {
   unassigned: false,
 };
 
-function readFilters(key: string): DashboardFilters {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    if (!value || typeof value !== "object") return { ...defaultFilters };
-    return {
-      query: typeof value.query === "string" ? value.query.slice(0, 300) : "",
-      propertyId: typeof value.propertyId === "string" ? value.propertyId : "",
-      status: openStatuses.includes(value.status) ? value.status : "all",
-      deadline: value.deadline === "overdue" ? "overdue" : "all",
-      // Прежняя версия хранила «Не назначены» как статус.
-      unassigned: value.unassigned === true || value.status === "unassigned",
-    };
-  } catch {
-    return { ...defaultFilters };
-  }
+function decodeFilters(value: Record<string, unknown>): DashboardFilters {
+  return {
+    query: typeof value.query === "string" ? value.query.slice(0, 300) : "",
+    propertyId: typeof value.propertyId === "string" ? value.propertyId : "",
+    status: typeof value.status === "string" && openStatuses.some(status => status === value.status) ? value.status : "all",
+    deadline: value.deadline === "overdue" ? "overdue" : "all",
+    unassigned: value.unassigned === true || value.status === "unassigned",
+  };
 }
 
 export function ManagerDashboard() {
@@ -72,26 +67,9 @@ export function ManagerDashboard() {
     openTicketDetail,
   } = useWorkspace();
   const storageKey = `wirehouse.dashboard.filters.v1:${session.user.id}`;
-  const [storedFilters, setStoredFilters] = useState(() => ({
-    key: storageKey,
-    filters: readFilters(storageKey),
-  }));
-  const filters =
-    storedFilters.key === storageKey
-      ? storedFilters.filters
-      : readFilters(storageKey);
-  useEffect(() => {
-    if (storedFilters.key !== storageKey) return;
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(storedFilters.filters));
-    } catch {
-      // Filtering continues when browser storage is unavailable.
-    }
-  }, [storageKey, storedFilters]);
-  const changeFilters = (patch: Partial<DashboardFilters>) =>
-    setStoredFilters({ key: storageKey, filters: { ...filters, ...patch } });
-  const resetFilters = () =>
-    setStoredFilters({ key: storageKey, filters: { ...defaultFilters } });
+  const [filters, setFilters] = usePrivateFilters(storageKey, "sessionStorage", decodeFilters);
+  const changeFilters = (patch: Partial<DashboardFilters>) => setFilters({ ...filters, ...patch });
+  const resetFilters = () => setFilters({ ...defaultFilters });
   const hasFilters =
     Boolean(filters.query || filters.propertyId) ||
     filters.status !== "all" ||
@@ -521,7 +499,7 @@ export function ManagerDashboard() {
                     </div>
                     <div className="dash-leases__when">
                       <span>
-                        {new Date(lease.endDate).toLocaleDateString("ru-RU")}
+                        {calendarDate(lease.endDate).toLocaleDateString("ru-RU")}
                       </span>
                       <small>через {days} дн.</small>
                     </div>

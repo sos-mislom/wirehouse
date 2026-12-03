@@ -1,3 +1,5 @@
+import { ticketSourceForClient } from "../../platform/client-platform";
+import { localDay } from "../../shared/calendar";
 import { useRef, useState, type FormEvent } from "react";
 import {
   snapshotComment,
@@ -184,7 +186,7 @@ export function useTicketsActions(
       ...current, title: "", description: "", category: "maintenance", priority: "medium",
       ticketTypeId: null, customFields: {}, preferredVisit: null, initialComment: "",
       initialPhotos: [], equipmentId: null, serviceId: null,
-      sourceChannel:'web',
+      sourceChannel:ticketSourceForClient(),
     }));
 
     try {
@@ -288,7 +290,7 @@ export function useTicketsActions(
       setPaymentProofForm((current) => ({
         ...current,
         amount: "",
-        paidAt: new Date().toISOString().slice(0, 10),
+        paidAt: localDay(),
         reference: "",
       }));
       setPaymentProofFile(null);

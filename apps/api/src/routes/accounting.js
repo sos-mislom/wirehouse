@@ -1,3 +1,4 @@
+import { exchangeAttemptLimit, exchangeRetryAt, expireExchangeClaim } from "../domain/exchange-retry.js";
 import { contextCan } from "../domain/context-access.js";
 import { parseJsonBody } from "../http/body.js";
 import { parseDto } from "../http/body.js";
@@ -36,7 +37,7 @@ export function createAccountingRoutes({
   notifyStatementChanges = async () => {},
 }) {
   async function finishExchange(sourceId, input, actorId = null) {
-    const result = processExchange(db, sourceId, input, exchangeEnvironment);
+    const result = processExchange(db, sourceId, input, exchangeEnvironment, { respectSchedule: actorId === null });
     if (result.status === "applied" && result.statementChanges?.length)
       await notifyStatementChanges({ changes: result.statementChanges, actorId });
     return result;
@@ -140,6 +141,9 @@ export function createAccountingRoutes({
           const probe = db.integrationCircuitClaim ? await db.integrationCircuitClaim('one_c',source.id,{sourceId:source.id}) : claimIntegrationProbe(db, 'one_c', source.id, { sourceId: source.id });
           if (!probe.allowed) { ok(response, { items: [], circuit: { state: probe.circuit.state, retryAt: probe.circuit.nextProbeAt } }); return true; }
           const now = new Date().toISOString();
+          for (const row of db.data.exchange_outbox) {
+            if (row.sourceId === source.id) expireExchangeClaim(row, now);
+          }
           const items = db.data.exchange_outbox
             .filter(
               (r) =>
@@ -148,14 +152,14 @@ export function createAccountingRoutes({
                   ? input.kinds.includes(r.kind)
                   : r.kind !== "meter_registrations") &&
                 r.status !== "applied" &&
-                (r.status !== "failed" || r.attempts < 8) &&
+                (r.status !== "failed" || r.attempts < exchangeAttemptLimit) &&
                 (!r.nextAttemptAt || r.nextAttemptAt <= now),
             )
             .slice(0, probe.probe ? 1 : input.limit);
           for (const row of items) {
             row.attempts++;
             row.updatedAt = now;
-            row.nextAttemptAt = new Date(Date.now() + 60000).toISOString();
+            row.nextAttemptAt = exchangeRetryAt(row.attempts);
           }
           ok(response, {
             items: items.map((r) => ({ ...summary(r), payload: r.payload })),
@@ -177,9 +181,9 @@ export function createAccountingRoutes({
             row.status = input.accepted ? "applied" : "failed";
             row.error = input.accepted ? null : input.error;
             row.updatedAt = new Date().toISOString();
-            row.nextAttemptAt = input.accepted
+            row.nextAttemptAt = input.accepted || row.attempts >= exchangeAttemptLimit
               ? null
-              : new Date(Date.now() + 60000).toISOString();
+              : exchangeRetryAt(row.attempts);
           }
           ok(response, { item: summary(row) });
         }

@@ -1,3 +1,5 @@
+import { diagnosticPlatform } from "./client-platform";
+export { diagnosticPlatform } from "./client-platform";
 import { useEffect } from "react";
 import {
   accessIdentity,
@@ -9,7 +11,6 @@ import { wireApiPath } from "../api/request-trace";
 import {
   createClientDiagnosticReporter,
   type DiagnosticKind,
-  type DiagnosticPlatform,
 } from "./client-diagnostic-lifecycle";
 
 let active: ReturnType<typeof createClientDiagnosticReporter> | undefined;
@@ -20,20 +21,6 @@ export function reportClientDiagnostic(
   origin?: { userId: string; sessionId: string } | null,
 ) {
   active?.report(kind, origin);
-}
-export function diagnosticPlatform(): DiagnosticPlatform {
-  const host = globalThis as {
-    Capacitor?: {
-      isNativePlatform?: () => boolean;
-      getPlatform?: () => string;
-    };
-    desktopShell?: { channel?: string };
-  };
-  if (host.Capacitor?.isNativePlatform?.()) {
-    const value = host.Capacitor.getPlatform?.();
-    if (value === "android" || value === "ios") return value;
-  }
-  return host.desktopShell?.channel === "windows" ? "windows" : "web";
 }
 export function useClientDiagnostics(token: string | undefined) {
   const identity = token ? accessIdentity(token) : null;
