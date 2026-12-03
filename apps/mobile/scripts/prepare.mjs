@@ -141,6 +141,34 @@ if (!fs.existsSync(path.join(target, platform)))
     cwd: target,
     stdio: "inherit",
   });
+// Xcode 27 rejects Capacitor 7's iOS 14 deployment target, including in
+// individual CocoaPods targets. Older Xcodes retain their existing minimum.
+if (platform === "ios" && process.platform === "darwin") {
+  const xcode = execFileSync("xcodebuild", ["-version"], {encoding:"utf8"});
+  const major = Number(/^Xcode (\d+)/m.exec(xcode)?.[1]);
+  if (major >= 27) {
+    const podFile = path.join(target, "ios/App/Podfile");
+    let pods = fs.readFileSync(podFile, "utf8");
+    const hook = "  assertDeploymentTarget(installer)";
+    const marker = "# Xcode 27 minimum deployment target";
+    if (!pods.includes(marker)) {
+      if (!pods.includes(hook)) throw new Error("Missing Capacitor post_install hook");
+      pods = pods.replace("platform :ios, '14.0'", "platform :ios, '15.0'").replace(hook, hook + `
+  # Xcode 27 minimum deployment target
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+    end
+  end`);
+      fs.writeFileSync(podFile, pods);
+    }
+    const project = path.join(target, "ios/App/App.xcodeproj/project.pbxproj");
+    const text = fs.readFileSync(project, "utf8");
+    fs.writeFileSync(project, text.replaceAll("IPHONEOS_DEPLOYMENT_TARGET = 14.0;", "IPHONEOS_DEPLOYMENT_TARGET = 15.0;"));
+  }
+}
 execFileSync(process.execPath, [cap, "sync", platform], {
   cwd: target,
   stdio: "inherit",
