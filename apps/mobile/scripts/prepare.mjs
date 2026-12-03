@@ -276,6 +276,10 @@ if (platform === "ios") {
   // iOS terminates an app that opens the camera without a usage description.
   const plistFile = path.join(target, "ios/App/App/Info.plist");
   let plist = fs.readFileSync(plistFile, "utf8");
+  // Capacitor generates the display name on add only. Also update existing iOS worktrees.
+  const displayName = /(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*(<\/string>)/;
+  if (!displayName.test(plist)) throw Error("Expected iOS CFBundleDisplayName");
+  plist = plist.replace(displayName, `$1${appName}$2`);
   for (const [key, text] of [
     [
       "NSCameraUsageDescription",
