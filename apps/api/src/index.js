@@ -733,6 +733,7 @@ const server = http.createServer(withRequestTrace(async (request, response) => {
     await db.requestScope(
       {
         readOnly: method === "GET" || method === "HEAD" || reportRead,
+        operationsView: method === "GET" && pathname === "/api/operations",
         floorplanRead: method === "GET" ? floorplanReadFor(pathname, url.searchParams) : undefined,
         collections:
           method === "GET" || method === "HEAD"

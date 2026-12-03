@@ -2,7 +2,7 @@
 
 Сгенерировано `node scripts/generate-openapi.mjs` из **зарегистрированных** SQL-миграций и текущего отображения бизнес-таблиц. Это схема исходников данного выпуска, а не утверждение о применённых миграциях production. Данные, контакты, хеши паролей и значения секретов не читаются.
 
-86 таблиц; 71 входят в бизнес-проекцию; 203 внешних ключей; 38 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
+86 таблиц; 71 входят в бизнес-проекцию; 203 внешних ключей; 39 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
 
 SQL-only таблицы сессий, refresh-хешей, устройств push и командных квитанций не входят в общий business snapshot. Приватные authentication receipts содержат ciphertext; refresh-токены — только хеши.
 
@@ -1539,5 +1539,6 @@ erDiagram
 | 036-handover.sql | 69b313385b6b6cba12afb26d3081ff106a7e99ce8b30eeea5c9046835f1448f4 |
 | 037-maintenance-service.sql | a1be4ab68c4810a2601a7f8c84645ed495e6a65e569c7310c577a83ed03775a8 |
 | 038-handover-protocol.sql | 4e02e7f52292117620500af408369deddfecf7e67145531bcefc81fb151a1eae |
+| 039-audit-snapshot-indexes.sql | 4c01cfa91edf9c8b0946e38ce86b7019aa78f46ba4d7da1f86d22b6bea870220 |
 
 Текущие типы бизнес-колонок: `apps/api/src/persistence/schema.js` и `business-schema.js`. Физические SQL-only колонки и связи: зарегистрированные файлы из `migrate.js`. Артефакт полного машинного описания: [database-schema.json](api/database-schema.json).

@@ -43,6 +43,7 @@ const migrations = [
   '036-handover.sql',
   '037-maintenance-service.sql',
   '038-handover-protocol.sql',
+  '039-audit-snapshot-indexes.sql',
 ];
 
 async function sources() {

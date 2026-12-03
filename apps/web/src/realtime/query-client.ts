@@ -14,6 +14,7 @@ type Entry = {
   snapshot: QuerySnapshot<unknown>;
   errorStatus?: number;
   stale: boolean;
+  reuseUntil: number;
   listeners: Set<() => void>;
   pending?: Promise<unknown>;
   abort?: AbortController;
@@ -24,12 +25,21 @@ type Entry = {
 };
 type Read = <T>(token: string, path: string, signal: AbortSignal) => Promise<T>;
 
+// Shared by several screens and covered by the server's resource invalidations.
+const sharedRegisters = new Set([
+  "/api/structure",
+  "/api/accounting",
+  "/api/dispatch",
+  "/api/ticket-types",
+]);
+const remountWindowMs = 15_000;
+
 export class QueryClient {
   private entries = new Map<string, Entry>();
   private queued = new Set<Entry>();
   private timer?: ReturnType<typeof setTimeout>;
-  private version = 0;
   onUnauthorized?: () => void;
+  canReuseOnRemount?: (token: string) => boolean;
   private read: Read;
   private batchMs: number;
   constructor(read: Read, batchMs = 200) {
@@ -45,6 +55,7 @@ export class QueryClient {
         path,
         snapshot: { error: "", loading: true },
         stale: true,
+        reuseUntil: 0,
         listeners: new Set(),
         generation: 0,
         attempts: 0,
@@ -72,17 +83,22 @@ export class QueryClient {
   errorStatus(token: string, path: string) {
     return this.entries.get(JSON.stringify([token,path]))?.errorStatus;
   }
-  revision = () => this.version;
   private publish(e: Entry, snapshot: QuerySnapshot<unknown>) {
     e.snapshot = snapshot;
-    this.version++;
     for (const listener of e.listeners) listener();
   }
   subscribe(token: string, path: string, listener: () => void, delay = 0) {
     const e = this.entry(token, path);
+    // An imperative read can also have populated this entry while the screen was closed.
+    if (!e.listeners.size && e.reuseUntil) e.stale = true;
     e.listeners.add(listener);
     const timer = setTimeout(() => {
-      if (e.stale) void this.fetch(e).catch(() => {});
+      if (!e.listeners.has(listener) || !e.stale) return;
+      if (Date.now() < e.reuseUntil && this.canReuseOnRemount?.(token)) {
+        e.stale = false;
+        return;
+      }
+      void this.fetch(e).catch(() => {});
     }, delay);
     return () => {
       clearTimeout(timer);
@@ -105,6 +121,7 @@ export class QueryClient {
   }
   private fetch(e: Entry): Promise<unknown> {
     if (e.pending) return e.pending;
+    e.reuseUntil = 0;
     clearTimeout(e.retry);
     e.retry = undefined;
     this.queued.delete(e);
@@ -120,6 +137,12 @@ export class QueryClient {
         if (abort.signal.aborted) throw new RequestCancelledError();
         e.attempts = 0;
         e.errorStatus = undefined;
+        if (generation === e.generation && sharedRegisters.has(e.path.split("?")[0])) {
+          // Assignment and lease access dates are evaluated in UTC by the API.
+          const now = Date.now();
+          const midnight = new Date(now).setUTCHours(24, 0, 0, 0);
+          e.reuseUntil = Math.min(now + remountWindowMs, midnight);
+        }
         this.publish(e, { data, error: "", loading: false });
         return data;
       })
@@ -185,6 +208,7 @@ export class QueryClient {
       )
         continue;
       e.stale = true;
+      e.reuseUntil = 0;
       e.generation++;
       if (e.listeners.size) this.queued.add(e);
     }

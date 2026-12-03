@@ -14,13 +14,24 @@ export function chatQueryTickets(
   return current ? [current] : [];
 }
 
-export function chatMessagesFromSnapshots(
+export function chatHistoryPath(targets: Ticket[]): string {
+  if (!targets.length) return "";
+  if (targets.length === 1) return `/api/tickets/${encodeURIComponent(targets[0].id)}/comments`;
+  const tenantId = targets[0].tenantId;
+  return tenantId ? `/api/chat/comments?tenantId=${encodeURIComponent(tenantId)}` : "";
+}
+
+export function chatMessagesForTickets(
   targets: Ticket[],
-  snapshots: { data?: { items: TicketComment[] } }[],
+  comments: TicketComment[],
   tenant: boolean,
 ): ChatMessage[] {
-  return targets.flatMap((ticket, index) =>
-    (snapshots[index]?.data?.items ?? []).map(comment => ({
+  const byId = new Map(targets.map(ticket => [ticket.id, ticket]));
+  const messages: ChatMessage[] = [];
+  for (const comment of comments) {
+    const ticket = byId.get(comment.ticketId);
+    if (!ticket) continue;
+    messages.push({
       id: comment.id,
       ticketId: ticket.id,
       ticketNumber: ticket.number,
@@ -31,7 +42,8 @@ export function chatMessagesFromSnapshots(
       content: comment.content,
       createdAt: comment.createdAt,
       direction: (tenant ? comment.authorRole === 'tenant' : comment.authorRole !== 'tenant')
-        ? 'outgoing' as const : 'incoming' as const,
-    })),
-  ).sort((a,b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+        ? 'outgoing' : 'incoming',
+    });
+  }
+  return messages;
 }

@@ -311,6 +311,7 @@ export const supplementaryOperations = [
   ["ticket-oversight", "GET", "/api/tickets/{id}/control"],
   ["tickets", "GET", "/api/tickets/{id}"],
   ["tickets", "GET", "/api/tickets/{id}/comments"],
+  ["tickets", "GET", "/api/chat/comments"],
   ["tickets", "GET", "/api/tickets/{id}/attachments"],
   ["tickets", "GET", "/api/tickets/{id}/attachments/{id2}"],
   ["tickets", "DELETE", "/api/tickets/{id}/attachments/{id2}"],

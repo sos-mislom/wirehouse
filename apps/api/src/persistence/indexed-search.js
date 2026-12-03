@@ -1,21 +1,7 @@
 import {hasPermission} from '../../../../packages/contracts/src/permissions.ts';
 
-// Resolve exactly the current assignment scopes. A retained expired assignment
-// may read historical records; it never turns into a property-wide grant.
-const grants=`WITH grants AS (
- SELECT a.*,COALESCE(p.id,u.property_id,lu.property_id) property_id,
- COALESCE(u.id,l.unit_id) unit_id,l.id lease_id,
- CASE WHEN a.business_role='tenant' THEN LEAST(a.valid_to,COALESCE(l.end_date,first_lease.end_date)) ELSE a.valid_to END effective_valid_to
- FROM warehouse.user_assignments a
- LEFT JOIN warehouse.properties p ON a.scope_type='property' AND p.id=a.scope_id
- LEFT JOIN warehouse.units u ON a.scope_type='unit' AND u.id=a.scope_id
- LEFT JOIN warehouse.personal_accounts ac ON a.scope_type='account' AND ac.id=a.scope_id
- LEFT JOIN warehouse.leases l ON (a.scope_type='lease' AND l.id=a.scope_id) OR (a.scope_type='account' AND l.id=ac.lease_id)
- LEFT JOIN warehouse.units lu ON lu.id=l.unit_id
- LEFT JOIN LATERAL(SELECT end_date FROM warehouse.leases fl WHERE fl.unit_id=u.id ORDER BY fl._sequence LIMIT 1) first_lease ON a.business_role='tenant'
- WHERE a.user_id=$1 AND a.revoked_at IS NULL AND a.valid_from<=$3::date AND a.permissions ? $4
-)`;
-const validGrant=(occurred='NULL')=>`(g.effective_valid_to IS NULL OR g.effective_valid_to>=$3::date OR (g.retain_history IS TRUE AND (${occurred} IS NULL OR ${occurred}<=g.effective_valid_to)))`;
+import {grants, validGrant, liveActor, visibleTicket} from './read-access-sql.js';
+
 const texts={
  tickets:`COALESCE(t.number,'')||' '||COALESCE(t.title,'')||' '||COALESCE(t.description,'')||' '||COALESCE(t.category,'')`,
  tenants:`COALESCE(c.name,'')||' '||COALESCE(c.inn,'')||' '||COALESCE(c.contact_name,'')||' '||COALESCE(c.phone,'')||' '||COALESCE(c.email,'')`,
@@ -26,7 +12,6 @@ const texts={
 };
 const match=(kind,short)=>short?`to_tsvector('simple'::regconfig,warehouse.search_key(${texts[kind]})) @@ to_tsquery('simple'::regconfig,$5)`:`warehouse.search_hex(${texts[kind]}) LIKE '%'||warehouse.search_hex($5)||'%' AND strpos(warehouse.search_key(${texts[kind]}),$5)>0`;
 export function indexedSearchStatement(kind,{short=false}={}){
-  const liveActor=`EXISTS(SELECT 1 FROM warehouse.users actor WHERE actor.id=$1 AND actor.role=$2 AND actor.is_active=1)`;
   if(kind==='tickets')return `${grants},
     unit_matches AS MATERIALIZED(SELECT u.id FROM warehouse.units u WHERE ${match('units',short)}),
     property_matches AS MATERIALIZED(SELECT p.id FROM warehouse.properties p WHERE ${match('properties',short)}),
@@ -39,12 +24,7 @@ export function indexedSearchStatement(kind,{short=false}={}){
     UNION SELECT t.id FROM user_matches a JOIN LATERAL(SELECT id FROM warehouse.tickets WHERE created_by=a.id OR assigned_to=a.id OFFSET 0)t ON true
     UNION SELECT t.id FROM tenant_matches c JOIN LATERAL(SELECT id FROM warehouse.tickets WHERE tenant_id=c.id OFFSET 0)t ON true
   ) SELECT t.id FROM candidates c JOIN LATERAL(SELECT t_lookup.* FROM warehouse.tickets t_lookup WHERE t_lookup.id=c.id OFFSET 0)t ON true LEFT JOIN warehouse.ticket_workflows w ON w.ticket_id=t.id
-  WHERE ${liveActor} AND ($2<>'worker' OR t.assigned_to=$1) AND ($2='admin' OR EXISTS(
-    SELECT 1 FROM grants g WHERE ${validGrant('t.created_at::date')} AND (
-      (g.scope_type='property' AND g.scope_id=t.property_id) OR (g.scope_type='unit' AND g.scope_id=t.unit_id) OR
-      (g.scope_type='lease' AND g.scope_id=t.lease_id) OR
-      (g.scope_type='account' AND CASE WHEN w.account_id IS NOT NULL THEN g.scope_id=w.account_id ELSE g.lease_id=t.lease_id END)
-    ))) LIMIT 5001`;
+  WHERE ${visibleTicket} LIMIT 5001`;
   if(kind==='properties')return `${grants} SELECT p.id FROM warehouse.properties p WHERE ${match('properties',short)} AND ${liveActor} AND ($2='admin' OR EXISTS(SELECT 1 FROM grants g WHERE g.property_id=p.id AND ${validGrant()})) LIMIT 5001`;
   if(kind==='tenants')return `${grants},
     unit_matches AS MATERIALIZED(SELECT u.id FROM warehouse.units u WHERE ${match('units',short)}),

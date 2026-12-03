@@ -121,19 +121,3 @@ export function useLiveQuery<T>(
     reload: load,
   };
 }
-// Variable-length query groups (chat threads) share the same cache and requests.
-export function useLiveBatch(token: string | undefined, paths: string[]) {
-  const client = useQueryClient(),
-    key = JSON.stringify(paths);
-  const subscribe = useCallback(
-    (fn: () => void) => {
-      if (!token) return () => {};
-      const stops = (JSON.parse(key) as string[]).map((path) =>
-        client.subscribe(token, path, fn),
-      );
-      return () => stops.forEach((stop) => stop());
-    },
-    [client, token, key],
-  );
-  return useSyncExternalStore(subscribe, client.revision);
-}

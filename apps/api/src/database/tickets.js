@@ -2,6 +2,7 @@ import {
   createTicketWorkflow,
   guardTicketTransition,
 } from "../domain/ticket-workflow.js";
+import { contextCan } from "../domain/context-access.js";
 import { assertSourceContextActive } from "../domain/accounting-lifecycle.js";
 import {
   registerExistingDocument,
@@ -448,6 +449,14 @@ export class TicketsDatabase extends LeasesDatabase {
     ticket.updated_at = nowIso();
 
     return clone(item);
+  }
+
+  readChatComments(actor, { tenantId, ticketId }) {
+    const visible = this.data.tickets.filter(ticket =>
+      (ticketId ? ticket.id === ticketId : ticket.tenant_id === tenantId) &&
+      contextCan(this, actor, "workspace.read", "tickets", ticket.id));
+    if (!visible.length) return null;
+    return visible.flatMap(ticket => this.listTicketComments(ticket.id, actor)).sort(compareComments);
   }
 
   listTicketComments(ticketId, actor) {

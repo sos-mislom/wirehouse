@@ -16,6 +16,7 @@ export async function loadRows(
     auditLimit = null,
     collections = Object.keys(tables),
     floorplanRead,
+    operationsView = false,
     retainReadingPhotoHistory = false,
   } = {},
 ) {
@@ -46,13 +47,19 @@ export async function loadRows(
   // One round trip; REPEATABLE READ or the write lock gives one consistent view.
   const result = await client.query(
     names
-      .map((name) =>
-        name === "audit_log" && auditLimit !== null
+      .map((name) => {
+        // The operations screen needs the delivery state of each meter, including
+        // its source-specific catalogue id. Other 1C payloads can be large.
+        if (operationsView && name === "exchange_outbox")
+          return `SELECT id, source_id, kind, status,
+                    jsonb_build_object('catalog', jsonb_build_object('externalId', payload #> '{catalog,externalId}')) AS payload
+                  FROM ${relation(name)} WHERE kind = 'meter_registrations' ORDER BY _sequence`;
+        return name === "audit_log" && auditLimit !== null
           ? retainReadingPhotoHistory
             ? `SELECT * FROM (SELECT * FROM (SELECT * FROM ${relation(name)} ORDER BY _sequence DESC LIMIT ${Number(auditLimit)}) recent UNION SELECT * FROM ${relation(name)} WHERE action='reading_photo_corrected' AND entity_type='reading_submissions') retained ORDER BY _sequence`
             : `SELECT * FROM (SELECT * FROM ${relation(name)} ORDER BY _sequence DESC LIMIT ${Number(auditLimit)}) recent ORDER BY _sequence`
-          : `SELECT * FROM ${relation(name)} ORDER BY _sequence`,
-      )
+          : `SELECT * FROM ${relation(name)} ORDER BY _sequence`;
+      })
       .join(";"),
   );
   const results = names.length === 1 ? [result] : result;

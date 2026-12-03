@@ -6,6 +6,8 @@ import {
 import type { QueryClient } from "./query-client";
 import { newRequestTrace, wireApiPath } from "../api/request-trace";
 import { serverConnection } from "../platform/server-connection";
+import { offlineStatus } from "../platform/offline-cache";
+import { accessIdentity, getAccessToken } from "../api/session";
 
 export function connectRealtime({
   token,
@@ -24,6 +26,7 @@ export function connectRealtime({
   const connection = serverConnection.bind(token);
   let stopped = false,
     ws: WebSocket | undefined,
+    authenticatedSocket: WebSocket | undefined,
     cursor: RealtimeCursor | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined,
     handshake: ReturnType<typeof setTimeout> | undefined;
@@ -34,6 +37,14 @@ export function connectRealtime({
     lastResync = 0,
     lastWake = 0,
     acknowledged = Date.now();
+  const tokenExpiry = Date.parse(accessIdentity(token)?.expiresAt ?? "");
+  const canReuseOnRemount = (sessionToken: string) =>
+    !stopped &&
+    sessionToken === token && getAccessToken() === token && Date.now() < tokenExpiry &&
+    ws?.readyState === WebSocket.OPEN && ws === authenticatedSocket &&
+    navigator.onLine !== false && offlineStatus.get() === null &&
+    Date.now() - acknowledged < 60_000;
+  queries.canReuseOnRemount = canReuseOnRemount;
   const accept = (next: RealtimeCursor, full = false) => {
     if (
       !full &&
@@ -108,6 +119,7 @@ export function connectRealtime({
       }
       acknowledged = Date.now();
       if (message.type === "ready") {
+        authenticatedSocket = current;
         connection.ready();
         ready = true;
         attempt = 0;
@@ -181,6 +193,8 @@ export function connectRealtime({
   void check();
   return () => {
     stopped = true;
+    if (queries.canReuseOnRemount === canReuseOnRemount)
+      queries.canReuseOnRemount = undefined;
     connection.stop();
     clearTimeout(retry);
     clearTimeout(handshake);

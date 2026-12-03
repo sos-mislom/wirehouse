@@ -22,10 +22,16 @@ export function floorplanReadFor(pathname, searchParams) {
   return match ? { id: match[1], full: match[2] === "/full" } : undefined;
 }
 export function readCollectionsFor(pathname, searchParams) {
+  if (pathname === "/api/chat/comments" || /^\/api\/tickets\/[a-zA-Z0-9-]+\/comments$/.test(pathname)) return [];
   if (pathname === "/api/handovers/candidates") return access;
   if (pathname === "/api/handovers") return [...access, "handover_inspections", "handover_defects"];
-  if (pathname === "/api/operations" && searchParams?.get("floorplans") === "omit")
-    return [...workspace.filter(name => name !== "floor_plans"), "exchange_outbox"];
+  if (pathname === "/api/operations") return [
+    ...access, "buildings", "entrances", "floors", "equipment_zones", "engineering_systems",
+    "equipment", "service_catalog", "maintenance_plans", "meters", "announcements",
+    "operating_expenses", "external_links", "exchange_outbox", "reading_periods",
+    "reading_submissions", "resource_readings", "audit_log",
+    ...(searchParams?.get("floorplans") === "omit" ? [] : ["floor_plans"]),
+  ];
   if (/^\/api\/floorplans(?:\/[a-zA-Z0-9-]+(?:\/thumbnail\.svg|\/full)?)?$/.test(pathname))
     return [...access, "floor_plans", "equipment", "floors", "entrances", "buildings"];
   if (/^\/api\/integrations\/accounting\/[a-zA-Z0-9-]+\/capabilities$/.test(pathname))
@@ -47,7 +53,7 @@ export function readCollectionsFor(pathname, searchParams) {
     return [...access, "buildings", "entrances", "floors"];
   if (pathname === "/api/accounting")
     return [...access, "account_statements", "external_links"];
-  if (pathname === "/api/operations" || pathname === "/api/readings")
+  if (pathname === "/api/readings")
     return [...workspace, "exchange_outbox"];
   if (pathname === "/api/maintenance")
     return [

@@ -70,6 +70,7 @@ export function parseRealtimeServerMessage(
 // Events contain invalidations only. HTTP remains the sole source of scoped data.
 export function resourcesForPath(path: string): RealtimeResource[] {
   const pathname = path.split("?")[0];
+  if (pathname === "/api/chat/comments" || /^\/api\/tickets\/[^/]+\/comments$/.test(pathname)) return ["workspace", "access"];
   if (pathname === "/api/auth/me") return ["session"];
   if (pathname === "/api/audit") return ["audit"];
   if (pathname === "/api/accounting/exchange") return ["exchange"];

@@ -98,6 +98,7 @@ const knownResponses = {
   "GET /api/tickets": items("Ticket"),
   "GET /api/tickets/{id}": object({ item: ref("Ticket") }),
   "GET /api/tickets/{id}/comments": items("TicketComment"),
+  "GET /api/chat/comments": items("TicketComment"),
   "GET /api/tickets/{id}/attachments": items("TicketAttachment"),
   "GET /api/tickets/{id}/history": items("TicketHistoryEvent"),
   "GET /api/billing/invoices": items("BillingInvoice"),
@@ -417,6 +418,7 @@ export function generateOpenApi(root = projectRoot) {
     ["/api/handovers/candidates", "unitId", true], ["/api/handovers/candidates", "leaseId", true],
   ]) operations.get(`GET ${path}`).operation.parameters.push({ in: "query", name, required, schema: string });
   operations.get("GET /api/operations").operation.parameters.push({ in: "query", name: "floorplans", required: false, schema: { type: "string", enum: ["omit"] } });
+  operations.get("GET /api/chat/comments").operation.parameters.push({ in: "query", name: "tenantId", required: true, schema: string });
   operations.get("GET /api/accounting/operations").operation.parameters.push({
     in: "query",
     name: "sourceId",

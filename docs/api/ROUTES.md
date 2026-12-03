@@ -1,6 +1,6 @@
 # HTTP routes and DTO inventory
 
-Generated with [OpenAPI](openapi.json): 503 operations, 443 paths, 252 canonical operations and 127 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
+Generated with [OpenAPI](openapi.json): 505 operations, 445 paths, 253 canonical operations and 127 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
 
 Versioned `/api/v1/...` and preserved `/api/...` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).
 
@@ -102,6 +102,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/billing/reconciliation` | UserAccessBearer | без DTO тела | TS/handler-проекция | [billing.js](../../apps/api/src/routes/billing.js) |
 | GET | `/api/billing/reconciliation/export` | UserAccessBearer | без DTO тела | файл | [billing.js](../../apps/api/src/routes/billing.js) |
 | GET | `/api/v1/billing/reconciliation/export` | UserAccessBearer | без DTO тела | файл | [billing.js](../../apps/api/src/routes/billing.js) |
+| GET | `/api/chat/comments` | UserAccessBearer | без DTO тела | TS/handler-проекция | [tickets.js](../../apps/api/src/routes/tickets.js) |
+| GET | `/api/v1/chat/comments` | UserAccessBearer | без DTO тела | TS/handler-проекция | [tickets.js](../../apps/api/src/routes/tickets.js) |
 | GET | `/api/checklist-templates` | UserAccessBearer | без DTO тела | TS/handler-проекция | [billing.js](../../apps/api/src/routes/billing.js) |
 | GET | `/api/v1/checklist-templates` | UserAccessBearer | без DTO тела | TS/handler-проекция | [billing.js](../../apps/api/src/routes/billing.js) |
 | GET | `/api/dashboard/overview` | UserAccessBearer | без DTO тела | TS/handler-проекция | [dashboard.js](../../apps/api/src/routes/dashboard.js) |

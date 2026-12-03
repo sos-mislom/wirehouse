@@ -1,14 +1,12 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
-  useLiveBatch,
   useLiveQuery,
-  useQueryClient,
   useRealtimeSession,
 } from "../realtime/RealtimeContext";
 import type { WorkspaceModel } from "./useWorkspaceModel";
 import type { OperationsData } from "../features/operations/shared";
 import { refreshAuthentication } from "../api/session";
-import { chatQueryTickets, chatMessagesFromSnapshots } from "../shared/chat-query-plan";
+import { chatQueryTickets, chatHistoryPath, chatMessagesForTickets } from "../shared/chat-query-plan";
 import { canAccessManagerScreen } from "../shared/manager-screen-access";
 import type {
   Overview,
@@ -46,8 +44,7 @@ function useResult<T>(
 }
 export function useLiveWorkspace(m: WorkspaceModel) {
   const chatFailure = useRef("");
-  const token = m.session?.token,
-    client = useQueryClient();
+  const token = m.session?.token;
   // A remote revoke ends authentication without discarding unsent work. A
   // routine access expiry can renew the same family and reconnect normally.
   useRealtimeSession(token, () => { void refreshAuthentication().catch(() => undefined); });
@@ -197,34 +194,25 @@ export function useLiveWorkspace(m: WorkspaceModel) {
       : (m.isTenant && m.activeWorkspaceSection === "chat") ||
         (m.isWorker && m.activeWorkspaceSection === "service" && m.workerChatVisible)) &&
     (m.isWorker ? m.selectedChatTickets.length > 0 : !!m.selectedChatTenantId);
-  const chatTargets = chatQueryTickets(m.isWorker, m.selectedChatTickets, m.selectedChatTargetTicket);
-  const paths = chatEnabled
-    ? chatTargets.map((t) => `/api/tickets/${t.id}/comments`)
-    : [];
-  const revision = useLiveBatch(token, paths),
-    pathsKey = JSON.stringify(paths);
+  const chatTargets = useMemo(
+    () => chatEnabled ? chatQueryTickets(m.isWorker, m.selectedChatTickets, m.selectedChatTargetTicket) : [],
+    [chatEnabled, m.isWorker, m.selectedChatTickets, m.selectedChatTargetTicket],
+  );
+  const path = chatHistoryPath(chatTargets);
+  const chat = useLiveQuery<{ items: TicketComment[] } | null>(token, path, null, { enabled: !!path });
   useEffect(() => {
-    const reportFailure = (failure: string) => {
-      if (failure === chatFailure.current) return;
-      const previous = chatFailure.current;
+    const failure = chat.error;
+    const previous = chatFailure.current;
+    if (failure !== previous) {
       chatFailure.current = failure;
       if (failure) m.setError(failure);
       else if (previous) m.setError(current => current === previous ? "" : current);
-    };
-    if (!token || !paths.length) {
-      reportFailure("");
-      m.setChatMessages([]);
-      m.setChatBusy(false);
-      return;
     }
-    const snapshots = paths.map((path) =>
-      client.snapshot<{ items: TicketComment[] }>(token, path),
-    );
-    m.setChatBusy(
-      snapshots.every((s) => !s.data) && snapshots.some((s) => s.loading),
-    );
-    const failure = snapshots.find(snapshot => snapshot.error)?.error;
-    reportFailure(failure ?? "");
-    m.setChatMessages(chatMessagesFromSnapshots(chatTargets, snapshots, m.isTenant));
-  }, [token, pathsKey, revision, m.isTenant]);
+  }, [chat.error, m.setError]);
+  useEffect(() => {
+    m.setChatBusy(chat.loading && !chat.hasData);
+  }, [chat.loading, chat.hasData, m.setChatBusy]);
+  useEffect(() => {
+    m.setChatMessages(chatMessagesForTickets(chatTargets, chat.data?.items ?? [], m.isTenant));
+  }, [chatTargets, chat.data, m.isTenant, m.setChatMessages]);
 }

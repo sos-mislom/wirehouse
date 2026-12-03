@@ -26,9 +26,10 @@ export function mergePendingComments(comments: TicketComment[], pending: Pending
 }
 
 export function mergePendingChat(messages: ChatMessage[], pending: PendingComment[], ticketIds: string[]) {
-  const result: (ChatMessage & LocalCommentState)[] = [...messages];
+  const visibleTickets = new Set(ticketIds);
+  const result: (ChatMessage & LocalCommentState)[] = messages.filter(message => visibleTickets.has(message.ticketId));
   const matched = new Set<string>();
-  for (const item of pending.filter((item) => ticketIds.includes(item.comment.ticketId))) {
+  for (const item of pending.filter((item) => visibleTickets.has(item.comment.ticketId))) {
     const exact = result.find((message) => message.id === item.comment.id);
     const queued = item.status === "queued" && result.find((message) =>
       !matched.has(message.id) && !message.id.startsWith("pending-") && message.direction === "outgoing" &&

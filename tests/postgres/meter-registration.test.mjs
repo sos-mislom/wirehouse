@@ -41,7 +41,7 @@ test(
       assert.equal(collections.includes("exchange_inbox"), false);
       assert.equal(collections.includes("auth_challenges"), false);
       await db.requestScope(
-        { readOnly: true, collections, source: "GET " + pathname },
+        { readOnly: true, collections, source: "GET " + pathname, operationsView: pathname === "/api/operations" },
         () => {
           const data =
               pathname === "/api/operations"
@@ -50,12 +50,27 @@ test(
             item = data.meters.find((row) => row.id === meter.id);
           assert.equal(item.integrationStatus, "pending");
           assert.equal(item.sourceId, f.source.id);
+          if (pathname === "/api/operations") {
+            assert.equal(db.data.exchange_outbox[0].payload.catalog.externalId, f.db.data.exchange_outbox[0].payload.catalog.externalId);
+            assert.deepEqual(Object.keys(db.data.exchange_outbox[0].payload), ["catalog"]);
+            assert.ok(!collections.includes("ticket_comments") && !collections.includes("documents"));
+          }
           assert.equal(
             JSON.stringify(data).includes('"accountExternalId"'),
             false,
           );
         },
       );
+    }
+    const actors = [f.admin, f.manager, f.worker, f.db.getTenantPortalUser(f.tenant.id)];
+    for (const includeFloorplans of [true, false]) {
+      const collect = () => actors.map(actor => getOperations(db, actor, { includeFloorplans }));
+      const previous = await db.requestScope({ readOnly: true }, collect);
+      const params = new URLSearchParams(includeFloorplans ? "" : "floorplans=omit");
+      const scoped = await db.requestScope({
+        readOnly: true, operationsView: true, collections: readCollectionsFor("/api/operations", params),
+      }, collect);
+      assert.deepEqual(scoped, previous);
     }
     await db.requestScope({}, () => {
       db.data.exchange_outbox[0].status = "applied";

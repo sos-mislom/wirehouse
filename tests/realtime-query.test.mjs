@@ -56,6 +56,81 @@ const until = async (fn) => {
   assert.fail("Condition timeout");
 };
 
+test("Repeated navigation shares fresh reference reads only across a healthy live session", async (t) => {
+  let live = true;
+  const reads = [];
+  const client = new QueryClient(async (token, path) => {
+    reads.push([token, path]);
+    return reads.length;
+  }, 5);
+  client.canReuseOnRemount = (token) => live && token === "a";
+  t.after(() => client.dispose());
+  const open = async (path, token = "a") => {
+    const stop = client.subscribe(token, path, () => {});
+    await sleep(10);
+    assert.equal(client.snapshot(token, path).loading, false);
+    stop();
+  };
+  // Opening building plans and the floor selector, then documents and personal accounts.
+  for (let i = 0; i < 3; i++) {
+    await open("/api/structure");
+    await open("/api/accounting");
+  }
+  assert.equal(reads.length, 2);
+  client.invalidate("a", ["structure"]);
+  await open("/api/structure");
+  await open("/api/accounting");
+  assert.equal(reads.length, 3);
+  await client.request("a", "/api/accounting", true);
+  assert.equal(reads.length, 4);
+  live = false;
+  await open("/api/accounting");
+  assert.equal(reads.length, 5);
+  await open("/api/accounting", "b");
+  assert.equal(reads.length, 6);
+  client.clearExcept(null);
+  assert.equal(client.snapshot("a", "/api/accounting").data, undefined);
+});
+
+test("The remount window expires from the successful read; rejections and detail queries always revalidate", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  let reads = 0, denied = false;
+  const client = new QueryClient(async () => {
+    reads++;
+    if (denied) throw Object.assign(new Error("Forbidden"), { status: 403 });
+    return { scoped: true };
+  });
+  client.canReuseOnRemount = () => true;
+  t.after(() => client.dispose());
+  const visit = async (path) => {
+    const stop = client.subscribe("a", path, () => {});
+    await sleep(10);
+    stop();
+  };
+  const register = "/api/ticket-types?propertyId=first";
+  await visit(register);
+  t.mock.timers.tick(14_000);
+  await visit(register);
+  assert.equal(reads, 1);
+  t.mock.timers.tick(1_000);
+  denied = true;
+  await visit(register);
+  assert.equal(reads, 2);
+  assert.equal(client.snapshot("a", register).data, undefined);
+  denied = false;
+  await visit(register);
+  assert.equal(reads, 3);
+  await visit("/api/ticket-types?propertyId=second");
+  await visit("/api/tickets/one/comments");
+  await visit("/api/tickets/one/comments");
+  assert.equal(reads, 6);
+  t.mock.timers.setTime(Date.UTC(2026, 11, 3, 23, 59, 59));
+  await visit("/api/accounting");
+  t.mock.timers.tick(1_000);
+  await visit("/api/accounting");
+  assert.equal(reads, 8, "Date-scoped access is rechecked on the new UTC date");
+});
+
 test("Live queries share in-flight reads and coalesce a burst with one follow-up for concurrent commits", async (t) => {
   const responses = [],
     reads = [];

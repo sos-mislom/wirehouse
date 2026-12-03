@@ -233,6 +233,20 @@ export function createTicketsRoutes({
       /^\/api\/tickets\/([a-zA-Z0-9-]+)\/comments$/,
     );
 
+    if (method === "GET" && (ticketCommentsMatch || pathname === "/api/chat/comments")) {
+      const user = requireAuth(request, response);
+      if (!user) return true;
+      const tenantId = url.searchParams.get("tenantId");
+      if (!ticketCommentsMatch && (!tenantId || tenantId.length > 256 || url.searchParams.getAll("tenantId").length !== 1)) {
+        badRequest(response, "Expected one tenantId");
+        return true;
+      }
+      const rows = await db.readChatComments(user, ticketCommentsMatch ? { ticketId: ticketCommentsMatch[1] } : { tenantId });
+      if (!rows) notFound(response);
+      else ok(response, { items: rows.map(normalizeTicketComment) });
+      return true;
+    }
+
     if (ticketCommentsMatch) {
       const user = requireAuth(request, response);
       if (!user) {
@@ -250,15 +264,6 @@ export function createTicketsRoutes({
       const ticket = getTicketForUser(user, ticketId);
       if (!ticket) {
         notFound(response);
-        return true;
-      }
-
-      if (method === "GET") {
-        ok(response, {
-          items: db
-            .listTicketComments(ticketId, user)
-            .map(normalizeTicketComment),
-        });
         return true;
       }
 

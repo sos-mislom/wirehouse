@@ -922,24 +922,49 @@ export function addWorkLog(db, user, ticketId, body) {
   });
 }
 export function getOperations(db, user, { includeFloorplans = true } = {}) {
-  const scope = operationsScope(db, user);
+  // The same unit/property may occur in hundreds of records. Access decisions
+  // belong to this actor and this snapshot only.
+  const properties = new Map(), units = new Map();
+  function scope(id) {
+    if (!properties.has(id)) properties.set(id, canSeeProperty(db, user, id));
+    return properties.get(id);
+  }
+  function canReadUnit(id) {
+    if (!units.has(id)) units.set(id, contextCan(db, user, "workspace.read", "units", id));
+    return units.get(id);
+  }
   const staff = user.role !== "tenant";
   const manager = ["admin", "manager"].includes(user.role);
   const result = {};
   const hierarchy=staff?equipmentHierarchy(db,user):{zones:[],systems:[]};
   result.zones=hierarchy.zones;result.systems=hierarchy.systems;
   for (const [key, collection] of Object.entries(collections)) {
-    if (key === "floorplans" && !includeFloorplans) {
-      result.floorplans = []; continue;
+    if ((!staff && key !== "services" && key !== "news") ||
+        (key === "floorplans" && !includeFloorplans)) {
+      result[key] = [];
+      continue;
     }
     let rows = db.data[collection].filter(
       (r) =>
         scope(r.propertyId) &&
-        (!r.unitId ||
-          contextCan(db, user, "workspace.read", "units", r.unitId)),
+        (!r.unitId || canReadUnit(r.unitId)),
     );
-    if (!staff && !["services", "news"].includes(key)) rows = [];
-    if(key==='equipment')rows=rows.filter((r)=>contextCan(db,user,'workspace.read','equipment',r.id)).map((r)=>({...r,servedUnitIds:db.data.units.filter((u)=>equipmentCoversUnit(db,r,u)&&contextCan(db,user,'workspace.read','units',u.id)).map((u)=>u.id)}));
+    if (key === "equipment") {
+      const visible = rows.filter(r => contextCan(db, user, "workspace.read", "equipment", r.id));
+      const unitsById = new Map(), unitsByProperty = new Map();
+      if (visible.length) {
+        for (const unit of db.data.units) {
+          unitsById.set(unit.id, unit);
+          if (!unitsByProperty.has(unit.property_id)) unitsByProperty.set(unit.property_id, []);
+          unitsByProperty.get(unit.property_id).push(unit);
+        }
+      }
+      rows = visible.map(r => {
+        const unit = unitsById.get(r.unitId);
+        const candidates = r.unitId ? (unit ? [unit] : []) : (unitsByProperty.get(r.propertyId) ?? []);
+        return { ...r, servedUnitIds: candidates.filter(u => equipmentCoversUnit(db, r, u) && canReadUnit(u.id)).map(u => u.id) };
+      });
+    }
     if (key === "expenses")
       rows = rows.filter(
         (r) =>
@@ -976,16 +1001,18 @@ export function getOperations(db, user, { includeFloorplans = true } = {}) {
   // Bind pricing provenance to the accepted historical submission, never to
   // the meter's current mapping (a local meter can be linked to 1C later).
   const readingSources = new Map();
-  const readingPeriods = new Map(db.data.reading_periods.map((period) => [period.id, period]));
   const readingKey = (meterId, propertyId, period, previous, value) =>
     JSON.stringify([meterId, propertyId, period, previous, value]);
-  for (const submission of db.data.reading_submissions) {
-    if (submission.status !== "accepted") continue;
-    const period = readingPeriods.get(submission.periodId);
-    if (!period) continue;
-    const key = readingKey(submission.meterId, period.propertyId, period.startsOn.slice(0, 7), submission.previous, submission.value);
-    // More than one exact candidate cannot establish a unique owner.
-    readingSources.set(key, readingSources.has(key) ? false : Boolean(submission.sourceId));
+  if (staff && db.data.resource_readings.length) {
+    const readingPeriods = new Map(db.data.reading_periods.map(period => [period.id, period]));
+    for (const submission of db.data.reading_submissions) {
+      if (submission.status !== "accepted") continue;
+      const period = readingPeriods.get(submission.periodId);
+      if (!period) continue;
+      const key = readingKey(submission.meterId, period.propertyId, period.startsOn.slice(0, 7), submission.previous, submission.value);
+      // More than one exact candidate cannot establish a unique owner.
+      readingSources.set(key, readingSources.has(key) ? false : Boolean(submission.sourceId));
+    }
   }
   result.readings = staff
     ? db.data.resource_readings
