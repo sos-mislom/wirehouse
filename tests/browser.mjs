@@ -493,8 +493,10 @@ try {
     await page.locator(".plan-canvas").click({ position });
   await page.getByRole("button", { name: "Замкнуть", exact: true }).click();
   const drawingLayer = page.getByRole("combobox", { name: "Слой элемента" });
+  await drawingLayer.waitFor({ state: "visible" });
+  const offeredLayers = await drawingLayer.locator("option").allTextContents();
   for (const layer of ["Проект и оси", "Технический план", "Кадастровое деление", "Пожарные зоны", "Номера помещений", "Функциональные помещения", "Walls"])
-    assert.equal(await drawingLayer.locator("option").filter({ hasText: layer }).count(), 1);
+    assert.ok(offeredLayers.includes(layer), `Missing editor layer ${layer}: ${offeredLayers.join(", ")}`);
   await drawingLayer.selectOption("Пожарные зоны");
   await page
     .getByLabel("Помещение на плане", { exact: true })
