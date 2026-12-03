@@ -20,6 +20,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Verify dependency and license inventory
         run: node scripts/dependency-inventory.mjs --check
+      - name: Exercise the installed desktop, mobile and native-build tooling
+        run: node --test tests/dependency-tooling-compatibility.test.mjs
       - name: Scan all pinned Python dependencies, including Windows-only pins
         run: node scripts/check-python-dependencies.mjs
       - name: Scan API production dependency closure

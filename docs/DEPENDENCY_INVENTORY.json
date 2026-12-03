@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "package-lock.json",
-  "lockSha256": "65a9baa0e425e00e19f5b5dec56e952530a69bbbcc250d2597bec4a2241eb2ca",
+  "lockSha256": "0e536e2fa82bc2a808f8a43fd51d143cb07da0868957e67204f7f9081791ad00",
   "scope": "All third-party npm package installations in the lockfile, including development and optional packages. Native Maven/CocoaPods/OS components and cloud service terms are documented separately in VENDOR_SDK_SERVICES_RU.md.",
   "declarations": [
     {
@@ -213,9 +213,15 @@
       "name": "zod",
       "range": "4.6.7",
       "kind": "dependencies"
+    },
+    {
+      "workspace": "tools/node-gyp-tar",
+      "name": "tar-v8",
+      "range": "npm:tar@8.1.0",
+      "kind": "dependencies"
     }
   ],
-  "packageCount": 537,
+  "packageCount": 535,
   "licenseCounts": {
     "(MIT AND Zlib)": 1,
     "(MIT OR CC0-1.0)": 1,
@@ -226,8 +232,8 @@
     "BSD-2-Clause": 6,
     "BSD-3-Clause": 11,
     "BlueOak-1.0.0": 15,
-    "ISC": 42,
-    "MIT": 387,
+    "ISC": 41,
+    "MIT": 386,
     "MPL-2.0": 12,
     "OFL-1.1": 1,
     "Python-2.0": 1,
@@ -505,6 +511,14 @@
       "name": "@capacitor/cli",
       "version": "7.6.9",
       "license": "MIT",
+      "developmentOnly": true,
+      "optional": false
+    },
+    {
+      "location": "node_modules/@capacitor/cli/node_modules/tar",
+      "name": "tar",
+      "version": "8.1.0",
+      "license": "BlueOak-1.0.0",
       "developmentOnly": true,
       "optional": false
     },
@@ -849,14 +863,6 @@
       "name": "@ionic/utils-terminal",
       "version": "2.3.5",
       "license": "MIT",
-      "developmentOnly": true,
-      "optional": false
-    },
-    {
-      "location": "node_modules/@isaacs/fs-minipass",
-      "name": "@isaacs/fs-minipass",
-      "version": "4.0.1",
-      "license": "ISC",
       "developmentOnly": true,
       "optional": false
     },
@@ -1533,6 +1539,14 @@
       "optional": false
     },
     {
+      "location": "node_modules/app-builder-lib/node_modules/tar",
+      "name": "tar",
+      "version": "8.1.0",
+      "license": "BlueOak-1.0.0",
+      "developmentOnly": true,
+      "optional": false
+    },
+    {
       "location": "node_modules/app-builder-lib/node_modules/which",
       "name": "which",
       "version": "5.0.0",
@@ -1809,14 +1823,6 @@
       "name": "chalk",
       "version": "4.1.2",
       "license": "MIT",
-      "developmentOnly": true,
-      "optional": false
-    },
-    {
-      "location": "node_modules/chownr",
-      "name": "chownr",
-      "version": "3.0.0",
-      "license": "BlueOak-1.0.0",
       "developmentOnly": true,
       "optional": false
     },
@@ -3261,14 +3267,6 @@
       "optional": false
     },
     {
-      "location": "node_modules/minizlib",
-      "name": "minizlib",
-      "version": "3.1.0",
-      "license": "MIT",
-      "developmentOnly": true,
-      "optional": false
-    },
-    {
       "location": "node_modules/mkdirp",
       "name": "mkdirp",
       "version": "0.5.6",
@@ -4141,14 +4139,6 @@
       "optional": false
     },
     {
-      "location": "node_modules/tar",
-      "name": "tar",
-      "version": "7.5.22",
-      "license": "BlueOak-1.0.0",
-      "developmentOnly": true,
-      "optional": false
-    },
-    {
       "location": "node_modules/tar-stream",
       "name": "tar-stream",
       "version": "2.2.0",
@@ -4157,11 +4147,11 @@
       "optional": false
     },
     {
-      "location": "node_modules/tar/node_modules/yallist",
-      "name": "yallist",
-      "version": "5.0.0",
+      "location": "node_modules/tar-v8",
+      "name": "tar",
+      "version": "8.1.0",
       "license": "BlueOak-1.0.0",
-      "developmentOnly": true,
+      "developmentOnly": false,
       "optional": false
     },
     {

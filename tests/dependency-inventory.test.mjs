@@ -13,7 +13,7 @@ test("License inventory is deterministic, includes nested/development SDKs and k
       "": { dependencies: { "@scope/sdk": "1.0.0" } },
       "apps/api": { devDependencies: { tool: "2.0.0" } },
       "node_modules/@scope/sdk": { version: "1.0.0", license: "Apache-2.0" },
-      "node_modules/a/node_modules/tool": { version: "2.0.0", dev: true },
+      "node_modules/a/node_modules/local-alias": { name: "tool", version: "2.0.0", dev: true },
       "node_modules/@warehouse/api": { link: true, resolved: "apps/api" },
     },
   });

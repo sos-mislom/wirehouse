@@ -47,3 +47,60 @@ test('Legacy ASAR callable matcher remains functional and does not receive a mod
   await fs.rm(directory,{recursive:true,force:true});
  }
 });
+
+test("Capacitor and the desktop packager can unpack and create compressed archives", async (t) => {
+  const builderRequire = createRequire(require.resolve("app-builder-lib/package.json"));
+  const { create } = builderRequire("tar");
+  const { extractTemplate } = require("@capacitor/cli/dist/util/template.js");
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "bytrix-archive-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  await fs.writeFile(path.join(directory, "package.json"), "{}");
+  const file = path.join(directory, "app.tgz");
+  await create({ file, gzip: true, portable: true, cwd: directory, prefix: "app" }, ["package.json"]);
+  const target = path.join(directory, "out");
+  await extractTemplate(file, target);
+  assert.equal(await fs.readFile(path.join(target, "app", "package.json"), "utf8"), "{}");
+});
+
+test("node-gyp installs headers from a local file and a streamed download", async (t) => {
+  const { createServer } = await import("node:http");
+  const { createHash } = await import("node:crypto");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const run = promisify(execFile);
+  const { create } = createRequire(require.resolve("app-builder-lib/package.json"))("tar");
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "bytrix-headers-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const version = "24.11.0";
+  const prefix = "node-v" + version;
+  const archive = prefix + "-headers.tar.gz";
+  const file = path.join(directory, archive);
+  const header = "#define BYTRIX_HEADER 1\n";
+  await fs.writeFile(path.join(directory, "node.h"), header);
+  await fs.writeFile(path.join(directory, "sample.txt"), "excluded");
+  await create({ file, cwd: directory, prefix, gzip: true }, ["node.h", "sample.txt"]);
+
+  const library = "win-" + process.arch + "/node.lib";
+  const files = new Map([[archive, await fs.readFile(file)], [library, Buffer.from("library fixture")]]);
+  const sums = [...files].map(([name, bytes]) =>
+    createHash("sha256").update(bytes).digest("hex") + "  " + name
+  ).join("\n");
+  files.set("SHASUMS256.txt", Buffer.from(sums + "\n"));
+  const server = createServer((request, response) => {
+    const bytes = files.get(request.url.replace("/v" + version + "/", ""));
+    response.writeHead(bytes ? 200 : 404);
+    response.end(bytes);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = "http://127.0.0.1:" + server.address().port;
+  const cli = require.resolve("node-gyp/bin/node-gyp.js");
+  for (const mode of ["download", "file"]) {
+    const cache = path.join(directory, mode);
+    const args = [cli, "install", version, "--devdir=" + cache, "--dist-url=" + base, "--noproxy=127.0.0.1"];
+    if (mode === "file") args.push("--tarball=" + file);
+    await run(process.execPath, args, { timeout: 30000 });
+    assert.equal(await fs.readFile(path.join(cache, version, "node.h"), "utf8"), header);
+    await assert.rejects(fs.access(path.join(cache, version, "sample.txt")), { code: "ENOENT" });
+  }
+});

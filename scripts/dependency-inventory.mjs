@@ -34,7 +34,7 @@ export function dependencyInventory(lockText) {
       ([location, row]) => location.includes("node_modules/") && !row.link,
     )
     .map(([location, row]) => {
-      const name = location.slice(location.lastIndexOf("node_modules/") + 13);
+      const name = row.name ?? location.slice(location.lastIndexOf("node_modules/") + 13);
       if (!row.version) throw Error("Dependency version missing: " + location);
       return {
         location,
