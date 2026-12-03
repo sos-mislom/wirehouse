@@ -166,7 +166,7 @@ export function DocumentRegistry({
       <Feedback {...resource} />
       <p>{doc.links.map(linkLabel).join("; ")}</p>
       <p className="field-hint">
-        {doc.source==="one_c" ? "1С" : "Склад Контур"} · Версия {doc.sourceVersion??doc.version??1} · {doc.accessLevel==="staff" ? "Сотрудникам" : "По правам записи"} · {" "}
+        {doc.source==="one_c" ? "1С" : "bytrix"} · Версия {doc.sourceVersion??doc.version??1} · {doc.accessLevel==="staff" ? "Сотрудникам" : "По правам записи"} · {" "}
         {doc.sizeBytes ? `${(doc.sizeBytes / 1024).toFixed(1)} КБ · ` : ""}
         {date(doc.createdAt)}
       </p>
@@ -227,7 +227,7 @@ export function DocumentRegistry({
             rows={resource.data.items.filter(
               (d) => !category || d.category === category,
             )}
-            searchText={(d) => `${d.name} ${d.source==="one_c"?"1С":"Склад Контур"} ${d.version??1} ${d.accessLevel==="staff"?"Сотрудникам":""} ${d.links.map(linkLabel).join(" ")}`}
+            searchText={(d) => `${d.name} ${d.source==="one_c"?"1С":"bytrix"} ${d.version??1} ${d.accessLevel==="staff"?"Сотрудникам":""} ${d.links.map(linkLabel).join(" ")}`}
             selectedId={selected}
             onSelect={(d) => setSelected(d.id)}
             columns={[
@@ -251,7 +251,7 @@ export function DocumentRegistry({
                   d.links.map((l) => <small key={l.id}>{linkLabel(l)}</small>),
               },
               {
-                key:"version",label:"Источник / версия",render:(d)=><span>{d.source==="one_c"?"1С":"Склад Контур"} · {d.version??1}</span>, optional:true,
+                key:"version",label:"Источник / версия",render:(d)=><span>{d.source==="one_c"?"1С":"bytrix"} · {d.version??1}</span>, optional:true,
               },
               {
                 key: "date",

@@ -24,7 +24,7 @@ export function createDocumentsService({}) {
 </head>
 <body>
   <h1>Договор аренды ${escapeHtml(lease.contractNumber)}</h1>
-  <div class="muted">Сформировано системой склад контур</div>
+  <div class="muted">Сформировано системой bytrix</div>
   <table>
     <tr><td>Арендатор</td><td>${escapeHtml(lease.tenantName)}</td></tr>
     <tr><td>Объект</td><td>${escapeHtml(lease.propertyName)}</td></tr>

@@ -45,10 +45,10 @@ export function createDeliveryService({
   };
 
   const buildOtpMessage = (code) =>
-    `Код входа в склад контур: ${code}. Никому не сообщайте код. Он действует 5 минут.`;
+    `Код входа в bytrix: ${code}. Никому не сообщайте код. Он действует 5 минут.`;
 
   const buildPasswordResetMessage = (code) =>
-    `Код восстановления пароля склад контур: ${code}. Если вы не запрашивали сброс, сообщите администратору. Код действует 10 минут.`;
+    `Код восстановления пароля bytrix: ${code}. Если вы не запрашивали сброс, сообщите администратору. Код действует 10 минут.`;
 
   const hashResetCode = ({ userId, code }) =>
     crypto
@@ -560,7 +560,7 @@ export function createDeliveryService({
         run: () =>
           sendEmail({
             to: user.email,
-            subject: "Код восстановления пароля склад контур",
+            subject: "Код восстановления пароля bytrix",
             text: buildPasswordResetMessage(code),
           }),
       });

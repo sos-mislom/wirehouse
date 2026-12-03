@@ -22,7 +22,7 @@ export async function buildReportFile({title,columns,rows,format}){
  const fileName=title.replace(/[\\/:*?"<>|]/g,'_')+'.'+format;
  if(format==='csv')return{fileName,mimeType:'text/csv; charset=utf-8',content:Buffer.from('\uFEFF'+[columns.map(col=>csvCell(col.label)).join(';'),...values.map(row=>row.map(csvCell).join(';'))].join('\r\n')+'\r\n','utf8')};
  if(format!=='xlsx')throw fail('Выберите формат файла');
- const book=new ExcelJS.Workbook();book.creator='Склад Контур';const sheet=book.addWorksheet('Данные');
+ const book=new ExcelJS.Workbook();book.creator='bytrix';const sheet=book.addWorksheet('Данные');
  sheet.columns=columns.map(col=>({header:col.label,key:col.key,width:Math.min(40,Math.max(14,col.label.length+2))}));
  for(const row of values){const added=sheet.addRow(row);row.forEach((value,index)=>{if(value instanceof Date)added.getCell(index+1).numFmt='dd.mm.yyyy hh:mm" UTC"';});}
  sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];sheet.autoFilter={from:{row:1,column:1},to:{row:sheet.rowCount,column:columns.length}};

@@ -318,7 +318,7 @@ export function createExportsService({
       {
         name: "Invoice",
         rows: [
-          excelRow(["sklad kontur invoice"], "Title"),
+          excelRow(["bytrix invoice"], "Title"),
           excelRow(["Field", "Value"], "Header"),
           excelRow(["Period", invoice.period]),
           excelRow(["Tenant", invoice.tenantName ?? ""]),
@@ -411,7 +411,7 @@ export function createExportsService({
       {
         name: "Act",
         rows: [
-          excelRow(["sklad kontur closing act"], "Title"),
+          excelRow(["bytrix closing act"], "Title"),
           excelRow(["Field", "Value"], "Header"),
           excelRow(["Act period", invoice.period]),
           excelRow(["Tenant", invoice.tenantName ?? ""]),
@@ -678,7 +678,7 @@ export function createExportsService({
       {
         name: "Summary",
         rows: [
-          excelRow(["sklad kontur billing reconciliation"], "Title"),
+          excelRow(["bytrix billing reconciliation"], "Title"),
           excelRow(["Metric", "Value"], "Header"),
           excelRow(["Invoices", reconciliation.summary.invoices]),
           excelRow(["Billed", reconciliation.summary.billed]),
