@@ -8,7 +8,7 @@ test('HTTP/SQL keep handover facts, document pins and in-app receipts scoped to 
  if(!process.env.TEST_POSTGRES_URL)return t.skip('TEST_POSTGRES_URL is required');
  const f=handoverFixture(t), photo=f.photo(), act=f.act();
  const otherTenant={...f.tenant,id:crypto.randomUUID(),name:'Other organisation',inn:'9876543210'};
- const otherLease={...f.lease,id:crypto.randomUUID(),tenant_id:otherTenant.id,contract_number:'OTHER-LEASE'};
+ const otherLease={...f.lease,id:crypto.randomUUID(),tenant_id:otherTenant.id,contract_number:'OTHER-LEASE',stage:'terminated'};
  f.db.data.tenants.push(otherTenant);f.db.data.leases.push(otherLease);
  const {call,pg}=await startBusinessHttp(t,f);
  const body=()=>({requestId:crypto.randomUUID(),unitId:f.unit.id,leaseId:f.lease.id,title:'Room handover',plannedAt:new Date(Date.now()+3600000).toISOString(),participantIds:[f.manager.id,f.tenantUser.id,f.worker.id],checklist:[{label:'Wall condition',required:true}]});
