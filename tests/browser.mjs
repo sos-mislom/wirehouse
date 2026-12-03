@@ -1707,7 +1707,8 @@ try {
       });
     }
   }
-  await page.route("**/api/accounting", async (route) => {
+  const accountingUrl = /\/api\/(?:v1\/)?accounting$/;
+  await page.route(accountingUrl, async (route) => {
     const response = await route.fetch();
     const data = await response.json();
     await route.fulfill({
@@ -1725,6 +1726,9 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await navigateManager("Платежи");
   await page.getByRole("tab", { name: "Лицевые счета", exact: true }).click();
+  // The synthetic list changes only the intercepted HTTP response. Start with a
+  // cold page so a valid register cached by the preceding navigation cannot mask it.
+  await Promise.all([page.waitForResponse(accountingUrl), page.reload()]);
   const denseRegister = page.getByRole("region", {
     name: "Лицевые счета",
     exact: true,
@@ -1766,7 +1770,7 @@ try {
       `Paginated long lists fit ${width}`,
     );
   }
-  await page.unroute("**/api/accounting");
+  await page.unroute(accountingUrl);
   // The person accepting work can inspect both stages, including after closure.
   const proofTicketResponse = await page.request.post(
     "http://127.0.0.1:3001/api/tickets",
