@@ -46,13 +46,26 @@ const migrations = [
   '039-audit-snapshot-indexes.sql',
 ];
 
-async function sources() {
+export async function readMigrationSources(
+  directory = new URL("./migrations/", import.meta.url),
+) {
+  const files = (await fs.readdir(directory))
+    .filter((name) => /\.sql$/i.test(name))
+    .sort();
+  const unexpected = files.filter((name) => !migrations.includes(name));
+  if (unexpected.length)
+    throw new Error(`Unregistered migration files: ${unexpected.join(", ")}`);
+  const missing = migrations.filter((name) => !files.includes(name));
+  if (missing.length)
+    throw new Error(`Missing registered migration files: ${missing.join(", ")}`);
+  const versionsInOrder = migrations.every((name, index) =>
+    name.startsWith(String(index + 1).padStart(3, "0") + "-"),
+  );
+  if (!versionsInOrder || !isDeepStrictEqual(files, migrations))
+    throw new Error("Migration versions must be unique, consecutive and in order");
   return Promise.all(
     migrations.map(async (name) => {
-      const sql = await fs.readFile(
-        new URL(`./migrations/${name}`, import.meta.url),
-        "utf8",
-      );
+      const sql = await fs.readFile(new URL(name, directory), "utf8");
       return {
         name,
         sql,
@@ -63,7 +76,7 @@ async function sources() {
 }
 
 export async function assertMigrated(client) {
-  const expected = await sources();
+  const expected = await readMigrationSources();
   const { rows } = await client.query(
     "SELECT name, checksum FROM warehouse.schema_migrations ORDER BY name",
   );
@@ -153,7 +166,7 @@ export async function migrate(pool) {
         "SELECT name, checksum FROM warehouse.schema_migrations ORDER BY name",
       )
     ).rows;
-    const expected = await sources();
+    const expected = await readMigrationSources();
     let schemaChanged = false;
     for (const row of applied)
       if (

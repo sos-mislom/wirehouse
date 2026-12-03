@@ -1,0 +1,18 @@
+# Укажите адрес своего стенда и токен пользователя в локальном окружении HTTP-клиента.
+@baseUrl = http://localhost:3001
+
+### Получить описание API для импорта в HTTP-клиент
+GET {{baseUrl}}/api/openapi.json
+Accept: application/json
+
+### Получить только заголовки спецификации, включая ETag
+HEAD {{baseUrl}}/api/openapi.json
+
+### Получить объекты, доступные пользователю
+GET {{baseUrl}}/api/v1/properties
+Authorization: Bearer {{accessToken}}
+X-Trace-ID: 7adf77a1f68442b383429be2a856e6da
+
+### Проверить обработку неизвестной версии. Ожидается 404 и API_VERSION_UNSUPPORTED
+GET {{baseUrl}}/api/v2/properties
+Authorization: Bearer {{accessToken}}
