@@ -146,5 +146,56 @@
       "zipSha256": "b7465a118911f19391474cdcbb838b6094454da58ea94688fadf17e1747daa6b",
       "zipSizeBytes": 98120
     }
+  },
+  "nativePdfDelivery": [
+    {
+      "nativeForm": "rental_invoice",
+      "category": "invoice",
+      "sizeBytes": 73249,
+      "sha256": "a28b4b062c72c41cb4a294c558cc8b921ddbcfe4ce4d09a6174fbf55b04ae9a3",
+      "sourceAndVersionMatched": true,
+      "identicalBytesReturned": true,
+      "duplicateKeptDocumentId": true,
+      "outOfScopeWorkerHttpStatus": 403
+    },
+    {
+      "nativeForm": "rental_price_protocol",
+      "category": "contract",
+      "sizeBytes": 44016,
+      "sha256": "b8c441a4ddc8e8b1c4bd66d02a7f47d69086b709d4f9d5db735e0c5d5a9ef906",
+      "sourceAndVersionMatched": true,
+      "identicalBytesReturned": true,
+      "duplicateKeptDocumentId": true,
+      "outOfScopeWorkerHttpStatus": 403
+    },
+    {
+      "nativeForm": "rental_accrual_act",
+      "category": "act",
+      "sizeBytes": 67164,
+      "sha256": "020f0034a7fdf18f2670f96a3734bfc83bc9faa9a02b506e60ecabe069c2546e",
+      "sourceAndVersionMatched": true,
+      "identicalBytesReturned": true,
+      "duplicateKeptDocumentId": true,
+      "outOfScopeWorkerHttpStatus": 403
+    }
+  ],
+  "serviceAuthentication": {
+    "workingInfobase": {
+      "configuredSources": 2,
+      "configuredSourcesWithSeparateProtectedBspRecord": 2,
+      "storageDimension": "Владелец",
+      "storageResource": "Данные",
+      "secretValuesRead": false
+    },
+    "workingApi": {
+      "totalSources": 3,
+      "sourcesWithNonemptyHash": 3,
+      "distinctNonemptyHashes": 3,
+      "sourcesWithSha256Hex": 3,
+      "activeSources": 3,
+      "activeSourcesWithNonemptyHash": 3,
+      "activeDistinctNonemptyHashes": 3,
+      "activeSourcesWithSha256Hex": 3
+    }
   }
 }
