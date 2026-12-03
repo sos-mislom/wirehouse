@@ -4,7 +4,7 @@ import WebKit
 
 extension WarehouseBridgeViewController {
     @MainActor func runKeychainSmokeProbe() {
-        guard let id = ProcessInfo.processInfo.environment["BYTRIX_KEYCHAIN_PROBE"],
+        guard #available(iOS 15.0, *), let id = ProcessInfo.processInfo.environment["BYTRIX_KEYCHAIN_PROBE"],
               UUID(uuidString: id) != nil, let web = webView,
               let bundle = Bundle.main.bundleIdentifier else { return }
         let query: [String: Any] = [
