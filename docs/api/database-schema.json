@@ -2348,6 +2348,436 @@
       "businessSnapshot": true
     },
     {
+      "name": "handover_defects",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "inspection_id",
+          "sql": "inspection_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "title",
+          "sql": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "description",
+          "sql": "description",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "checklist_item_id",
+          "sql": "checklist_item_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "responsible_id",
+          "sql": "responsible_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "ticket_id",
+          "sql": "ticket_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "request_id",
+          "sql": "request_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "request_hash",
+          "sql": "request_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "due_at",
+          "sql": "due_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "resolved_at",
+          "sql": "resolved_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "resolved_by",
+          "sql": "resolved_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "verified_at",
+          "sql": "verified_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "verified_by",
+          "sql": "verified_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "036-handover.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "handover_documents",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "inspection_id",
+          "sql": "inspection_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "defect_id",
+          "sql": "defect_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "document_id",
+          "sql": "document_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "document_version",
+          "sql": "document_version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "purpose",
+          "sql": "purpose",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "snapshot",
+          "sql": "snapshot",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "linked_by",
+          "sql": "linked_by",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "036-handover.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "handover_events",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "inspection_id",
+          "sql": "inspection_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "defect_id",
+          "sql": "defect_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "actor_id",
+          "sql": "actor_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "actor_name",
+          "sql": "actor_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "type",
+          "sql": "type",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "sql": "reason",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "revision",
+          "sql": "revision",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "changes",
+          "sql": "changes",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "occurred_at",
+          "sql": "occurred_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "036-handover.sql",
+      "businessSnapshot": true
+    },
+    {
+      "name": "handover_inspections",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "property_id",
+          "sql": "property_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit_id",
+          "sql": "unit_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "lease_id",
+          "sql": "lease_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "title",
+          "sql": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "sql": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_by",
+          "sql": "created_by",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "request_id",
+          "sql": "request_id",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "request_hash",
+          "sql": "request_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "revision",
+          "sql": "revision",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "participant_ids",
+          "sql": "participant_ids",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "checklist",
+          "sql": "checklist",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "act_snapshot",
+          "sql": "act_snapshot",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "planned_at",
+          "sql": "planned_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "inspected_at",
+          "sql": "inspected_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "corrected_at",
+          "sql": "corrected_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "signed_at",
+          "sql": "signed_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "signed_by",
+          "sql": "signed_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "keys_transferred_at",
+          "sql": "keys_transferred_at",
+          "type": "timestamptz",
+          "required": false
+        },
+        {
+          "name": "keys_transferred_by",
+          "sql": "keys_transferred_by",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "keys_comment",
+          "sql": "keys_comment",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "sql": "created_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "sql": "updated_at",
+          "type": "timestamptz",
+          "required": true
+        },
+        {
+          "name": "_sequence",
+          "sql": "_sequence",
+          "type": "bigint",
+          "required": true
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "createdIn": "036-handover.sql",
+      "businessSnapshot": true
+    },
+    {
       "name": "idempotency_keys",
       "columns": [
         {
@@ -4036,6 +4466,24 @@
           "sql": "_sequence",
           "type": "bigint",
           "required": true
+        },
+        {
+          "name": "service_id",
+          "sql": "service_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "cost_article",
+          "sql": "cost_article",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "period",
+          "sql": "period",
+          "type": "text",
+          "required": false
         }
       ],
       "key": [
@@ -4976,6 +5424,24 @@
           "sql": "_sequence",
           "type": "bigint",
           "required": true
+        },
+        {
+          "name": "code",
+          "sql": "code",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "parent_id",
+          "sql": "parent_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "unit",
+          "sql": "unit",
+          "type": "text",
+          "required": false
         }
       ],
       "key": [
@@ -7549,6 +8015,18 @@
       ]
     },
     {
+      "from": "operating_expenses",
+      "columns": [
+        "service_id",
+        "property_id"
+      ],
+      "to": "service_catalog",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
       "from": "otp_bindings",
       "columns": [
         "tenant_id"
@@ -7816,6 +8294,18 @@
       "to": "users",
       "targetColumns": [
         "id"
+      ]
+    },
+    {
+      "from": "service_catalog",
+      "columns": [
+        "parent_id",
+        "property_id"
+      ],
+      "to": "service_catalog",
+      "targetColumns": [
+        "id",
+        "property_id"
       ]
     },
     {
@@ -8417,6 +8907,14 @@
     {
       "name": "034-integration-operations.sql",
       "sha256": "fc2de7c37303b150e94ca5830a71300655b605fd74dece13a0d055e7b2a87a5f"
+    },
+    {
+      "name": "035-service-analytics.sql",
+      "sha256": "fecf4e4a66da9aebb58c384b3011421392c6bb2a00d40f05079f34789e9b49ea"
+    },
+    {
+      "name": "036-handover.sql",
+      "sha256": "69b313385b6b6cba12afb26d3081ff106a7e99ce8b30eeea5c9046835f1448f4"
     }
   ]
 }

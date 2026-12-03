@@ -1,0 +1,36 @@
+import { parseJsonBody } from "../http/body.js";
+import { handoversWorkspace, handoverDetails, createHandover, updateHandover, answerHandoverChecklist, transitionHandover, createHandoverDefect, updateHandoverDefect, transitionHandoverDefect, notifyHandover } from "../domain/handover.js";
+
+export function createHandoverRoutes({ db, requireAuth, ok, json, dispatchNotification }) {
+  return async (request, response, url) => {
+    if (!/^\/api\/handovers(?:\/|$)/.test(url.pathname)) return false;
+    const actor = requireAuth(request, response); if (!actor) return true;
+    try {
+      const path = url.pathname, method = request.method;
+      const match = path.match(/^\/api\/handovers\/([a-zA-Z0-9-]+)(?:\/(checklist|transitions|defects)(?:\/([a-zA-Z0-9-]+)(?:\/(transitions))?)?)?$/);
+      if (path === "/api/handovers" && method === "GET") ok(response, handoversWorkspace(db, actor, Object.fromEntries(url.searchParams)));
+      else if (path === "/api/handovers" && method === "POST") {
+        const item = createHandover(db, actor, await parseJsonBody(request));
+        await notifyHandover(db, actor, item, dispatchNotification); ok(response, { item });
+      } else if (match && !match[2] && method === "GET") ok(response, { item: handoverDetails(db, actor, match[1]) });
+      else if (match && !match[2] && method === "PUT") {
+        const item = updateHandover(db, actor, match[1], await parseJsonBody(request));
+        await notifyHandover(db, actor, item, dispatchNotification); ok(response, { item });
+      } else if (match && match[2] === "checklist" && !match[3] && method === "PUT")
+        ok(response, { item: answerHandoverChecklist(db, actor, match[1], await parseJsonBody(request)) });
+      else if (match && match[2] === "transitions" && !match[3] && method === "POST") {
+        const item = transitionHandover(db, actor, match[1], await parseJsonBody(request));
+        await notifyHandover(db, actor, item, dispatchNotification); ok(response, { item });
+      } else if (match && match[2] === "defects" && !match[3] && method === "POST")
+        ok(response, { item: createHandoverDefect(db, actor, match[1], await parseJsonBody(request)) });
+      else if (match && match[2] === "defects" && match[3] && !match[4] && method === "PUT")
+        ok(response, { item: updateHandoverDefect(db, actor, match[1], match[3], await parseJsonBody(request)) });
+      else if (match && match[2] === "defects" && match[3] && match[4] === "transitions" && method === "POST")
+        ok(response, { item: transitionHandoverDefect(db, actor, match[1], match[3], await parseJsonBody(request)) });
+      else json(response, 404, { error: "Маршрут осмотра не найден", code: "NOT_FOUND" });
+    } catch (error) {
+      json(response, error.status ?? 400, { error: error.message, code: error.code ?? "INVALID_REQUEST", ...(error.fields ? { fields: error.fields } : {}) });
+    }
+    return true;
+  };
+}

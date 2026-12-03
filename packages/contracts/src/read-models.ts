@@ -107,6 +107,8 @@ export type Ticket = {
     id: string;
     description: string;
     hours: number;
+    serviceId?: string | null;
+    rateServiceId?: string | null;
     materialCost?: number;
     cost?: number;
     createdByName: string;

@@ -2,7 +2,7 @@
 
 Сгенерировано `node scripts/generate-openapi.mjs` из **зарегистрированных** SQL-миграций и текущего отображения бизнес-таблиц. Это схема исходников данного выпуска, а не утверждение о применённых миграциях production. Данные, контакты, хеши паролей и значения секретов не читаются.
 
-82 таблиц; 67 входят в бизнес-проекцию; 177 внешних ключей; 34 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
+86 таблиц; 71 входят в бизнес-проекцию; 179 внешних ключей; 36 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
 
 SQL-only таблицы сессий, refresh-хешей, устройств push и командных квитанций не входят в общий business snapshot. Приватные authentication receipts содержат ciphertext; refresh-токены — только хеши.
 
@@ -419,6 +419,9 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     bigint _sequence
+    text service_id FK
+    text cost_article
+    text period
   }
   service_acts {
     text id PK
@@ -448,6 +451,9 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     bigint _sequence
+    text code
+    text parent_id FK
+    text unit
   }
   service_teams {
     bigint _sequence
@@ -662,11 +668,13 @@ erDiagram
   properties ||--o{ materials : "property_id"
   users |o--o{ operating_expenses : "created_by"
   properties ||--o{ operating_expenses : "property_id"
+  service_catalog |o--o{ operating_expenses : "service_id + property_id"
   estimates ||--o{ service_acts : "estimate_id"
   users |o--o{ service_acts : "issued_by"
   properties ||--o{ service_acts : "property_id"
   tickets ||--o{ service_acts : "ticket_id"
   users |o--o{ service_catalog : "created_by"
+  service_catalog |o--o{ service_catalog : "parent_id + property_id"
   properties ||--o{ service_catalog : "property_id"
   properties ||--o{ service_teams : "property_id"
   tickets ||--o{ ticket_attachments : "ticket_id"
@@ -1085,6 +1093,79 @@ erDiagram
     text source_payload_hash
     date issued_on
   }
+  handover_defects {
+    text id PK
+    text inspection_id
+    text title
+    text description
+    text checklist_item_id
+    text status
+    text responsible_id
+    text ticket_id
+    text created_by
+    text request_id
+    text request_hash
+    timestamptz due_at
+    timestamptz resolved_at
+    text resolved_by
+    timestamptz verified_at
+    text verified_by
+    timestamptz created_at
+    timestamptz updated_at
+    bigint _sequence
+  }
+  handover_documents {
+    text id PK
+    text inspection_id
+    text defect_id
+    text document_id
+    integer document_version
+    text purpose
+    jsonb snapshot
+    text linked_by
+    timestamptz created_at
+    bigint _sequence
+  }
+  handover_events {
+    text id PK
+    text inspection_id
+    text defect_id
+    text actor_id
+    text actor_name
+    text type
+    text reason
+    integer revision
+    jsonb changes
+    timestamptz occurred_at
+    timestamptz created_at
+    bigint _sequence
+  }
+  handover_inspections {
+    text id PK
+    text property_id
+    text unit_id
+    text lease_id
+    text title
+    text status
+    text created_by
+    text request_id
+    text request_hash
+    integer revision
+    jsonb participant_ids
+    jsonb checklist
+    jsonb act_snapshot
+    timestamptz planned_at
+    timestamptz inspected_at
+    timestamptz corrected_at
+    timestamptz signed_at
+    text signed_by
+    timestamptz keys_transferred_at
+    text keys_transferred_by
+    text keys_comment
+    timestamptz created_at
+    timestamptz updated_at
+    bigint _sequence
+  }
   idempotency_keys {
     text scope PK
     text key PK
@@ -1422,5 +1503,7 @@ erDiagram
 | 032-background-jobs.sql | e0c1e50330164b831f19a30d4c295635798c2fb9fce62504a3309a69eccad5fb |
 | 033-indexed-search.sql | d014a3db4a469b6fbcc1a43c94c51742975cd84d18803ba3aaade478c02cadd3 |
 | 034-integration-operations.sql | fc2de7c37303b150e94ca5830a71300655b605fd74dece13a0d055e7b2a87a5f |
+| 035-service-analytics.sql | fecf4e4a66da9aebb58c384b3011421392c6bb2a00d40f05079f34789e9b49ea |
+| 036-handover.sql | 69b313385b6b6cba12afb26d3081ff106a7e99ce8b30eeea5c9046835f1448f4 |
 
 Текущие типы бизнес-колонок: `apps/api/src/persistence/schema.js` и `business-schema.js`. Физические SQL-only колонки и связи: зарегистрированные файлы из `migrate.js`. Артефакт полного машинного описания: [database-schema.json](api/database-schema.json).

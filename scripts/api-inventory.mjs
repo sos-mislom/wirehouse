@@ -324,6 +324,8 @@ export const supplementaryOperations = [
   ["billing", "GET", "/api/meter-readings"],
   ["billing", "GET", "/api/checklist-templates"],
   ["operations", "GET", "/api/operations"],
+  ["handover", "GET", "/api/handovers"],
+  ["handover", "GET", "/api/handovers/{id}"],
   ["platform", "GET", "/api/audit"],
   ["platform", "GET", "/api/structure"],
   ["platform", "GET", "/api/maintenance"],

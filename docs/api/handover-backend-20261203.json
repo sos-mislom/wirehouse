@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-03",
+  "criteria": ["HND-001", "HND-002", "HND-003", "HND-004", "HND-005", "HND-006", "HND-007", "HND-008"],
+  "scope": "Server foundations and API only. No application screens or real signing service are added.",
+  "api": "/api/handovers",
+  "capabilities": ["Plan with existing unit and exact lease", "Participants and a versioned checklist snapshot", "Defects, photo references, responsible users and deadlines", "Link an already-authorized ordinary ticket for the same unit and lease", "Resolve, reopen and verify without removing the original defect", "Explicit workflow transitions with CAS and append-only history", "Pin an existing accessible act/document version with its source", "Record manager-entered signing and key-transfer facts", "In-app schedule/readiness receipts with current-access rechecks and no external push jobs"],
+  "states": ["planned", "inspected", "defects", "corrected", "act_signed", "keys_transferred"],
+  "authorization": "Write uses existing manager/admin portfolio.write. Read requires both unit and exact lease access; worker/tenant also require explicit participation. Document ACL remains independent.",
+  "storage": "Migration 036 adds separate operational tables. New inspection history and document pins are immutable; no legal primary document or accounting posting is generated.",
+  "tests": ["tests/handover.test.mjs", "tests/postgres/handover.test.mjs"],
+  "remaining": ["Client screens and native/device demonstration", "Automatic creation of a defect ticket: this first scope links one created by the existing ticket API", "Approved act template or a real document received from 1C", "Electronic signature validation is not implemented; stored facts are not a digital signature", "Full acceptance of each checklist row still requires its applicable client/integration scenario"]
+}

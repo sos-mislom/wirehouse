@@ -14,6 +14,7 @@ import {validateMeterValue,meterConsumption} from "./domain/meter-specifications
 import { meterReadingBaseline } from "./domain/meter-baseline.js";
 import { canReadAnnouncement, validateAnnouncementFilters } from './domain/announcements.js';
 import {equipmentHierarchy,equipmentCoversUnit,resolveEquipmentLocation} from './domain/equipment-hierarchy.js';
+import { serviceAnalytics, expenseAnalytics, workLogAnalytics } from './domain/service-analytics.js';
 import {
   permissionsFor,
   rolePermissions,
@@ -535,6 +536,7 @@ export function saveOperation(db, user, kind, recordId, body) {
   }
   if (kind === "services") {
     Object.assign(record, {
+      ...serviceAnalytics(db, propertyId, record.id, input, existing),
       paid: input.paid === true,
       hourlyRate: requireNumber(input.hourlyRate ?? 0, "Тариф"),
       basePrice: requireNumber(input.basePrice ?? 0, "Базовая стоимость"),
@@ -732,6 +734,7 @@ export function saveOperation(db, user, kind, recordId, body) {
   }
   if (kind === "expenses")
     Object.assign(record, {
+      ...expenseAnalytics(db, propertyId, input),
       amount: requireNumber(input.amount, "Сумма", 0.01),
       date: requireDate(input.date, "Дата"),
       category: text(input.category || "Эксплуатация", "Категория"),
@@ -891,11 +894,13 @@ export function addWorkLog(db, user, ticketId, body) {
   if (!isOpenTicket(ticket.status))
     throw new Error("Учёт работ закрыт: сначала возобновите заявку");
   const service = db.getById("service_catalog", ticket.service_id);
+  const analytics = workLogAnalytics(db, ticket, body);
   const hours = requireNumber(body.hours ?? 0, "Часы", 0, 744);
   const materialCost = requireNumber(body.materialCost ?? 0, "Стоимость ТМЦ");
   const record = {
     id: id(),
     description: text(body.description, "Работа / ТМЦ", true),
+    ...analytics,
     hours,
     hourlyRate: service?.hourlyRate ?? 0,
     materialCost,

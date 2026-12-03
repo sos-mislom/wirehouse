@@ -39,6 +39,8 @@ const migrations = [
   '032-background-jobs.sql',
   '033-indexed-search.sql',
   '034-integration-operations.sql',
+  '035-service-analytics.sql',
+  '036-handover.sql',
 ];
 
 async function sources() {

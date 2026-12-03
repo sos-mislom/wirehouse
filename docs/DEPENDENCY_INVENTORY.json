@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "package-lock.json",
-  "lockSha256": "f9b26dfd6e630ca566c11369c353083b3ab83987b83141da245133d3abca3eaa",
+  "lockSha256": "6dece8126353cc6e5042af29896dd83a461ce599cbffb2edd2856c82ab8b45b9",
   "scope": "All third-party npm package installations in the lockfile, including development and optional packages. Native Maven/CocoaPods/OS components and cloud service terms are documented separately in VENDOR_SDK_SERVICES_RU.md.",
   "declarations": [
     {
@@ -209,7 +209,7 @@
       "kind": "dependencies"
     }
   ],
-  "packageCount": 529,
+  "packageCount": 526,
   "licenseCounts": {
     "(MIT AND Zlib)": 1,
     "(MIT OR CC0-1.0)": 1,
@@ -220,8 +220,8 @@
     "BSD-2-Clause": 6,
     "BSD-3-Clause": 11,
     "BlueOak-1.0.0": 15,
-    "ISC": 43,
-    "MIT": 378,
+    "ISC": 42,
+    "MIT": 376,
     "MPL-2.0": 12,
     "OFL-1.1": 1,
     "Python-2.0": 1,
@@ -699,30 +699,6 @@
       "name": "@electron/universal",
       "version": "2.0.3",
       "license": "MIT",
-      "developmentOnly": true,
-      "optional": false
-    },
-    {
-      "location": "node_modules/@electron/universal/node_modules/balanced-match",
-      "name": "balanced-match",
-      "version": "1.0.2",
-      "license": "MIT",
-      "developmentOnly": true,
-      "optional": false
-    },
-    {
-      "location": "node_modules/@electron/universal/node_modules/brace-expansion",
-      "name": "brace-expansion",
-      "version": "2.1.7",
-      "license": "MIT",
-      "developmentOnly": true,
-      "optional": false
-    },
-    {
-      "location": "node_modules/@electron/universal/node_modules/minimatch",
-      "name": "minimatch",
-      "version": "9.0.9",
-      "license": "ISC",
       "developmentOnly": true,
       "optional": false
     },
@@ -3209,7 +3185,7 @@
     {
       "location": "node_modules/minimatch",
       "name": "minimatch",
-      "version": "10.2.5",
+      "version": "11.0.8",
       "license": "BlueOak-1.0.0",
       "developmentOnly": true,
       "optional": false

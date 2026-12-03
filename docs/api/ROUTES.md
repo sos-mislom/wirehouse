@@ -1,6 +1,6 @@
 # HTTP routes and DTO inventory
 
-Generated with [OpenAPI](openapi.json): 469 operations, 413 paths, 235 canonical operations and 118 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
+Generated with [OpenAPI](openapi.json): 487 operations, 427 paths, 244 canonical operations and 125 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
 
 Versioned `/api/v1/...` and preserved `/api/...` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).
 
@@ -132,6 +132,14 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/equipment-hierarchy` | UserAccessBearer | без DTO тела | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
 | GET | `/api/exports/{id}` | UserAccessBearer | без DTO тела | файл | [exports.js](../../apps/api/src/routes/exports.js) |
 | GET | `/api/v1/exports/{id}` | UserAccessBearer | без DTO тела | файл | [exports.js](../../apps/api/src/routes/exports.js) |
+| GET | `/api/handovers` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/handovers` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| GET | `/api/v1/handovers` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/v1/handovers` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| GET | `/api/handovers/{id}` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| PUT | `/api/handovers/{id}` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| GET | `/api/v1/handovers/{id}` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| PUT | `/api/v1/handovers/{id}` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | GET | `/api/import-approvals` | UserAccessBearer | без DTO тела | TS/handler-проекция | [imports.js](../../apps/api/src/routes/imports.js) |
 | GET | `/api/v1/import-approvals` | UserAccessBearer | без DTO тела | TS/handler-проекция | [imports.js](../../apps/api/src/routes/imports.js) |
 | GET | `/api/import-batches` | UserAccessBearer | без DTO тела | TS/handler-проекция | [imports.js](../../apps/api/src/routes/imports.js) |
@@ -335,6 +343,12 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/estimates/{id}/reject` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/estimates/{id}/submit` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | POST | `/api/v1/estimates/{id}/submit` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
+| POST | `/api/handovers/{id}/defects` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/v1/handovers/{id}/defects` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/handovers/{id}/defects/{id2}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/v1/handovers/{id}/defects/{id2}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/handovers/{id}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/v1/handovers/{id}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | POST | `/api/import-approvals/{id}/approve` | UserAccessBearer | без DTO тела | открытый JSON | [imports.js](../../apps/api/src/routes/imports.js) |
 | POST | `/api/v1/import-approvals/{id}/approve` | UserAccessBearer | без DTO тела | открытый JSON | [imports.js](../../apps/api/src/routes/imports.js) |
 | POST | `/api/import-approvals/{id}/reject` | UserAccessBearer | без DTO тела | открытый JSON | [imports.js](../../apps/api/src/routes/imports.js) |
@@ -449,6 +463,10 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | PUT | `/api/v1/accounting/sources/{id}` | UserAccessBearer | strict Zod | открытый JSON | [accounting.js](../../apps/api/src/routes/accounting.js) |
 | PUT | `/api/estimates/{id}` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
 | PUT | `/api/v1/estimates/{id}` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |
+| PUT | `/api/handovers/{id}/checklist` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| PUT | `/api/v1/handovers/{id}/checklist` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| PUT | `/api/handovers/{id}/defects/{id2}` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| PUT | `/api/v1/handovers/{id}/defects/{id2}` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | PUT | `/api/leases/{id}/renewal` | UserAccessBearer | strict Zod | открытый JSON | [agenda.js](../../apps/api/src/routes/agenda.js) |
 | PUT | `/api/v1/leases/{id}/renewal` | UserAccessBearer | strict Zod | открытый JSON | [agenda.js](../../apps/api/src/routes/agenda.js) |
 | PUT | `/api/maintenance/contractors/{id}` | UserAccessBearer | strict Zod | открытый JSON | [platform.js](../../apps/api/src/routes/platform.js) |

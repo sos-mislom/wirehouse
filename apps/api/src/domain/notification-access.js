@@ -1,6 +1,7 @@
 import { contextCan } from "./context-access.js";
 import { canReadDocument } from "./documents.js";
 import { canReadAnnouncement } from './announcements.js';
+import { canReadHandover } from './handover.js';
 
 export function canReadStatementNotification(db, actor, statement) {
   const account = db.getById("personal_accounts", statement.accountId);
@@ -60,6 +61,15 @@ export function canReadReadingNotification(db, actor, submission) {
 
 export function canReadNotification(db, actor, notification) {
   if (actor.is_active !== 1) return false;
+  if (["handover_scheduled", "handover_ready"].includes(notification.type)) {
+    const delivery = db.data.notification_deliveries.find(item => item.id === notification.id);
+    const stored = db.getById("notification_events", delivery?.notification_id ?? notification.id);
+    const match = stored?.dedupe_key?.match(/^handover:([a-f0-9-]{36}):[1-9]\d*:(planned|corrected)$/);
+    const inspection = match && (db.data.handover_inspections ?? []).find(item => item.id === match[1]);
+    return Boolean(stored && stored.type === notification.type && stored.entity_type === "lease" &&
+      stored.entity_id === notification.entityId && inspection?.leaseId === stored.entity_id &&
+      canReadHandover(db, actor, inspection));
+  }
   if (notification.audience === "internal" && actor.role === "tenant")
     return false;
   if (notification.commentId) {

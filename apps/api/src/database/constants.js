@@ -1,4 +1,5 @@
 import { businessTables } from "../persistence/business-schema.js";
+import { handoverTables } from "../persistence/handover-schema.js";
 import crypto from "node:crypto";
 export {
   isOpenTicket,
@@ -97,6 +98,9 @@ export const createChangeResult = (changes) => ({
 export const ensureArray = (value) => (Array.isArray(value) ? value : []);
 
 export const createEmptyData = () => ({
+  .../** @type {Record<keyof typeof handoverTables, any[]>} */ (
+    Object.fromEntries(Object.keys(handoverTables).map((name) => [name, []]))
+  ),
   .../** @type {Record<keyof typeof businessTables, any[]>} */ (
     Object.fromEntries(Object.keys(businessTables).map((name) => [name, []]))
   ),

@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {handoverFixture,handoverTime} from '../handover-fixture.mjs';
+import {startBusinessHttp} from './http-fixture.mjs';
+
+test('HTTP/SQL keep handover facts, document pins and in-app receipts scoped to the exact lease through completion', {timeout:180000}, async t=>{
+ if(!process.env.TEST_POSTGRES_URL)return t.skip('TEST_POSTGRES_URL is required');
+ const f=handoverFixture(t), photo=f.photo(), act=f.act();
+ const otherTenant={...f.tenant,id:crypto.randomUUID(),name:'Other organisation'};
+ const otherLease={...f.lease,id:crypto.randomUUID(),tenant_id:otherTenant.id,contract_number:'OTHER-LEASE'};
+ f.db.data.tenants.push(otherTenant);f.db.data.leases.push(otherLease);
+ const {call,pg}=await startBusinessHttp(t,f);
+ const body=()=>({requestId:crypto.randomUUID(),unitId:f.unit.id,leaseId:f.lease.id,title:'Room handover',plannedAt:new Date(Date.now()+3600000).toISOString(),participantIds:[f.manager.id,f.tenantUser.id,f.worker.id],checklist:[{label:'Wall condition',required:true}]});
+ const created=await call('/api/handovers',f.manager,'POST',body());
+ assert.equal(created.status,200,JSON.stringify(created.body));let item=created.body.item;
+ const id=item.id;
+ const action=async(kind,extra={})=>{
+  const response=await call(`/api/handovers/${id}/transitions`,f.manager,'POST',{revision:item.revision,action:kind,reason:'Verified operational fact',occurredAt:handoverTime(),...extra});
+  assert.equal(response.status,200,JSON.stringify(response.body));item=response.body.item;
+ };
+ assert.equal((await call('/api/handovers',f.worker,'POST',body())).status,403);
+ assert.equal((await call('/api/handovers',f.tenantUser,'POST',body())).status,403);
+ const staleRevision=item.revision;
+ const defect=await call(`/api/handovers/${id}/defects`,f.manager,'POST',{revision:item.revision,requestId:crypto.randomUUID(),title:'Wall scratch',description:'Recorded during inspection',checklistItemId:item.checklist[0].id,responsibleId:f.worker.id,dueAt:new Date(Date.now()+86400000).toISOString(),documents:[{documentId:photo.id,version:1}]});
+ assert.equal(defect.status,200,JSON.stringify(defect.body));item=defect.body.item;const defectId=item.defects[0].id;
+ assert.equal((await call(`/api/handovers/${id}/checklist`,f.manager,'PUT',{revision:staleRevision,reason:'Stale client',answers:[{id:item.checklist[0].id,result:'ok'}]})).status,409);
+ const answers=await call(`/api/handovers/${id}/checklist`,f.manager,'PUT',{revision:item.revision,reason:'Recorded condition',answers:[{id:item.checklist[0].id,result:'defect',comment:'Photo attached'}]});
+ assert.equal(answers.status,200,JSON.stringify(answers.body));item=answers.body.item;
+ await action('inspect');assert.equal(item.status,'defects');
+ for(const kind of ['resolve','verify']){
+  const response=await call(`/api/handovers/${id}/defects/${defectId}/transitions`,f.manager,'POST',{revision:item.revision,action:kind,reason:'Inspected and verified',occurredAt:handoverTime()});
+  assert.equal(response.status,200,JSON.stringify(response.body));item=response.body.item;
+ }
+ await action('correct');assert.equal(item.status,'corrected');
+ await action('sign_act',{document:{documentId:act.id,version:1}});
+ assert.equal(item.status,'act_signed');assert.equal(item.actSnapshot.documentId,act.id);
+ await action('transfer_keys',{comment:'Keys received by the authorised participant'});
+ assert.equal(item.status,'keys_transferred');assert.equal(item.defects[0].status,'verified');
+ assert.ok(item.history.length>=8);
+ const reread=await call(`/api/handovers/${id}`,f.manager);
+ assert.equal(reread.status,200);assert.equal(reread.body.item.status,'keys_transferred');
+ assert.equal(reread.body.item.documents.find(row=>row.documentId===act.id).documentVersion,1);
+ await assert.rejects(pg.pool.query('UPDATE warehouse.handover_events SET reason=$1 WHERE inspection_id=$2',['rewritten',id]),error=>error.code==='23514');
+ await assert.rejects(pg.pool.query('DELETE FROM warehouse.handover_defects WHERE id=$1',[defectId]),error=>error.code==='23514');
+ await assert.rejects(pg.pool.query('DELETE FROM warehouse.entity_documents WHERE id=$1',[photo.id]),error=>error.code==='23503');
+ const beforeNotifications=await call('/api/notifications',f.tenantUser);assert.equal(beforeNotifications.status,200);
+ const priorIds=new Set(beforeNotifications.body.items.map(row=>row.id));
+ const second=await call('/api/handovers',f.manager,'POST',body());assert.equal(second.status,200);const secondRow=second.body.item;
+ const invited=await call('/api/notifications',f.tenantUser);
+ const newReceipts=invited.body.items.filter(row=>!priorIds.has(row.id));assert.equal(newReceipts.length,1);
+ const removed=await call(`/api/handovers/${secondRow.id}`,f.manager,'PUT',{revision:secondRow.revision,reason:'Participation ended',title:secondRow.title,plannedAt:secondRow.plannedAt,participantIds:[f.manager.id]});
+ assert.equal(removed.status,200,JSON.stringify(removed.body));
+ assert.equal((await call(`/api/handovers/${secondRow.id}`,f.tenantUser)).status,403);
+ const afterNotifications=await call('/api/notifications',f.tenantUser);
+ assert.equal(afterNotifications.body.items.some(row=>row.id===newReceipts[0].id),false);
+ const foreign=await call('/api/handovers',f.manager,'POST',{...body(),leaseId:otherLease.id,participantIds:[f.manager.id]});
+ assert.equal(foreign.status,200,JSON.stringify(foreign.body));
+ assert.equal((await call(`/api/handovers/${foreign.body.item.id}`,f.tenantUser)).status,403,'A visible unit must not grant access to another lease');
+ const ownList=await call('/api/handovers',f.tenantUser);assert.equal(ownList.status,200);
+ assert.equal(ownList.body.items.some(row=>row.id===foreign.body.item.id||row.id===secondRow.id),false);
+ assert.equal((await pg.pool.query("SELECT count(*)::int AS n FROM warehouse.notification_deliveries WHERE channel<>'in_app'")).rows[0].n,0,'Handover creates no external delivery jobs');
+ assert.equal((await pg.pool.query('SELECT count(*)::int AS n FROM warehouse.handover_inspections WHERE id=$1',[id])).rows[0].n,1);
+});

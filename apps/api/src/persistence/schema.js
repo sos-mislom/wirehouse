@@ -2,7 +2,9 @@
 // amounts, dates and searchable fields are ordinary typed SQL columns.
 import { table } from "./schema-table.js";
 import { businessTables } from "./business-schema.js";
+import { handoverTables } from "./handover-schema.js";
 export const tables = {
+  ...handoverTables,
   ...businessTables,
   properties: table(
     {
@@ -382,14 +384,14 @@ export const tables = {
   ),
   service_catalog: table(
     {
-      text: "id propertyId name createdBy description specialty",
+      text: "id propertyId name createdBy description specialty code parentId unit",
       boolean: "paid active",
       numeric: "hourlyRate basePrice",
       timestamptz: "createdAt updatedAt",
     },
     {
       required: ["propertyId"],
-      references: { propertyId: "properties", createdBy: "users" },
+      references: { propertyId: "properties", createdBy: "users", parentId: "service_catalog" },
       checks: ["hourly_rate >= 0", "base_price >= 0"],
     },
   ),
@@ -470,14 +472,14 @@ export const tables = {
   ),
   operating_expenses: table(
     {
-      text: "id propertyId name createdBy category note",
+      text: "id propertyId name createdBy category note serviceId costArticle period",
       numeric: "amount",
       date: "date",
       timestamptz: "createdAt updatedAt",
     },
     {
       required: ["propertyId"],
-      references: { propertyId: "properties", createdBy: "users" },
+      references: { propertyId: "properties", createdBy: "users", serviceId: "service_catalog" },
       checks: ["amount >= 0"],
     },
   ),

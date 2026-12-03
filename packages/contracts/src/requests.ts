@@ -15,6 +15,8 @@ import { permissionKeys } from "./permissions.ts";
 import {ticketSources} from './ticket-sources.ts';
 import {reportExportContracts} from './report-exports.ts';
 import { platformContracts, planGeometry } from "./operations-platform.ts";
+import { serviceAnalyticsFields, expenseAnalyticsFields } from './service-analytics.ts';
+import { handoverContracts } from './handover.ts';
 
 // Wire DTOs are strict: IDs and dates are strings, quantities are JSON numbers.
 // Form-string conversion belongs to the browser, never to the API boundary.
@@ -217,6 +219,7 @@ export const operationSchemas = {
   }),
   services: z.strictObject({
     ...base,
+    ...serviceAnalyticsFields,
     paid: z.boolean().optional(),
     hourlyRate: number.optional(),
     basePrice: number.optional(),
@@ -276,6 +279,7 @@ export const operationSchemas = {
   }),
   expenses: z.strictObject({
     ...base,
+    ...expenseAnalyticsFields,
     amount: number.positive(),
     date,
     category: name.optional(),
@@ -300,6 +304,7 @@ export const operationSchemas = {
 export const readingCreate = z.strictObject({ period, value: number });
 export const workLogCreate = z.strictObject({
   description: text.min(1),
+  serviceId: optionalId,
   hours: number.max(744).optional(),
   materialCost: number.optional(),
 });
@@ -331,6 +336,7 @@ export const requestContracts: {
   path: RegExp;
   schema: z.ZodType;
 }[] = [
+  ...handoverContracts,
   ...announcementContracts,
   ...reportExportContracts,
   ...equipmentHierarchyContracts,

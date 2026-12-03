@@ -252,6 +252,9 @@ export function registerExistingDocument(db, type, record) {
   });
 }
 export function removeExistingDocument(db, id) {
+  if ((db.data.handover_documents ?? []).some(link => link.documentId === id) ||
+      (db.data.handover_inspections ?? []).some(row => row.actSnapshot?.documentId === id))
+    throw businessError("Документ закреплён в истории осмотра; удалить его нельзя", 409, "HANDOVER_DOCUMENT_PINNED");
   const existing=db.getById("entity_documents",id);
   if(existing?.source==="one_c" || db.data.entity_documents.some((d)=>d.previousVersionId===id))throw businessError("Документ сохраняется в истории версий",409,"SOURCE_DOCUMENT_IMMUTABLE");
   if (
