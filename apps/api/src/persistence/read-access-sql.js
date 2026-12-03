@@ -12,6 +12,7 @@ export const grants=`WITH grants AS (
  LEFT JOIN warehouse.units lu ON lu.id=l.unit_id
  LEFT JOIN LATERAL(SELECT end_date FROM warehouse.leases fl WHERE fl.unit_id=u.id ORDER BY fl._sequence LIMIT 1) first_lease ON a.business_role='tenant'
  WHERE a.user_id=$1 AND a.revoked_at IS NULL AND a.valid_from<=$3::date AND a.permissions ? $4
+ AND (a.business_role<>'tenant' OR l.stage IS DISTINCT FROM 'terminated')
 )`;
 export const validGrant=(occurred='NULL')=>`(g.effective_valid_to IS NULL OR g.effective_valid_to>=$3::date OR (g.retain_history IS TRUE AND (${occurred} IS NULL OR ${occurred}<=g.effective_valid_to)))`;
 export const liveActor=`EXISTS(SELECT 1 FROM warehouse.users actor WHERE actor.id=$1 AND actor.role=$2 AND actor.is_active=1)`;

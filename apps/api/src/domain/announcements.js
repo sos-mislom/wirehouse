@@ -4,7 +4,7 @@ import {
   announcementPreviewInput,
 } from "../../../../packages/contracts/src/announcements.ts";
 import { parseDto } from "../http/body.js";
-import { canSeeProperty, contextCan, entityContext } from "./context-access.js";
+import { assignmentAllows, canSeeProperty, contextCan, entityContext } from "./context-access.js";
 
 const day = () => new Date().toISOString().slice(0, 10);
 const error = (message, status = 400, code = "ANNOUNCEMENT_INVALID") =>
@@ -35,12 +35,10 @@ export function announcementUnitBuilding(db, unit) {
 }
 function permittedAssignments(db,user,propertyId,occurredOn=null){
   const at=day();return db.data.user_assignments.filter(a=>{
-    if(a.userId!==user.id||a.revokedAt||a.validFrom>at||!a.permissions.includes('workspace.read'))return false;
+    if(a.userId!==user.id||!assignmentAllows(db,a,'workspace.read',at,occurredOn??at))return false;
     if(user.role==='tenant'?!['owner','tenant'].includes(a.businessRole):a.businessRole!==user.role)return false;
-    const context=entityContext(db,({property:'properties',unit:'units',lease:'leases',account:'personal_accounts'})[a.scopeType],a.scopeId);if(context?.propertyId!==propertyId)return false;
-    let end=a.validTo;
-    if(a.businessRole==='tenant'){const lease=db.getById('leases',context.leaseIds[0]);if(lease&&(!end||lease.end_date<end))end=lease.end_date;}
-    return !end||end>=at||Boolean(occurredOn&&a.retainHistory&&occurredOn<=end);
+    const context=entityContext(db,({property:'properties',unit:'units',lease:'leases',account:'personal_accounts'})[a.scopeType],a.scopeId);
+    return context?.propertyId===propertyId;
   });
 }
 function currentAssignments(db,user,propertyId){return user.role==='admin'||permittedAssignments(db,user,propertyId).length>0;}

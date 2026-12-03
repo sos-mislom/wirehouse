@@ -78,7 +78,12 @@ export function entityContext(db, type, id) {
     };
   return null;
 }
-function usable(db, assignment, permission, at, occurredOn = null) {
+export function isTerminatedTenantGrant(assignment, lease) {
+  return assignment.businessRole === "tenant" &&
+    ["lease", "account"].includes(assignment.scopeType) &&
+    lease?.stage === "terminated";
+}
+export function assignmentAllows(db, assignment, permission, at, occurredOn = null) {
   if (
     assignment.revokedAt ||
     assignment.validFrom > at ||
@@ -95,6 +100,7 @@ function usable(db, assignment, permission, at, occurredOn = null) {
     const leases = (ctx?.leaseIds ?? [])
       .map((id) => db.getById("leases", id))
       .filter(Boolean);
+    if (isTerminatedTenantGrant(assignment, leases[0])) return false;
     if (
       !readPermissions.has(permission) &&
       (!leases.length ||
@@ -188,7 +194,7 @@ export function contextCan(
   return db.data.user_assignments.some(
     (a) =>
       a.userId === actor.id &&
-      usable(db, a, permission, at, recordDay) &&
+      assignmentAllows(db, a, permission, at, recordDay) &&
       matches(db, a, ctx, permission),
   );
 }
@@ -197,7 +203,7 @@ export function canSeeProperty(db, actor, propertyId) {
   return db.data.user_assignments.some(
     (a) =>
       a.userId === actor.id &&
-      usable(db, a, "workspace.read", day()) &&
+      assignmentAllows(db, a, "workspace.read", day()) &&
       entityContext(db, scopeTables[a.scopeType], a.scopeId)?.propertyId ===
         propertyId,
   );
