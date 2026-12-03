@@ -1,0 +1,11 @@
+# On a single-host deployment install as /opt/wirehouse/compose.logging.yml.
+# Use the persistent host journal shared by successive API containers.
+services:
+  api:
+    logging:
+      driver: journald
+      options: !override
+        tag: bytrix-api
+        mode: non-blocking
+        max-buffer-size: 4m
+
