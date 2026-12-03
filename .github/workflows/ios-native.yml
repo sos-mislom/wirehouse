@@ -18,14 +18,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: macos-15, major: 18}
-          - {runner: macos-26, major: 26}
-          - {runner: xcode-27, major: 27}
+        include: ${{ fromJSON(github.ref_name == 'ci/ios27-keychain-startup' && '[{"runner":"xcode-27","major":27}]' || '[{"runner":"macos-15","major":18},{"runner":"macos-26","major":26},{"runner":"xcode-27","major":27}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
       VITE_WAREHOUSE_API_BASE_URL: https://127.0.0.1:9443
+      BYTRIX_COMPARE_LIFECYCLE: ${{ github.ref_name == 'ci/ios27-keychain-startup' && 'true' || 'false' }}
       WAREHOUSE_MOBILE_ROLES: tenant,worker,manager,admin
     steps:
       - uses: actions/checkout@v4
@@ -83,6 +81,7 @@ jobs:
             .local/mobile/ios-toolchain.txt
             .local/mobile/ios-*-startup.png
             .local/mobile/ios-*-keychain.json
+            .local/mobile/ios-*-launch-diagnosis.json
             .local/mobile/ios-xcodebuild.log
             .local/mobile/ios-build.xcresult
             .local/mobile/ios-compile-proof.json

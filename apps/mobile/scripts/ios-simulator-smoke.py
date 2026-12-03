@@ -1,10 +1,12 @@
-﻿"""Ad-hoc sign the generated CI app for its own simulator Keychain and exercise the real bridge."""
+"""Ad-hoc sign the generated CI app for its own simulator Keychain and exercise the real bridge."""
 import argparse
 import json
 import os
 import plistlib
 import re
 import subprocess
+import shutil
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -47,6 +49,62 @@ def sim(*args, env=None):
     return subprocess.check_output(["xcrun","simctl",*map(str,args)], text=True, env=env).strip()
 
 
+def running(udid, pid, bundle):
+    return any(row.split()[:1] == [pid] and bundle in row
+               for row in sim("spawn", udid, "launchctl", "list").splitlines())
+
+
+def launch(udid, bundle, env=None):
+    pid = sim("launch", udid, bundle, env=env).rsplit(":", 1)[-1].strip()
+    if not pid.isdecimal():
+        raise RuntimeError("simctl did not return an application PID")
+    return pid
+
+
+def crash_facts(udid, bundle, start):
+    # Export only fixed diagnostic facts, never device logs, stack arguments or user content.
+    candidates = list((Path.home() / "Library/Logs/DiagnosticReports").glob("App-*.ips"))
+    diagnostics = Path.home() / "Library/Developer/CoreSimulator/Devices" / udid / "data/Library/Logs/CrashReporter"
+    candidates.extend(diagnostics.glob("**/App-*.ips"))
+    matched = [p for p in candidates if p.stat().st_mtime >= start]
+    reports = [p.read_text(errors="ignore") for p in matched]
+    def event(text):
+        t = text.lower()
+        return ("scene lifecycle" in t or "scene-based life cycle" in t or "uiscene" in t and "lifecycle" in t)
+    try:
+        log = sim("spawn",udid,"log","show","--last","2m","--style","compact",
+                  "--predicate", "process == 'App' AND (eventMessage CONTAINS[c] 'lifecycle' OR eventMessage CONTAINS[c] 'uncaught exception')")
+    except subprocess.CalledProcessError:
+        log = ""
+    return {"matchingCrashReports":len(reports), "sceneLifecycleDiagnostic":any(event(r) for r in [log, *reports]),
+            "exceptionNamed":any("NSInternalInconsistencyException" in r for r in [log, *reports]),
+            "abortReported":any("SIGABRT" in r for r in reports)}
+
+
+def legacy_control(udid, bundle, app):
+    with tempfile.TemporaryDirectory() as tmp:
+        old = Path(tmp) / "App.app"
+        shutil.copytree(app, old, symlinks=True)
+        info = old / "Info.plist"
+        plist = plistlib.loads(info.read_bytes())
+        del plist["UIApplicationSceneManifest"]
+        plist["UIMainStoryboardFile"] = "Main"
+        info.write_bytes(plistlib.dumps(plist, fmt=plistlib.FMT_BINARY))
+        subprocess.run(["codesign","--force","--sign","-","--preserve-metadata=entitlements,flags",str(old)],check=True)
+        subprocess.run(["codesign","--verify","--strict",str(old)],check=True)
+        sim("install",udid,old)
+        start = time.time()
+        pid = launch(udid,bundle)
+        time.sleep(8)
+        alive = running(udid,pid,bundle)
+        facts = {"withoutSceneManifest":True, "probeEnabled":False, "aliveAfter8s":alive,
+                 **crash_facts(udid,bundle,start)}
+        if alive:
+            sim("terminate",udid,bundle)
+        sim("uninstall",udid,bundle)
+        return facts
+
+
 def smoke(major, bundle):
     app = OUTPUT / "ios-derived/Build/Products/Debug-iphonesimulator/App.app"
     # A new phone also guarantees an empty Keychain. Uninstalling an app alone leaves its items.
@@ -71,20 +129,46 @@ def smoke(major, bundle):
     shot = OUTPUT / f"ios-{major}-startup.png"
     try:
         sim("bootstatus",udid,"-b")
+        diagnosis_file = OUTPUT / f"ios-{major}-launch-diagnosis.json"
+        diagnosis = {"runtime": runtime}
+        compare = os.environ.get("BYTRIX_COMPARE_LIFECYCLE") == "true"
+        if compare:
+            diagnosis["legacyControl"] = legacy_control(udid,bundle,app)
+            diagnosis_file.write_text(json.dumps(diagnosis,indent=2))
         sim("install",udid,app)
+        ordinary_start = time.time()
+        pid = launch(udid,bundle)
+        time.sleep(9)
+        ordinary_alive = running(udid,pid,bundle)
+        diagnosis["ordinaryLaunch"] = {"probeEnabled":False, "aliveAfter9s":ordinary_alive}
+        sim("io",udid,"screenshot",OUTPUT / f"ios-{major}-ordinary-startup.png")
+        if not ordinary_alive:
+            diagnosis["ordinaryLaunch"].update(crash_facts(udid,bundle,ordinary_start))
+        diagnosis_file.write_text(json.dumps(diagnosis,indent=2))
+        if not ordinary_alive:
+            raise RuntimeError("Uninstrumented launch exited before the Keychain probe")
+        sim("terminate",udid,bundle)
         receipt_path = Path(sim("get_app_container",udid,bundle,"data")) / "Documents" / f"ci-keychain-{nonce}.json"
-        sim("launch",udid,bundle,env={**os.environ,"SIMCTL_CHILD_BYTRIX_KEYCHAIN_PROBE":nonce})
+        probe_start = time.time()
+        probe_pid = launch(udid,bundle,env={**os.environ,"SIMCTL_CHILD_BYTRIX_KEYCHAIN_PROBE":nonce})
         try:
             deadline = time.monotonic() + 85
             while not receipt_path.exists():
-                if time.monotonic() >= deadline:
-                    raise RuntimeError("No signed-app Keychain receipt before timeout")
+                if time.monotonic() >= deadline or (time.time()-probe_start > 5 and not running(udid,probe_pid,bundle)):
+                    diagnosis["probeLaunch"] = {"probeEnabled":True,"alive":running(udid,probe_pid,bundle),
+                                               **crash_facts(udid,bundle,probe_start)}
+                    diagnosis_file.write_text(json.dumps(diagnosis,indent=2))
+                    raise RuntimeError("Keychain probe failed to report; see the launch diagnosis")
                 time.sleep(0.5)
             receipt = json.loads(receipt_path.read_text())
             receipt.update(runtime=runtime,model=model)
             (OUTPUT / f"ios-{major}-keychain.json").write_text(json.dumps(receipt,indent=2))
             if receipt.get("probe") != nonce or receipt.get("passed") is not True:
                 raise RuntimeError(f"Native login/Keychain failed on {runtime}: {receipt}")
+            diagnosis["probeLaunch"] = {"probeEnabled":True,"passed":True}
+            diagnosis_file.write_text(json.dumps(diagnosis,indent=2))
+            if compare and diagnosis["legacyControl"]["aliveAfter8s"]:
+                raise RuntimeError("Unexpected successful launch of legacy application lifecycle control")
             print(f"Login and real session Keychain read/write/update/delete passed on {runtime}",flush=True)
         finally:
             sim("io",udid,"screenshot",shot)
