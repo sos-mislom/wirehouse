@@ -48,7 +48,7 @@ export function createSpreadsheetService({}) {
 
   const buildXlsxWorkbook = async (sheets) => {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = "sklad kontur";
+    workbook.creator = "bytrix";
     workbook.created = new Date();
     for (const sheet of sheets) {
       const rows = parseSpreadsheetRows(

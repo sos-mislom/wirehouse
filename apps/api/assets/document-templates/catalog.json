@@ -43,8 +43,8 @@
           "filename": "Договор аренды нежилого помещения — бланк.docx",
           "asset": "lease-agreement.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 39325,
-          "sha256": "2047484e9e3ff2a25686f17f6f3b2529877917823b8eec55d31ef050bfe7dfba"
+          "sizeBytes": 39307,
+          "sha256": "91d9a0a122abce66cb4bb2f7b1b204dc115440e7b18f010656fa9c6275649e98"
         }
       ]
     },
@@ -86,8 +86,8 @@
           "filename": "Дополнительное соглашение — бланк.docx",
           "asset": "lease-addendum.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38781,
-          "sha256": "a432cd230d4f1da55d89b3fa711691a040e59fe31acc4e63aad79c3aab33f86d"
+          "sizeBytes": 38765,
+          "sha256": "0c6e13bc95d5a757dc5aa7efa037729a79a9ebe39cf49c6c83d6505dffa88064"
         }
       ]
     },
@@ -131,8 +131,8 @@
           "filename": "Акт приёма-передачи помещения — бланк.docx",
           "asset": "unit-handover.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38872,
-          "sha256": "1b5ea0b352277dac82734c7b8fc2e5d8806340f308c6b2049ccffd220e1d8695"
+          "sizeBytes": 38854,
+          "sha256": "4c925dbbc213d099bf7dda417a930141d0c6f6ecb67bb00fe8117c276bd21fac"
         }
       ]
     },
@@ -177,8 +177,8 @@
           "filename": "Дефектная ведомость — бланк.docx",
           "asset": "defect-report.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38633,
-          "sha256": "da0b4fb7f84cfe79bd7af08f9b16af08beec20287b8beb7d1f1221ea0d552b4c"
+          "sizeBytes": 38617,
+          "sha256": "5e934f6808910d48ec49e0d1d30abaa7e63fcc122357bf835c1b45d9d0419efe"
         }
       ]
     },
@@ -223,8 +223,8 @@
           "filename": "Заявка на обслуживание — бланк.docx",
           "asset": "service-request.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38337,
-          "sha256": "7d0f1d2a9e62a8de058e028727afa19fcab137987fe256cecde680a1cf3ea52a"
+          "sizeBytes": 38321,
+          "sha256": "3615ba828aa3879c37dbd3bd09ac31fe0b23f2c3a7b562c6d557ab49ff00b9e3"
         }
       ]
     },
@@ -269,8 +269,8 @@
           "filename": "Наряд-задание — бланк.docx",
           "asset": "work-order.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38671,
-          "sha256": "1df3506b488093c84d09c11d0a4049a1440d0a495620de0598a289eacda50f87"
+          "sizeBytes": 38655,
+          "sha256": "8c743429e498d672e65e7636d8d65664f3ff4fbe460b993a82d65a588e317aa9"
         }
       ]
     },
@@ -319,8 +319,8 @@
           "filename": "Смета работ и услуг — бланк.docx",
           "asset": "work-estimate.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38782,
-          "sha256": "2dd4339f1b0e0838b34a96a19fd244b21a74b6d9202b29550fa1ea96df0e1938"
+          "sizeBytes": 38769,
+          "sha256": "3418054d78fa1399be2f621aadc35361506150fe5bbf86c749c67c539cc2bb24"
         }
       ]
     },
@@ -368,8 +368,8 @@
           "filename": "Акт выполненных работ и услуг — бланк.docx",
           "asset": "service-act.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38837,
-          "sha256": "38650e908aa7f613846f9d9cc234a6c9e9aabbe3d62543b9427cb9dc627d3af4"
+          "sizeBytes": 38821,
+          "sha256": "17c9f5393a32f6f012a59856804472e5ab6fb7c1d342c74dc98ef68260bc1048"
         }
       ]
     },
@@ -413,8 +413,8 @@
           "filename": "Акт ввода и замены прибора — бланк.docx",
           "asset": "meter-commissioning.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38682,
-          "sha256": "b3f071785eb0bcd832fcb008858036ba83b98a63af5a0b708da7867eef666402"
+          "sizeBytes": 38666,
+          "sha256": "5d490515a6e6228719cbca47000d5826cc695349f6c5de83429b3c4561c4e173"
         }
       ]
     },
@@ -462,8 +462,8 @@
           "filename": "Акт снятия показаний — бланк.docx",
           "asset": "meter-readings.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38598,
-          "sha256": "708ae553a8a4cf0aa8c01a3159141a8d218389a0cf419d00554abaef2c8f7307"
+          "sizeBytes": 38582,
+          "sha256": "64074556a2fc4b6106ff5f68d8661a7aea27d21ad296581b008014bd26c64ca5"
         }
       ]
     },
@@ -509,8 +509,8 @@
           "filename": "Акт сверки взаимных расчётов — бланк.docx",
           "asset": "reconciliation-act.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38764,
-          "sha256": "a206445627bf53b85075acd5ac78bd681be1e5816a7dad1f81fc8deff4e43503"
+          "sizeBytes": 38748,
+          "sha256": "b23668813841a4637792e0bd88f332d6e50b85c5ebffb9170d421414739cbb9f"
         }
       ]
     },
@@ -557,8 +557,8 @@
           "filename": "Счёт на оплату — бланк.docx",
           "asset": "payment-invoice.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38722,
-          "sha256": "b1e759011129ad4f2b32d5ab5b2094b08e4a6d325731429fec2b7fcfdb85cef0"
+          "sizeBytes": 38708,
+          "sha256": "819d674d95828e0ad901d30c8af9ccd253a27c31646e66bc5fd01752a4db633f"
         }
       ]
     },
@@ -602,8 +602,8 @@
           "filename": "Карточка оборудования — бланк.docx",
           "asset": "equipment-card.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38655,
-          "sha256": "3d1f3bcd43c91a45003e6755488f8d8a0700c78b74b75616ea6b026def8a11a8"
+          "sizeBytes": 38640,
+          "sha256": "b5443932d19d28d4b7ba53a77947156be508bb297070e3649abac71f6ca516e0"
         }
       ]
     },
@@ -647,8 +647,8 @@
           "filename": "График ППР — бланк.docx",
           "asset": "maintenance-schedule.docx",
           "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "sizeBytes": 38636,
-          "sha256": "d616ad35abe22d813ad7151e945050fa7bf546253927d9590e9f0c43063079cf"
+          "sizeBytes": 38622,
+          "sha256": "878f6ca0389ad72d0ffeded38d205efb2f79f45e1c89a6491fe657cd2e4344ed"
         }
       ]
     }

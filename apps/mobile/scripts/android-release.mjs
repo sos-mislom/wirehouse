@@ -92,7 +92,7 @@ const outputs = [
 for (const [source, extension] of outputs) {
   const from = path.join(androidProject, source);
   if (!fs.existsSync(from)) throw Error(`Release build produced no ${source}`);
-  const to = path.join(releaseDir, `sklad-kontur-${version}.${extension}`);
+  const to = path.join(releaseDir, `bytrix-${version}.${extension}`);
   fs.copyFileSync(from, to);
   console.log(`Signed ${extension.toUpperCase()}: ${path.relative(root, to)}`);
 }

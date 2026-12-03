@@ -3,11 +3,11 @@ export type UserRole = "admin" | "manager" | "worker" | "tenant";
 
 export const brand = {
   ru: {
-    name: "склад контур",
+    name: "bytrix",
     subtitle: "Управление недвижимостью",
   },
   en: {
-    name: "warehouse contour",
+    name: "bytrix",
     subtitle: "warehouse real-estate operations platform",
   },
 };

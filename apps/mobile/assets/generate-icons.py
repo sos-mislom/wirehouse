@@ -14,8 +14,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
-FONT=ROOT/'node_modules/@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2'
-GRAPHITE='#15171c';WHITE='#ffffff';LETTERS='СК'
+FONT=ROOT/'node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2'
+GRAPHITE='#15171c';WHITE='#ffffff';LETTERS='bx'
 font=instantiateVariableFont(TTFont(FONT),{'wght':650},inplace=False)
 glyphs=font.getGlyphSet();cmap=font.getBestCmap();names=[cmap[ord(letter)] for letter in LETTERS]
 bounds=[];positions=[];advance=0
@@ -135,6 +135,6 @@ write(res/'values-v31/styles.xml','''<?xml version="1.0" encoding="utf-8"?>
 ''')
 shutil_license=ROOT/'node_modules/@fontsource-variable/onest/LICENSE'
 write(HERE/'ONEST-LICENSE.txt',shutil_license.read_text(encoding='utf-8'))
-manifest={'glyphs':LETTERS,'font':'Onest','weight':650,'fontSource':'@fontsource-variable/onest 5.3.1; cyrillic wght normal','fontSha256':hashlib.sha256(FONT.read_bytes()).hexdigest(),'foreground':WHITE,'background':GRAPHITE,'adaptiveViewport':108,'adaptiveInkWidth':108*.52,'files':{str(p.relative_to(HERE)).replace('\\','/'):{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(HERE.rglob('*')) if p.is_file() and p.name not in ['manifest.json','generate-icons.py','README.md']}}
+manifest={'glyphs':LETTERS,'font':'Onest','weight':650,'fontSource':'@fontsource-variable/onest 5.3.1; latin wght normal','fontSha256':hashlib.sha256(FONT.read_bytes()).hexdigest(),'foreground':WHITE,'background':GRAPHITE,'adaptiveViewport':108,'adaptiveInkWidth':108*.52,'files':{str(p.relative_to(HERE)).replace('\\','/'):{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(HERE.rglob('*')) if p.is_file() and p.name not in ['manifest.json','generate-icons.py','README.md']}}
 write(HERE/'manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
 print(json.dumps({'files':len(manifest['files']),'font':manifest['font'],'weight':650,'fontSha256':manifest['fontSha256']}))

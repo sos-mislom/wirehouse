@@ -29,7 +29,7 @@ test(
     );
     fs.writeFileSync(
       context,
-      `import React,{createContext,useContext,useState,useRef}from'react';import{copy}from'../../../apps/web/src/projectData.ts';import{managerCopy}from'../../../apps/web/src/shared/copy.ts';const C=createContext(null);export function Fixture({children}){const[managerScreen,setManagerScreen]=useState('dashboard'),[largeCounts,setLargeCounts]=useState(false),[agendaCount,setAgendaCount]=useState(null),[mobileNavOpen,setMobileNavOpen]=useState(false),mobileMenuButton=useRef(null);window.setScreen=setManagerScreen;window.setLargeCounts=setLargeCounts;window.setAgendaCount=setAgendaCount;const ticket={id:'owned',number:'SD-2026-0025',title:'Осмотреть гидравлическую платформу',status:'accepted',category:'other',priority:'medium',assignedTo:'worker',assignedToName:'Алексей Крылов',propertyId:'p',propertyName:'Логопарк Северный',unitNumber:'А-101',createdAt:'2026-11-28T10:00:00Z',updatedAt:'2026-11-29T10:00:00Z',slaDueAt:'2026-11-30T10:00:00Z'};const tickets=Array.from({length:largeCounts?1234:12},(_,i)=>({...ticket,id:'owned-'+i,title:i===0?ticket.title:'Проверить освещение в помещении '+(i+1),status:largeCounts?(i<1000?'new':'accepted'):(i<7?'new':i<10?'accepted':'in_progress')}));return <C.Provider value={{productBrand:{name:'Склад Контур'},mobileMenuButton,mobileNavOpen,setMobileNavOpen,activeManagerNav:managerScreen,managerScreen,setManagerScreen,managerUi:managerCopy.ru,openTicketCount:tickets.length,chatThreads:[],overview:{notifications:largeCounts?Array.from({length:120},(_,i)=>({id:'owned-note-'+i,unread:true})):[],properties:[],units:[],leases:[],expiringLeaseCount:agendaCount??(largeCounts?12345:3)},session:{token:'x.'+btoa(JSON.stringify({sub:'fixture',sid:'one'}))+'.x',user:{id:'fixture',role:'manager',fullName:'Андрей Соколов'}},t:copy.ru,locale:'ru',handleLogout:()=>{},error:'',notice:'',serviceTickets:tickets,openTicketDetail:()=>{},isManagerShell:true}}>{children}</C.Provider>}export const useWorkspace=()=>useContext(C);`,
+      `import React,{createContext,useContext,useState,useRef}from'react';import{brand,copy}from'../../../apps/web/src/projectData.ts';import{managerCopy}from'../../../apps/web/src/shared/copy.ts';const C=createContext(null);export function Fixture({children}){const[managerScreen,setManagerScreen]=useState('dashboard'),[largeCounts,setLargeCounts]=useState(false),[agendaCount,setAgendaCount]=useState(null),[mobileNavOpen,setMobileNavOpen]=useState(false),mobileMenuButton=useRef(null);window.setScreen=setManagerScreen;window.setLargeCounts=setLargeCounts;window.setAgendaCount=setAgendaCount;const ticket={id:'owned',number:'SD-2026-0025',title:'Осмотреть гидравлическую платформу',status:'accepted',category:'other',priority:'medium',assignedTo:'worker',assignedToName:'Алексей Крылов',propertyId:'p',propertyName:'Логопарк Северный',unitNumber:'А-101',createdAt:'2026-11-28T10:00:00Z',updatedAt:'2026-11-29T10:00:00Z',slaDueAt:'2026-11-30T10:00:00Z'};const tickets=Array.from({length:largeCounts?1234:12},(_,i)=>({...ticket,id:'owned-'+i,title:i===0?ticket.title:'Проверить освещение в помещении '+(i+1),status:largeCounts?(i<1000?'new':'accepted'):(i<7?'new':i<10?'accepted':'in_progress')}));return <C.Provider value={{productBrand:brand.ru,mobileMenuButton,mobileNavOpen,setMobileNavOpen,activeManagerNav:managerScreen,managerScreen,setManagerScreen,managerUi:managerCopy.ru,openTicketCount:tickets.length,chatThreads:[],overview:{notifications:largeCounts?Array.from({length:120},(_,i)=>({id:'owned-note-'+i,unread:true})):[],properties:[],units:[],leases:[],expiringLeaseCount:agendaCount??(largeCounts?12345:3)},session:{token:'x.'+btoa(JSON.stringify({sub:'fixture',sid:'one'}))+'.x',user:{id:'fixture',role:'manager',fullName:'Андрей Соколов'}},t:copy.ru,locale:'ru',handleLogout:()=>{},error:'',notice:'',serviceTickets:tickets,openTicketDetail:()=>{},isManagerShell:true}}>{children}</C.Provider>}export const useWorkspace=()=>useContext(C);`,
     );
     fs.writeFileSync(
       path.join(dir, "entry.jsx"),
@@ -99,6 +99,7 @@ test(
       await page
         .getByText("Осмотреть гидравлическую платформу", { exact: true })
         .waitFor();
+      assert.equal(await page.locator(".mvp-brand strong").textContent(), "bytrix");
       await page.evaluate(() => document.fonts.ready);
       if (width <= 1080) {
         const header = page.locator(".mvp-shell > .mobile-app-bar"),
@@ -242,6 +243,7 @@ test(
         name: "Действия главной",
         exact: true,
       });
+      assert.equal(await page.locator(".mvp-brand strong").textContent(), "bytrix");
       await page.evaluate(() => document.fonts.ready);
       const bell = page
         .locator(".mvp-shell > .mobile-app-bar")

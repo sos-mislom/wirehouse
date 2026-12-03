@@ -1,11 +1,16 @@
 const path = require("node:path")
+const fs = require("node:fs")
 const { app, BrowserWindow, shell } = require("electron")
 
 let mainWindow = null
 
+// Keep cookies and site storage for existing Windows installations.
+const previousProfile = path.join(app.getPath("appData"), "sklad kontur")
+if (fs.existsSync(previousProfile)) app.setPath("userData", previousProfile)
+
 function createWindow() {
   mainWindow = new BrowserWindow({
-    title: "sklad kontur",
+    title: "bytrix",
     width: 1440,
     height: 960,
     minWidth: 1200,

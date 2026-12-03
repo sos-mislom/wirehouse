@@ -161,7 +161,7 @@ export function PinnedDocument({
         />
       )}
       <Button variant="text" onClick={open}>
-        {pin.name} · {pin.source === "one_c" ? "1С" : "Склад Контур"} · версия{" "}
+        {pin.name} · {pin.source === "one_c" ? "1С" : "bytrix"} · версия{" "}
         {pin.version}
       </Button>
       <Feedback error={error} />

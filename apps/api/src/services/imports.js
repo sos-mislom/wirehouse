@@ -616,7 +616,7 @@ export function createImportsService({
       {
         name: "Summary",
         rows: [
-          excelRow(["sklad kontur import audit"], "Title"),
+          excelRow(["bytrix import audit"], "Title"),
           excelRow(["Field", "Value"], "Header"),
           excelRow(["Batch ID", batch.id]),
           excelRow(["Template", batch.template_id]),

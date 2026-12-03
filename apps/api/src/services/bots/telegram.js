@@ -191,7 +191,7 @@ export function createTelegramWebhookHandler(deps) {
       if (config.telegramBotToken) {
         await sendTelegramText({
           chatId,
-          text: "Этот телефон не найден в склад контур. Проверьте номер или обратитесь к администратору.",
+          text: "Этот телефон не найден в bytrix. Проверьте номер или обратитесь к администратору.",
         });
       }
       ok(response, { success: true, bound: false });

@@ -1,6 +1,8 @@
-# Склад Контур
+# bytrix
 
-Текущий выпуск: [0.5.10 · 30 ноября 2026](docs/RELEASE_NOTES_0.5.10_RU.md) · [Android APK 510](https://sklad-kontur.92.118.115.96.nip.io/downloads/Wirehouse-0.5.10-debug.apk).
+Текущий выпуск 0.5.11 · [Скачать bytrix для Android](https://sklad-kontur.92.118.115.96.nip.io/downloads/bytrix-0.5.11.apk).
+
+[Скачать расширение bytrix 0.4.6 для «1С:Аренда и управление недвижимостью»](https://sklad-kontur.92.118.115.96.nip.io/downloads/bytrix-1c-rentestate-0.4.6.zip).
 
 Управление складской недвижимостью: помещения, арендаторы, договоры, начисления, заявки и эксплуатация. Браузерный интерфейс с кабинетами управляющего, исполнителя и арендатора; Telegram и VK для привязки и кодов входа.
 

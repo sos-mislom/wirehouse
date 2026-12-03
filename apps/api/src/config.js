@@ -124,7 +124,9 @@ export const config = {
     10 * 60 * 1000,
   ),
   mfaChallengeTtlMs: toNumber(process.env.MFA_CHALLENGE_TTL_MS, 5 * 60 * 1000),
-  totpIssuer: process.env.TOTP_ISSUER ?? "склад контур",
+  totpIssuer: (process.env.TOTP_ISSUER ?? "bytrix").replace(
+    /^(?:склад контур|sklad kontur)$/iu, "bytrix",
+  ),
   otpDeliveryChannels: toList(
     process.env.OTP_DELIVERY_CHANNELS ?? "telegram,vk",
   ),
@@ -152,7 +154,9 @@ export const config = {
   smtpSecure: process.env.SMTP_SECURE === "true",
   smtpUser: process.env.SMTP_USER ?? "",
   smtpPassword: process.env.SMTP_PASSWORD ?? "",
-  smtpFrom: process.env.SMTP_FROM ?? "sklad kontur <noreply@skladkontur.ru>",
+  smtpFrom: (process.env.SMTP_FROM ?? "bytrix <noreply@skladkontur.ru>").replace(
+    /^"?(?:склад контур|sklad kontur)"?(?=\s*<)/iu, "bytrix",
+  ),
   notificationChannels: toList(
     process.env.NOTIFICATION_CHANNELS ?? "in_app,email",
   ),

@@ -45,7 +45,7 @@ export async function renderHandoverProtocol(snapshot, version, createdAt) {
   if (JSON.stringify(snapshot).length > 600000) throw businessError("Осмотр слишком велик для одного протокола", 413, "HANDOVER_PROTOCOL_TOO_LARGE");
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margins: { top: 44, bottom: 44, left: 44, right: 44 }, font,
-      info: { Title: "Протокол осмотра помещения", Author: "Склад Контур", Subject: "Внутренний операционный протокол", CreationDate: new Date(createdAt) } });
+      info: { Title: "Протокол осмотра помещения", Author: "bytrix", Subject: "Внутренний операционный протокол", CreationDate: new Date(createdAt) } });
     const chunks = []; let length = 0;
     doc.on("data", chunk => { length += chunk.length; if (length > 10 * 1024 * 1024) doc.destroy(businessError("Протокол превышает допустимый размер", 413, "HANDOVER_PROTOCOL_TOO_LARGE")); else chunks.push(chunk); });
     doc.on("error", reject); doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -54,7 +54,7 @@ export async function renderHandoverProtocol(snapshot, version, createdAt) {
     try {
       doc.fontSize(19).text("Протокол осмотра помещения"); doc.moveDown(0.4);
       text("Результаты осмотра помещения · Внутренний протокол");
-      text(`Источник: сайт «Склад Контур»\nВерсия документа: ${version} · версия осмотра: ${snapshot.revision}\nОсмотр: ${snapshot.id}\nСформирован: ${date(createdAt)}`);
+      text(`Источник: сайт «bytrix»\nВерсия документа: ${version} · версия осмотра: ${snapshot.revision}\nОсмотр: ${snapshot.id}\nСформирован: ${date(createdAt)}`);
       heading("Помещение и договор");
       text(`${snapshot.property}\n${snapshot.address}\nПомещение: ${snapshot.unit}\nДоговор: ${snapshot.contract}\n${snapshot.title}\nЭтап: ${states[snapshot.status]}\nПлан осмотра: ${date(snapshot.plannedAt)}\nОсмотр проведён: ${date(snapshot.inspectedAt)}`);
       heading("Участники"); snapshot.participants.forEach((name, index) => text(`${index + 1}. ${name}`));

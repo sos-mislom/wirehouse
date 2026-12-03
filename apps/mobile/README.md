@@ -1,6 +1,6 @@
 # Мобильное приложение
 
-Одно приложение «Склад Контур» (`ru.skladkontur.app`) для Android и iOS на Capacitor 7.6.9. Код интерфейса — тот же `apps/web`: сборка упаковывает его в приложение, а нативное поведение включается только внутри него (в браузере всё работает как раньше). Обзор решений, порядок выкладки и ограничения: [docs/MOBILE_APP_2026-11-09.md](../../docs/MOBILE_APP_2026-11-09.md).
+Одно приложение «bytrix» (`ru.skladkontur.app`) для Android и iOS на Capacitor 7.6.9. Код интерфейса — тот же `apps/web`: сборка упаковывает его в приложение, а нативное поведение включается только внутри него (в браузере всё работает как раньше). Обзор решений, порядок выкладки и ограничения: [docs/MOBILE_APP_2026-11-09.md](../../docs/MOBILE_APP_2026-11-09.md).
 
 ## Кто входит
 
@@ -75,12 +75,12 @@ $env:ANDROID_KEYSTORE_PASSWORD='…'
 $env:ANDROID_KEY_ALIAS='sklad-kontur'
 $env:ANDROID_KEY_PASSWORD='…'
 npm run mobile:android
-npm run android:release       # .local/mobile/release/sklad-kontur-<версия>.aab и .apk
+npm run android:release       # .local/mobile/release/bytrix-<версия>.aab и .apk
 ```
 
 `scripts/android-release.mjs` проверяет окружение (`scripts/check-release-env.mjs android`), записывает `keystore.properties` внутрь `.local/`, подключает подпись в `build.gradle` и собирает AAB (для магазинов) и APK (для прямой установки и RuStore). Ключ создается один раз (`keytool -genkeypair -v -keystore sklad-kontur.jks -alias sklad-kontur -keyalg RSA -keysize 4096 -validity 10000`) и хранится вне репозитория в нескольких местах: Android принимает обновление только с той же подписью, потерянный ключ означает новое приложение.
 
-Версия берется из `apps/mobile/package.json`: **0.5.10**, `versionCode=510`. [Публичный APK 510](https://sklad-kontur.92.118.115.96.nip.io/downloads/Wirehouse-0.5.10-debug.apk) · [изменения и границы проверки](../../docs/RELEASE_NOTES_0.5.10_RU.md). Прежняя debug-подпись, роли `tenant,worker,manager,admin`, публичный HTTPS и Firebase сохранены. Встроенный web совпадает с финальной сборкой; установка 510 на физическое устройство не выполнялась. Пользователь ранее подтвердил реальную доставку контрольного Android push после исправления серверного Firebase и IPv6-транспорта. Проверка iOS Simulator не подтверждает работу на iPhone или доставку через APNs.
+**bytrix 0.5.11** (`versionCode=511`) обновляет название и значок приложения. Пакет `ru.skladkontur.app` использует тот же HTTPS-сервер и проект Firebase, что и выпуск 510. Доступны роли арендатора, работника, менеджера и администратора. [Скачать APK 511](https://sklad-kontur.92.118.115.96.nip.io/downloads/bytrix-0.5.11.apk) · [Предыдущий выпуск 510](../../docs/RELEASE_NOTES_0.5.10_RU.md).
 
 ### iOS
 

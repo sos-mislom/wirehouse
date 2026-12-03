@@ -33,7 +33,7 @@ export function mobileAppIdentity(env = process.env, platform = "android") {
   return {
     namespace: "ru.skladkontur.app",
     applicationId: qa ? "ru.skladkontur.qa" : "ru.skladkontur.app",
-    appName: qa ? "Склад Контур QA" : "Склад Контур",
+    appName: qa ? "bytrix QA" : "bytrix",
     qa,
   };
 }

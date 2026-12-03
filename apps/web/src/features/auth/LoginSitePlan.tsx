@@ -38,7 +38,7 @@ export function LoginSitePlan() {
         />
       </div>
       <div className="login-visual__text">
-        <strong>склад контур</strong>
+        <strong>bytrix</strong>
         <span>Аренда и эксплуатация складской недвижимости</span>
       </div>
     </div>

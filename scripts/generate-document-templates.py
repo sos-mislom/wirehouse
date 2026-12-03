@@ -116,8 +116,8 @@ def fresh(title, landscape=False):
         s.font.color.rgb = RGBColor(0, 0, 0)
     header = sec.header.paragraphs[0]; header.alignment = WD_ALIGN_PARAGRAPH.CENTER
     fld = OxmlElement('w:fldSimple'); fld.set(qn('w:instr'), 'PAGE'); header._p.append(fld)
-    props = doc.core_properties; props.title = title; props.author = 'Склад Контур'
-    props.subject = 'Незаполненная форма'; props.keywords = 'шаблон, бланк, Склад Контур'
+    props = doc.core_properties; props.title = title; props.author = 'bytrix'
+    props.subject = 'Незаполненная форма'; props.keywords = 'шаблон, бланк, bytrix'
     props.created = datetime(2026, 11, 6); props.modified = datetime(2026, 11, 6)
     para(doc, 'Наименование организации / ИП: ' + LINE, indent=False, after=14)
     para(doc, title.upper(), bold=True, center=True, after=10)

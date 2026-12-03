@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "com.warehouse.platform.desktop",
-    "productName": "sklad kontur",
+    "productName": "bytrix",
     "asarUnpack": [
       "electron/bin/**"
     ],
@@ -49,10 +49,10 @@
       "oneClick": true,
       "perMachine": false,
       "allowToChangeInstallationDirectory": false,
-      "artifactName": "sklad-kontur-${version}-win-${arch}-setup.${ext}"
+      "artifactName": "bytrix-${version}-win-${arch}-setup.${ext}"
     },
     "portable": {
-      "artifactName": "sklad-kontur-${version}-win-${arch}-portable.${ext}"
+      "artifactName": "bytrix-${version}-win-${arch}-portable.${ext}"
     }
   }
 }

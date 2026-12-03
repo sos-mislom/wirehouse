@@ -15,13 +15,13 @@ test("Public identity stays permanent and local QA is explicitly isolated withou
   assert.deepEqual(mobileAppIdentity({}), {
     namespace: "ru.skladkontur.app",
     applicationId: "ru.skladkontur.app",
-    appName: "Склад Контур",
+    appName: "bytrix",
     qa: false,
   });
   const result = mobileAppIdentity(qa);
   assert.equal(result.applicationId, "ru.skladkontur.qa");
   assert.equal(result.namespace, "ru.skladkontur.app");
-  assert.equal(result.appName, "Склад Контур QA");
+  assert.equal(result.appName, "bytrix QA");
   for (const overrides of [
     { WAREHOUSE_MOBILE_DEV_HTTP: "0" },
     { VITE_WAREHOUSE_API_BASE_URL: "https://production.invalid" },
@@ -53,7 +53,7 @@ test("QA/public re-preparation preserves native plugin namespace and restores al
     result.manifest,
     /android:name="ru.skladkontur.app.MainActivity"/,
   );
-  assert.match(result.strings, /name="app_name">Склад Контур QA</);
+  assert.match(result.strings, /name="app_name">bytrix QA</);
   assert.match(result.strings, /name="custom_url_scheme">ru.skladkontur.qa</);
   assert.deepEqual(withAndroidIdentity(result, mobileAppIdentity(qa)), result);
   const restored = withAndroidIdentity(result, mobileAppIdentity({}));

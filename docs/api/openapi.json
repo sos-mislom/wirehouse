@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
-    "title": "Склад Контур — HTTP API",
+    "title": "bytrix — HTTP API",
     "version": "v1",
     "description": "Generated from current route handlers, actual strict Zod input DTOs and TypeScript response projections. Versioned /api/v1 routes and preserved /api compatibility aliases share the same validation, authorization and command receipts. Unsupported versions fail closed. Open response schemas deliberately mean unspecified shape, not a closed contract. Business validation and ACL remain authoritative."
   },
@@ -67466,7 +67466,7 @@
       },
       {
         "file": "apps/api/src/services/bots/telegram.js",
-        "sha256": "ef9d8869a3645e16ed67e02940976cc7e03dce987a3cd97bef20bddeb4a830a5"
+        "sha256": "edd6d07bccb2cbc0e056250eb5ed90ff7ca45546bff34599f46284b6b095ef36"
       },
       {
         "file": "apps/api/src/services/bots/vk.js",

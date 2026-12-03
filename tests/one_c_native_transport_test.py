@@ -123,6 +123,8 @@ class NativeTransportBoundaryTests(unittest.TestCase):
             self.assertEqual(setup_properties.find("m:ServerCall", md).text, "false")
             self.assertEqual(setup_properties.find("m:Privileged", md).text, "false")
             job = ET.parse(transport / "ScheduledJobs/WH_AccountingExchange.xml")
+            self.assertEqual(job.find(".//{http://v8.1c.ru/8.1/data/core}content").text, "Обмен с сайтом bytrix")
+            self.assertEqual(job.find("m:ScheduledJob/m:Properties/m:Key", md).text, "Wirehouse.Exchange")
             self.assertEqual(job.find("m:ScheduledJob/m:Properties/m:Use", md).text, "false")
             self.assertNotIn("Token", (transport / "InformationRegisters/WH_TransportConnections.xml").read_text("utf-8-sig"))
             rights = ET.parse(transport / "Roles/WH_ExchangeOperator/Ext/Rights.xml")

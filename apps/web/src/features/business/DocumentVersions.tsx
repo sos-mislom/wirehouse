@@ -19,7 +19,7 @@ export function DocumentVersions({token,document,canWrite,onUpdated}:{token:stri
     <h3>Версии</h3><Feedback {...history}/>
     {history.notice===QUEUED_MESSAGE&&<p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
     <ol className="document-version-list">{history.data.items.map((item)=><li key={item.id}>
-      <div><strong>Версия {item.sourceVersion??item.version??1}</strong><small>{date(item.createdAt)} · {item.source==="one_c"?"1С":item.authorName??"Склад Контур"}</small>{item.versionReason&&<p>{item.versionReason}</p>}</div>
+      <div><strong>Версия {item.sourceVersion??item.version??1}</strong><small>{date(item.createdAt)} · {item.source==="one_c"?"1С":item.authorName??"bytrix"}</small>{item.versionReason&&<p>{item.versionReason}</p>}</div>
       <IconButton label={`Скачать версию ${item.version??1}`} busy={history.busy} onClick={()=>void history.run(()=>downloadDocument(token,item.id,item.name),"")}><ActionIcon name="download"/></IconButton>
     </li>)}</ol>
     {canWrite&&document.source!=="one_c"&&!document.url&&latest?.id===document.id&&<form className="document-version-form" onSubmit={submit}>

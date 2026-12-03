@@ -142,7 +142,7 @@ export function createBotMediaHandler(deps) {
 
   const buildOutboundTicketMessage = ({ ticket, author, content }) =>
     [
-      `склад контур: ${author.full_name ?? "Сотрудник"} ответил по заявке ${ticket.number ?? ""}`.trim(),
+      `bytrix: ${author.full_name ?? "Сотрудник"} ответил по заявке ${ticket.number ?? ""}`.trim(),
       ticket.title ? `Тема: ${ticket.title}` : null,
       content,
     ]

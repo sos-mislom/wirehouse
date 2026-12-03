@@ -1,6 +1,6 @@
 # Native application artwork
 
-The launcher uses the Cyrillic monogram **СК**, outlined from Onest at weight650:
+The launcher uses the **bx** monogram for bytrix, outlined from Onest at weight650:
 white on `#15171c`. This artwork belongs to the operating-system launcher and
 startup screen; it does not add an icon beside the application name in the UI.
 
