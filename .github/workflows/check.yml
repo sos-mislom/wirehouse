@@ -25,6 +25,20 @@ jobs:
           node-version: "24.11.0"
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Check out the baseline for the populated database upgrade
+        uses: actions/checkout@v4
+        with:
+          ref: 67ad373a4b335d25dd7b56918187183ecf2eeed5
+          path: .local/upgrade-schema-034
+          persist-credentials: false
+          sparse-checkout: |
+            apps/api
+            packages/contracts
+            tests
+      - name: Upgrade a populated schema 034 and verify sessions and replay
+        run: node --test tests/postgres-upgrade-from-release.mjs
+        env:
+          UPGRADE_BASELINE_ROOT: .local/upgrade-schema-034
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:postgres
