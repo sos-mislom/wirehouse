@@ -1,6 +1,8 @@
 # Развёртывание Wirehouse
 
-URL: https://sklad-kontur.92.118.115.96.nip.io
+Рабочий сайт: https://bytrix.ru. Адрес https://www.bytrix.ru перенаправляет на основной домен. Прежний адрес для установленных приложений и обмена с 1С: https://sklad-kontur.92.118.115.96.nip.io
+
+Сертификаты основного домена и www продлевает системный таймер Certbot. Проверка владения идёт через временные TXT-записи Cloudflare. На VPS хранится отдельный токен с правами на DNS зоны `bytrix.ru`. После продления обработчик `bytrix-reload.sh` проверяет конфигурацию и перечитывает её в nginx.
 
 Актуальные ревизии читаются на сервере из `/opt/wirehouse/deployed-revision.txt`
 и `deployed-web-revision.txt`, схема — через `db:status`. Сайт и API могут иметь
