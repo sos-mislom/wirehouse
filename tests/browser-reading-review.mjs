@@ -83,7 +83,11 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
         const history = panel.getByRole('list', { name: "Статусы показания", exact: true });
         await history.getByText("Отправлено", { exact: true }).waitFor();
         await history.getByText(({pending:"На проверке",accepted:"Принято",rejected:"Отклонено"})[status], { exact: true }).waitFor();
-        assert.equal(await history.locator(`time[datetime="${originalVersion}"]`).count(), 1);
+        const submitted = history.getByRole("listitem").filter({has: page.getByText("Отправлено", {exact:true})});
+        const queued = history.getByRole("listitem").filter({has: page.getByText("На проверке", {exact:true})});
+        assert.equal(await submitted.locator("time").getAttribute("datetime"), originalVersion);
+        assert.equal(await queued.count(), 1, "The review step remains in the history after a decision");
+        if (status !== "pending") assert.equal(await queued.locator("time").getAttribute("datetime"), originalVersion);
         assert.equal(await history.getByText("Передано в 1С", { exact: true }).count(), delivery === "applied" ? 1 : 0);
         assert.equal(await history.getByText("Ожидает передачи", { exact: true }).count(), status === "accepted" && delivery === "pending" ? 1 : 0);
         if (delivery === "applied") {
@@ -95,12 +99,12 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
           assert.ok(labelBox && timeBox);
           if (width === 390) {
             const eventBox = await history.getByRole('listitem').last().boundingBox();
-            const sentTimeBox = await history.locator(`time[datetime="${originalVersion}"]`).boundingBox();
+            const sentTimeBox = await submitted.locator("time").boundingBox();
             const historyBox = await history.boundingBox();
             assert.ok(eventBox && sentTimeBox && historyBox);
             assert.ok(timeBox.x > labelBox.x + labelBox.width && Math.abs((timeBox.x + timeBox.width) - (eventBox.x + eventBox.width)) <= 0.01, "Mobile date is separate and aligned to the right of its event");
             assert.ok(Math.abs((sentTimeBox.x + sentTimeBox.width) - (timeBox.x + timeBox.width)) <= 0.01, "Mobile event dates share their right edge");
-            assert.ok(timeBox.height <= 17 && historyBox.height <= 80, "Three mobile events keep short dates on one line and stay compact");
+            assert.ok(timeBox.height <= 17 && historyBox.height <= 4 * 21 + 3 * 8, "Four distinct events fit in four compact rows separated by the 8px gap");
           } else {
             const sentBox = await history.getByText('Отправлено', { exact: true }).boundingBox();
             assert.ok(sentBox && labelBox.x > sentBox.x && Math.abs(labelBox.y - sentBox.y) <= 0.01, "Desktop events form one horizontal row");

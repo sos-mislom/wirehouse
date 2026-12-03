@@ -78,7 +78,7 @@ def field(kind, name, field_type, path):
     return f'<{kind} uuid="{uid(path + name)}"><Properties><Name>{name}</Name><Synonym/><Comment/><Type>{types[field_type]}</Type><FillChecking>DontCheck</FillChecking></Properties></{kind}>'
 
 
-def generate(target, *, native_transport=False, rental_period_boundary_metadata=None, rental_print_cleanup_metadata=None, rental_vat_metadata=None, rental_vat_single_metadata=None, rental_meter_unit_metadata=None, rental_contract_type_metadata=None):
+def generate(target, *, native_transport=False, rental_period_boundary_metadata=None, rental_print_cleanup_metadata=None, rental_vat_metadata=None, rental_vat_single_metadata=None, rental_meter_unit_metadata=None, rental_contract_type_metadata=None, rental_item_delta=False):
     boundary = None
     print_cleanup = None
     vat = None
@@ -123,6 +123,10 @@ def generate(target, *, native_transport=False, rental_period_boundary_metadata=
         from rental_contract_type_patch import prepare as prepare_contract_type, VERSION as CONTRACT_TYPE_VERSION
         contract_type = prepare_contract_type(rental_contract_type_metadata)
         version = CONTRACT_TYPE_VERSION
+    if rental_item_delta:
+        if not contract_type:
+            raise ValueError('Rental item delta requires the complete rental 0.4.6 profile')
+        version = '0.4.7'
     registers = {**REGISTERS, **TRANSPORT_REGISTERS} if native_transport else REGISTERS
     children = '<Role>WH_Integration</Role><CommonModule>WH_Exchange</CommonModule>' + ''.join(f'<InformationRegister>{name}</InformationRegister>' for name in REGISTERS)
     if native_transport:
@@ -170,6 +174,9 @@ def generate(target, *, native_transport=False, rental_period_boundary_metadata=
         common_source = meter_unit.common_module(common_source)
     if contract_type:
         common_source = contract_type.common_module(common_source)
+    if rental_item_delta:
+        from rental_item_delta_patch import apply as apply_item_delta
+        common_source = apply_item_delta(common_source)
     save(target / 'CommonModules/WH_Exchange/Ext/Module.bsl', common_source)
     for name, (dimensions, resources) in registers.items():
         generated = ''
@@ -260,9 +267,10 @@ def main():
     parser.add_argument('--rental-vat-single-metadata', type=Path, help='Opt into separate rental0.4.4 whole-document single-row VAT; requires all rental0.4.3 VAT profiles')
     parser.add_argument('--rental-meter-unit-metadata', type=Path, help='Opt into rental0.4.5 physical service unit; requires all rental0.4.4 profiles')
     parser.add_argument('--rental-contract-type-metadata', type=Path, help='Opt into rental0.4.6 native contract enum; requires the rental0.4.5 profile')
+    parser.add_argument('--rental-item-delta', action='store_true', help='Opt into rental 0.4.7 per-record delta checkpoints on the full 0.4.6 profile')
     args = parser.parse_args()
     args.output = args.output.resolve()
-    generate(args.output / 'extension-src', native_transport=args.native_transport, rental_period_boundary_metadata=args.rental_period_boundary_metadata, rental_print_cleanup_metadata=args.rental_print_cleanup_metadata, rental_vat_metadata=args.rental_vat_metadata, rental_vat_single_metadata=args.rental_vat_single_metadata, rental_meter_unit_metadata=args.rental_meter_unit_metadata, rental_contract_type_metadata=args.rental_contract_type_metadata)
+    generate(args.output / 'extension-src', native_transport=args.native_transport, rental_period_boundary_metadata=args.rental_period_boundary_metadata, rental_print_cleanup_metadata=args.rental_print_cleanup_metadata, rental_vat_metadata=args.rental_vat_metadata, rental_vat_single_metadata=args.rental_vat_single_metadata, rental_meter_unit_metadata=args.rental_meter_unit_metadata, rental_contract_type_metadata=args.rental_contract_type_metadata, rental_item_delta=args.rental_item_delta)
     version = VERSION
     if args.rental_period_boundary_metadata is not None:
         from rental_boundary_patch import VERSION as version
@@ -274,6 +282,8 @@ def main():
         from rental_meter_unit_patch import VERSION as version
     if args.rental_contract_type_metadata is not None:
         from rental_contract_type_patch import VERSION as version
+    if args.rental_item_delta:
+        version = '0.4.7'
     if not args.database:
         print('Generated extension metadata:', args.output / 'extension-src')
         return

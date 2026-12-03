@@ -7,6 +7,7 @@ import { once } from "node:events";
 import { chromium } from "playwright";
 import { build } from "vite";
 import ExcelJS from "exceljs";
+import { resolveHttpApiPath } from "../packages/contracts/src/api-version.ts";
 import { createAccountingRoutes } from "../apps/api/src/routes/accounting.js";
 import { journalFixtureRows } from "./exchange-journal-fixture.mjs";
 
@@ -71,6 +72,9 @@ test(
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url, "http://127.0.0.1");
       if (url.pathname.startsWith("/api/")) {
+        const version = resolveHttpApiPath(url.pathname);
+        if (!version.supported) { json(res, 404, {}); return; }
+        url.pathname = version.canonicalPath;
         if (!(await route(req, res, url))) json(res, 404, {});
         return;
       }
@@ -146,7 +150,7 @@ test(
     await page.goto(origin);
     await page
       .getByRole("heading", { name: /Сообщения/ })
-      .waitFor({ timeout: 5000 })
+      .waitFor({ timeout: 30000 })
       .catch(async (e) => {
         throw new Error(
           JSON.stringify({

@@ -1,0 +1,150 @@
+{
+  "checkedOn": "2026-12-03",
+  "scope": "1C:Enterprise 8.3.27.2214, dedicated copy of ELIAS with two real source configurations; local HTTP API and PostgreSQL 16",
+  "originalWorkingDatabaseChanged": false,
+  "idempotentNativeReceipt": {
+    "submissionId": "30c557dc-1003-48a4-9c0e-d8399d3b8650",
+    "messageId": "5c56f9c9-a0fe-47c4-a0df-72863d0e23ab",
+    "documentId": "ec012016-ef24-11f1-9242-1831bf6d0429",
+    "registerRows": 1,
+    "accountingTransferredAt": "2026-12-03T14:22:15.475Z",
+    "field": "accountId",
+    "before": [
+      6,
+      2,
+      46
+    ],
+    "after": [
+      7,
+      3,
+      47
+    ],
+    "period": "2026-12",
+    "error": "METER_ACCOUNT_MISMATCH",
+    "previous": 880.518,
+    "value": 881.518,
+    "nativeAmount": 95,
+    "number": "0000-0047",
+    "posted": true,
+    "nativeDuplicateKeptDocument": true
+  },
+  "perSource": {
+    "source1": {
+      "counts": {
+        "properties": 2,
+        "units": 20,
+        "tenants": 7,
+        "leases": 9,
+        "meters": 12,
+        "accounts": 9,
+        "statements": 54
+      },
+      "statements": 54,
+      "contractFieldsMatched": 9,
+      "bootstrapIssues": 7,
+      "droppedChangeReported": true,
+      "distinctAccountsForUnit": true,
+      "tombstoneWithRestore": true
+    },
+    "source2": {
+      "counts": {
+        "properties": 1,
+        "units": 10,
+        "tenants": 4,
+        "leases": 5,
+        "meters": 4,
+        "accounts": 5,
+        "statements": 30
+      },
+      "statements": 30,
+      "contractFieldsMatched": 5,
+      "bootstrapIssues": 4,
+      "droppedChangeReported": true,
+      "distinctAccountsForUnit": true
+    }
+  },
+  "deltaUpgrade": {
+    "beforeVersion": "0.4.6",
+    "sources": [
+      {
+        "version": "0.4.7",
+        "canonicalRowsInManifest": 113,
+        "carriedOverMessages": 2,
+        "initialQueued": 2,
+        "initialPackets": [
+          [
+            "meters",
+            12
+          ],
+          [
+            "statements",
+            54
+          ]
+        ],
+        "unchangedPackets": 0
+      },
+      {
+        "version": "0.4.7",
+        "canonicalRowsInManifest": 59,
+        "carriedOverMessages": 2,
+        "initialQueued": 1,
+        "initialPackets": [
+          [
+            "statements",
+            30
+          ]
+        ],
+        "unchangedPackets": 0
+      }
+    ],
+    "deletedVersion": 4,
+    "restoredVersion": 5,
+    "oneChangedItemEach": true,
+    "replayedSweep": 0,
+    "postedDocumentsPreserved": 47
+  },
+  "checks": {
+    "suite": {
+      "pass": 36,
+      "fail": 0,
+      "skipped": 0
+    },
+    "finalRegressions": {
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0
+    },
+    "browserExchangeJournal": {
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0
+    },
+    "sha256OfNativeInputFile": "8435ed3583566d4562eeb9c5f2b5bc88261c0a2ef8191788ee1ca2bc60a4b935"
+  },
+  "transport": {
+    "tls": {
+      "domain": "bytrix.ru",
+      "authorized": true,
+      "protocol": "TLSv1.3",
+      "subject": "bytrix.ru",
+      "validTo": "Mar  3 12:38:50 2027 GMT"
+    },
+    "schedule": {
+      "intervals": [
+        120,
+        180
+      ],
+      "enabledDuringMeasurement": false,
+      "mobileUpdates": 0
+    },
+    "bundle": {
+      "adapterVersion": "0.4.7",
+      "apiSchemaVersion": 1,
+      "sha256": "dfb8e815d243651658310594e63773009c258db91703cf0463596e6bc0bdd6a7",
+      "sizeBytes": 103488,
+      "zip": "Bytrix-1C-Rental-0.4.7.zip",
+      "zipSha256": "b7465a118911f19391474cdcbb838b6094454da58ea94688fadf17e1747daa6b",
+      "zipSizeBytes": 98120
+    }
+  }
+}
