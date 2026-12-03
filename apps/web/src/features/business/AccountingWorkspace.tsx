@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ExchangeJournal } from "./ExchangeJournal";
 import { IntegrationOperations } from "./IntegrationOperations";
 import type {
@@ -13,6 +13,7 @@ import { Badge, Button, IconButton, Input, Select } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { DocumentRegistry } from "./DocumentRegistry";
+import { AccountActivity } from "./AccountActivity";
 import { AccountStatementLines } from "./AccountStatementLines";
 import { formatBillingMoney } from "../billing/format";
 import { personalAccountTitle } from "../billing/personal-account-title";
@@ -29,6 +30,16 @@ const entityNames: Record<string, string> = {
   meters: "Прибор учёта",
   personal_accounts: "Лицевой счёт",
 };
+function accountLocation(a: Data["accounts"][number]) {
+  return [
+    a.propertyName,
+    a.unitBuilding && `корпус ${a.unitBuilding}`,
+    a.unitEntrance && `подъезд ${a.unitEntrance}`,
+    a.unitFloor != null && `этаж ${a.unitFloor}`,
+    a.unitNumber ? `Помещение ${a.unitNumber}` : "Помещение не указано",
+  ].filter(Boolean).join(" · ");
+}
+
 type Panel =
   | "account"
   | "account-create"
@@ -104,6 +115,23 @@ export function AccountingWorkspace({
     user.role === "admin" &&
     hasPermission(user, "exchange.manage");
   const account = data.accounts.find((a) => a.id === selected);
+  const groupedAccounts = useMemo(() => [...data.accounts].sort((a, b) =>
+    (a.propertyName ?? "").localeCompare(b.propertyName ?? "", "ru") ||
+    a.propertyId.localeCompare(b.propertyId) ||
+    (a.unitNumber ?? "").localeCompare(b.unitNumber ?? "", "ru", { numeric: true }) ||
+    (a.unitId ?? a.leaseId).localeCompare(b.unitId ?? b.leaseId) ||
+    a.number.localeCompare(b.number, "ru", { numeric: true })
+  ), [data.accounts]);
+  const latestStatements = useMemo(() => {
+    const latest = new Map<string, Data["statements"][number]>();
+    for (const statement of data.statements) {
+      const previous = latest.get(statement.accountId);
+      if (!previous || statement.period > previous.period ||
+          (statement.period === previous.period && statement.asOf > previous.asOf))
+        latest.set(statement.accountId, statement);
+    }
+    return latest;
+  }, [data.statements]);
   const recordsByKind: Record<string, Array<{ id: string }>> = {
     properties: overview.properties,
     units: overview.units,
@@ -258,7 +286,8 @@ export function AccountingWorkspace({
       {view === "accounts" && (
         <Register
           title="Лицевые счета"
-          rows={data.accounts.filter(
+          groupBy={(a) => ({ key: a.unitId ?? a.leaseId, label: accountLocation(a) })}
+          rows={groupedAccounts.filter(
             (a) =>
               (!sourceFilter || a.sourceId === sourceFilter) &&
               (!status || a.status === status),
@@ -267,6 +296,7 @@ export function AccountingWorkspace({
           selectedId={selected}
           onSelect={(a) => {
             setSelected(a.id);
+            setAccountView("details");
             setStatementPeriod("");
             openPanel("account");
           }}
@@ -287,12 +317,21 @@ export function AccountingWorkspace({
             {
               key: "number",
               label: "ЛС",
-              render: (a) => (
-                <div className="account-context-label">
-                  <strong>{a.number}</strong>
-                  {a.unitNumber && <small>Помещение {a.unitNumber}</small>}
-                </div>
-              ),
+              render: (a) => <strong>{a.number}</strong>,
+            },
+            {
+              key: "balance",
+              label: "Остаток по ЛС",
+              align: "end",
+              render: (a) => {
+                const statement = latestStatements.get(a.id);
+                return statement ? (
+                  <div className="account-context-label">
+                    <strong>{formatBillingMoney(statement.closing, locale)}</strong>
+                    <small>{statementMonth(statement.period)}</small>
+                  </div>
+                ) : "Выписки пока нет";
+              },
             },
             {
               key: "source",
@@ -537,27 +576,23 @@ export function AccountingWorkspace({
         <SidePanel title={personalAccountTitle(account.number)} onClose={closePanel}>
           <WorkspaceTabs
             label="Карточка лицевого счёта"
+            className="account-record-tabs"
             items={[
               { id: "details", label: "Сведения" },
+              ...(user.role === "tenant" ? [{ id: "activity", label: "Заявки и показания" }] : []),
               { id: "documents", label: "Документы" },
             ]}
             value={accountView}
             onChange={setAccountView}
           />
-          {accountView === "documents" ? (
+          {(account.unitNumber || account.propertyName) && <p className="account-record-context">{accountLocation(account)}</p>}
+          {accountView === "activity" && user.role === "tenant" ? <AccountActivity account={account} onNavigate={closePanel} /> : accountView === "documents" ? (
             <DocumentRegistry
               entityType="personal_accounts"
               entityId={account.id}
             />
           ) : (
             <>
-              {(account.unitNumber || account.propertyName) && (
-                <p className="account-record-context">
-                  {account.unitNumber && `Помещение ${account.unitNumber}`}
-                  {account.unitNumber && account.propertyName && " · "}
-                  {account.propertyName}
-                </p>
-              )}
               <dl className="billing-invoice-summary">
                 <div>
                   <dt>Источник</dt>

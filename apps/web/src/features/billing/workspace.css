@@ -323,3 +323,24 @@
   width: min(240px, 100%);
   margin: 12px 0;
 }
+.accounting-view .register-group-heading th {
+  padding: 8px 12px;
+  color: var(--ui-text);
+  background: var(--ui-surface-alt, #f5f6f7);
+  font-weight: 600;
+  text-align: start;
+}
+.accounting-view .register-cell--end .account-context-label { justify-items: end; }
+@media (max-width: 720px) {
+  .accounting-view .register-group-heading { display: block; }
+  .accounting-view .register-group-heading th { display: block; }
+}
+@media (max-width: 400px) {
+  .ui-workspace-tabs.account-record-tabs { gap: 4px; max-width: 100%; }
+  .account-record-tabs .ui-workspace-tab {
+    min-width: 0;
+    padding-inline: 3px;
+    font-size: 13px;
+    white-space: normal;
+  }
+}

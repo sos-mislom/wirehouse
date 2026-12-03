@@ -65577,6 +65577,16 @@
       "Ticket": {
         "type": "object",
         "properties": {
+          "personalAccountId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ticketTypeId": {
             "anyOf": [
               {
@@ -67294,7 +67304,7 @@
       },
       {
         "file": "packages/contracts/src/accounting.ts",
-        "sha256": "d2f6d9426c27b22d88385b9321dd596035c204e1be1563ddff341833a3652a78"
+        "sha256": "99a7dbc133954985bf8ad54845acedde589eaa054e4317affcd3fc9d1ffa5683"
       },
       {
         "file": "packages/contracts/src/agenda.ts",
@@ -67398,7 +67408,7 @@
       },
       {
         "file": "packages/contracts/src/read-models.ts",
-        "sha256": "1944141ff3ae7193ee7991443d9ea7168a626bc094340ecd606a6e4f41f701e7"
+        "sha256": "b182237162d39f9dd798ba249a689f527ad43b9d1fcb49a23992a1a1061a671c"
       },
       {
         "file": "packages/contracts/src/realtime-schema.ts",

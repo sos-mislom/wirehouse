@@ -7,6 +7,7 @@ import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { useWorkspaceViewState } from "../../ui/useWorkspaceViewState";
 import { DocumentRegistry } from "../business/DocumentRegistry";
 import { NativeContractType } from "../leases/NativeContractType";
+import { RoomCards } from "./RoomCards";
 import { BuildingPlanCard } from "../platform/plans/viewer/BuildingPlanCard";
 export function ManagerUnitDetail() {
   const {
@@ -115,68 +116,21 @@ export function ManagerUnitDetail() {
               <DocumentRegistry entityType="units" entityId={selectedUnit.id} />
             </section>
           )}
-          <article
-            className="mvp-card"
-            hidden={view !== "overview"}
-            role="tabpanel"
-            id="unit-record-panel-overview"
-            aria-labelledby="unit-record-tab-overview"
-          >
-            <div className="mvp-card-head">
-              <div>
-                <h3>{selectedUnit.number}</h3>
-              </div>
-            </div>
-            {view === "overview" && <BuildingPlanCard
-              compact
-              token={session.token}
-              propertyId={selectedUnit.propertyId}
-              unitId={selectedUnit.id}
-              units={overview.units}
-              tickets={selectedUnitTickets}
-              onUnit={openUnitDetail}
-            />}
-            <div className="mvp-info-list">
-              <div className="mvp-info-row">
-                <span>{t.fields.property}</span>
-                <strong>{selectedUnit.propertyName ?? "—"}</strong>
-              </div>
-              <div className="mvp-info-row">
-                <span>{t.fields.area}</span>
-                <strong>{formatArea(selectedUnit.area, locale)}</strong>
-              </div>
-              <div className="mvp-info-row">
-                <span>{t.fields.type}</span>
-                <strong>
-                  {t.unitTypes[selectedUnit.type as keyof typeof t.unitTypes]}
-                </strong>
-              </div>
-              <div className="mvp-info-row">
-                <span>{t.fields.status}</span>
-                <strong>
-                  {
-                    t.unitStatuses[
-                      selectedUnit.status as keyof typeof t.unitStatuses
-                    ]
-                  }
-                </strong>
-              </div>
-              <div className="mvp-info-row">
-                <span>{t.fields.temperatureRegime}</span>
-                <strong>{selectedUnit.temperatureRegime || "—"}</strong>
-              </div>
-              <div className="mvp-info-row">
-                <span>{t.fields.ceilingHeight}</span>
-                <strong>{selectedUnit.ceilingHeight || "—"}</strong>
-              </div>
-              {selectedUnit.description ? (
-                <div className="mvp-info-row">
-                  <span>{t.fields.legend}</span>
-                  <strong>{selectedUnit.description}</strong>
-                </div>
-              ) : null}
-            </div>
-          </article>
+          {view === "overview" && (
+            <section role="tabpanel" id="unit-record-panel-overview"
+              aria-labelledby="unit-record-tab-overview">
+              <RoomCards unitId={selectedUnit.id} />
+              <BuildingPlanCard
+                compact
+                token={session.token}
+                propertyId={selectedUnit.propertyId}
+                unitId={selectedUnit.id}
+                units={overview.units}
+                tickets={selectedUnitTickets}
+                onUnit={openUnitDetail}
+              />
+            </section>
+          )}
 
           {canManagePortfolio ? (
             <article

@@ -66,6 +66,10 @@ export function publicAccount(db, account) {
   return {
     ...account,
     contractNumber: lease?.contract_number ?? null,
+    unitId: unit?.id ?? null,
+    unitBuilding: unit?.building || null,
+    unitEntrance: unit?.entrance || null,
+    unitFloor: unit?.floor ?? null,
     unitNumber: unit?.number ?? null,
     propertyName: property?.name ?? null,
   };

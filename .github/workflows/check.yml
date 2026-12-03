@@ -28,8 +28,16 @@ jobs:
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:postgres
+      - run: node scripts/package-technical-docs.mjs
+      - run: python3 scripts/verify-technical-docs.py bytrix-technical-docs.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bytrix-technical-docs
+          path: bytrix-technical-docs.zip
+          if-no-files-found: error
       - run: node --test --test-concurrency=1 tests/browser-upload-progress.mjs tests/browser-reading-offline.mjs tests/browser-operational-monitoring.mjs tests/browser-optimistic-chat.mjs tests/browser-chat-loading.mjs tests/browser-readings-toolbar.mjs
       - run: npm run test:mobile:back
+      - run: node --test --test-concurrency=1 tests/browser-tenant-account-groups.mjs tests/browser-room-card.mjs
       - run: npm run test:ui:components
       - run: node --test --test-concurrency=1 tests/browser-floorplan-preview.mjs tests/browser-plan-unit-navigation.mjs tests/browser-handover.mjs tests/browser-handover-protocol.mjs tests/browser-reading-delivery.mjs tests/browser-service-analytics.mjs tests/browser-notification-routing.mjs tests/browser-exchange-journal.mjs tests/browser-ticket-views.mjs
       - run: npm run test:browser

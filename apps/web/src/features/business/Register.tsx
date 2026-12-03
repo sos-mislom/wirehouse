@@ -30,6 +30,7 @@ export function Register<T extends { id: string }>({
   pagination,
   loading = false,
   details,
+  groupBy,
   searchable = true,
   exportOptions,
 }: {
@@ -48,6 +49,8 @@ export function Register<T extends { id: string }>({
   searchable?: boolean;
   exportOptions?:RegisterExportOptions;
   details?: { rowId: string; render: (row: T) => ReactNode };
+  /** Rows must already be ordered by group before filtering and pagination. */
+  groupBy?: (row: T) => { key: string; label: string };
   selectedId?: string;
   onSelect?: (row: T) => void;
   filters?: ReactNode;
@@ -265,12 +268,18 @@ export function Register<T extends { id: string }>({
               </tr>
             </thead>
             <tbody>
-              {pageRows.flatMap((row) => [
+              {pageRows.flatMap((row, index) => [
+                ...(groupBy && (!index || groupBy(pageRows[index - 1]).key !== groupBy(row).key)
+                  ? [<tr key={`group:${groupBy(row).key}`} className="register-group-heading">
+                      <th id={`${id}-group-${groupBy(row).key}`} colSpan={cols.length} data-label="">{groupBy(row).label}</th>
+                    </tr>]
+                  : []),
                 <tr
                   key={row.id}
                   className={
                     row.id === selectedId ? "mvp-row-active" : undefined
                   }
+                  aria-describedby={groupBy ? `${id}-group-${groupBy(row).key}` : undefined}
                   aria-selected={onSelect ? row.id === selectedId : undefined}
                   onClick={
                     onSelect

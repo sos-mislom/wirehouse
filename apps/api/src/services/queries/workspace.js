@@ -450,6 +450,7 @@ export function createWorkspaceQueries(deps) {
 
   const getScopedTickets = (user) => {
     const tickets = db.listTickets().map(normalizeTicket);
+    const accounts = new Map(db.data.ticket_workflows.map(row => [row.ticketId, row.accountId]));
 
     return tickets
       .filter(
@@ -457,7 +458,7 @@ export function createWorkspaceQueries(deps) {
           contextCan(db, user, "workspace.read", "tickets", ticket.id) &&
           (user.role !== "worker" || ticket.assignedTo === user.id),
       )
-      .map((ticket) => presentTicket(db, user, ticket));
+      .map((ticket) => presentTicket(db, user, ticket, accounts.get(ticket.id) ?? null));
   };
 
   const getTicketForUser = (user, ticketId) =>

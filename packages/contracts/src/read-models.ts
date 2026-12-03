@@ -90,6 +90,8 @@ export type LeaseDocument = {
 };
 
 export type Ticket = {
+  /** Only finance-authorized readers receive an account ID; null denotes unassigned work. */
+  personalAccountId?: string | null;
   ticketTypeId?: string | null;
   ticketTypeTitle?: string | null;
   ticketTypeVersion?: number | null;

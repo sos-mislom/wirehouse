@@ -228,6 +228,10 @@ export type PersonalAccount = z.infer<typeof accountInput> & {
   propertyId: string;
   /** Labels only; seeing an account does not expose the contract's finances. */
   contractNumber?: string | null;
+  unitId?: string | null;
+  unitBuilding?: string | null;
+  unitEntrance?: string | null;
+  unitFloor?: number | null;
   unitNumber?: string | null;
   propertyName?: string | null;
   createdAt: string;

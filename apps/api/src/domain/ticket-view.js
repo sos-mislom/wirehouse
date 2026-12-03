@@ -5,7 +5,7 @@ import { workPaymentFor, canConfirmWorkPayment } from "./work-payment.js";
 import { ticketExecutionFor, ticketContactsFor } from "./ticket-details.js";
 import {ticketSlaView} from "./ticket-sla.js";
 import { ticketRoutingOptions } from "./ticket-routing.js";
-export function presentTicket(db, actor, ticket) {
+export function presentTicket(db, actor, ticket, linkedAccountId) {
   const financialAccess = contextCan(
     db,
     actor,
@@ -19,6 +19,8 @@ export function presentTicket(db, actor, ticket) {
     commentCount: db.listTicketComments(ticket.id, actor).length,
     ...ticketExecutionFor(db, ticket.id),
     financialAccess,
+    ...(linkedAccountId === null || (financialAccess && linkedAccountId !== undefined)
+      ? { personalAccountId: linkedAccountId } : {}),
     workLogs: financialAccess
       ? ticket.workLogs
       : (ticket.workLogs ?? []).map(
