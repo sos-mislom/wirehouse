@@ -35,3 +35,22 @@ test("fixture replay can compare legacy and current receipt digests while public
   assert.equal(storedAuditChanges("users", "rental_seed_created", raw).definitionHash, "[скрыто]");
   assert.equal(storedAuditChanges("rental_dataset", "unexpected", raw).definitionHash, "[скрыто]");
 });
+
+test("import reports, signed document URLs and opaque connector details stay out of new and historical audit views", () => {
+  const raw = {
+    rows:[{row:4, changes:"contactName: Synthetic Person; phone: fixture-phone; inn: fixture-id; email: fixture@example.invalid"}],
+    summary:{created:1}, url:"https://archive.invalid/file?signature=fixture-grant",
+    error:"Provider diagnostic for fixture@example.invalid", payload:{providerSpecific:"fixture-otp"},
+    status:"created",
+  };
+  const old = { import_batches:[], audit_log:[] }, current = { import_batches:[{ id:"batch", ...raw }], audit_log:[] };
+  appendAudit(old, current);
+  for (const clean of [current.audit_log[0].changes.after, publicAuditEvent({changes:raw}).changes]) {
+    assert.equal(clean.rows[0].changes, "[скрыто]");
+    assert.equal(clean.rows[0].row, 4);
+    for (const key of ["url","error","payload"]) assert.equal(clean[key], "[скрыто]");
+    assert.equal(clean.summary.created, 1);
+    assert.equal(clean.status, "created");
+  }
+  assert.ok(raw.rows[0].changes.includes("Synthetic Person"));
+});
