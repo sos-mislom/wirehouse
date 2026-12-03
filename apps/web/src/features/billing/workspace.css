@@ -329,6 +329,8 @@
   background: var(--ui-surface-alt, #f5f6f7);
   font-weight: 600;
   text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .accounting-view .register-cell--end .account-context-label { justify-items: end; }
 @media (max-width: 720px) {
