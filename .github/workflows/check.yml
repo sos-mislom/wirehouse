@@ -51,7 +51,7 @@ jobs:
       - run: npm run test:postgres
       - run: node scripts/package-technical-docs.mjs
       - run: python3 scripts/verify-technical-docs.py bytrix-technical-docs.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bytrix-technical-docs
           path: bytrix-technical-docs.zip
@@ -62,7 +62,7 @@ jobs:
       - run: npm run test:ui:components
       - run: node --test --test-concurrency=1 tests/browser-floorplan-preview.mjs tests/browser-plan-unit-navigation.mjs tests/browser-handover.mjs tests/browser-handover-protocol.mjs tests/browser-reading-delivery.mjs tests/browser-service-analytics.mjs tests/browser-notification-routing.mjs tests/browser-exchange-journal.mjs tests/browser-ticket-views.mjs
       - run: npm run test:browser
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plan-layer-acceptance
           path: .deploy/plan-discipline-layers.png

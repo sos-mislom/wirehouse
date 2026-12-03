@@ -31,7 +31,7 @@ jobs:
         run: npm audit --json --audit-level=high --registry=https://registry.npmjs.org > dependency-audit.json
       - name: Retain the actual advisory report
         if: always() && (hashFiles('dependency-audit.json') != '' || hashFiles('runtime-api-dependency-audit.json') != '')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dependency-audit
           path: |
