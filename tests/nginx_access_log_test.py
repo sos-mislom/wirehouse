@@ -3,10 +3,14 @@ import json
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import urllib.error
+import urllib.request
 
 
 DEPLOY = Path(__file__).resolve().parents[1] / "infra/deploy"
@@ -53,11 +57,25 @@ class NginxAccessLogTests(unittest.TestCase):
         sample = { "time_iso8601": "2026-12-03T14:00:00+00:00", "request_id": "0" * 32,
             "server_name": "bytrix.ru", "upstream_http_x_request_id": "1" * 36,
             "status": "503", "upstream_status": "502, 503", "body_bytes_sent": "32",
-            "request_time": "0.040", "upstream_response_time": "0.015, 0.025" }
+            "request_time": "0.040", "upstream_response_time": "0.015, 0.025",
+            "upstream_connect_time": "0.010", "upstream_header_time": "0.023" }
         fields = json.loads(re.sub(r"\$(\w+)", lambda m: sample[m[1]], template))
         self.assertEqual(fields["status"], 503)
         self.assertEqual(fields["seconds"], 0.04)
         self.assertEqual(fields["apiRequestId"], sample["upstream_http_x_request_id"])
+
+    def test_request_errors_keep_structured_diagnostics_only(self):
+        source = self.before["wirehouse.conf"].replace("    access_log", "    error_log /tmp/raw;\n    access_log")
+        self.before["wirehouse.conf"] = source
+        prepared = private_log.render(self.before, declaration)
+        for content in prepared.values():
+            self.assertIn("error_log /dev/null;", content)
+            self.assertNotIn("/tmp/raw", content)
+        self.assertIn('"upstreamStatus"', declaration)
+        self.assertIn('"connectSeconds"', declaration)
+        self.assertIn('"headerSeconds"', declaration)
+        for field in ("$request_uri", "$uri", "$args", "$request_body", "$http_authorization"):
+            self.assertNotIn(field, declaration)
 
     def test_validation_or_reload_failure_restores_the_exact_previous_pair(self):
         for failure in ["validate", "reload"]:
@@ -105,6 +123,49 @@ class NginxAccessLogTests(unittest.TestCase):
         conf = self.sites / "syntax.conf"
         conf.write_text("error_log logs/error.log; pid logs/nginx.pid; events {} http { include wirehouse*.conf; }")
         subprocess.run(["nginx", "-p", str(self.sites) + "/", "-c", str(conf), "-t"], check=True)
+
+    @unittest.skipUnless(shutil.which("nginx"), "requires native nginx")
+    def test_native_document_error_remains_diagnosable_without_logging_its_grant(self):
+        with socket.socket() as reserved:
+            reserved.bind(("127.0.0.1", 0))
+            port = reserved.getsockname()[1]
+        logs = self.sites / "logs"
+        logs.mkdir()
+        (self.sites / "public").mkdir()
+        sources = {key: self.before[key].replace("server {\n",
+            f"server {{\n    listen 127.0.0.1:{port};\n    root {self.sites}/public;\n") for key in private_log.FILES}
+        for name, source in private_log.render(sources, declaration).items():
+            (self.sites / name).write_text(source.replace("/var/log/nginx/wirehouse.access.log", str(logs / "access.log")))
+        conf = self.sites / "site.conf"
+        conf.write_text("daemon off; master_process off; pid logs/nginx.pid; error_log logs/error.log; events {} http { include wirehouse*.conf; }")
+        with (logs / "launcher.log").open("wb") as stream:
+            proc = subprocess.Popen(["nginx", "-p", str(self.sites) + "/", "-c", str(conf)],
+                                    stdout=stream, stderr=stream)
+            try:
+                marker = "owned-document-grant-canary"
+                request = urllib.request.Request(f"http://127.0.0.1:{port}/api/documents/access/{marker}",
+                                                 headers={"Host": "bytrix.ru"})
+                deadline = time.monotonic() + 5
+                while True:
+                    try:
+                        with urllib.request.urlopen(request, timeout=1):
+                            self.fail("An empty document directory must return 404")
+                    except urllib.error.HTTPError as error:
+                        self.assertEqual(error.code, 404)
+                        error.close()
+                        break
+                    except urllib.error.URLError:
+                        if proc.poll() is not None or time.monotonic() > deadline:
+                            self.fail("Isolated nginx did not start")
+                        time.sleep(.05)
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                proc.wait(timeout=5)
+        row = json.loads((logs / "access.log").read_text().splitlines()[-1])
+        self.assertEqual(row["status"], 404)
+        self.assertTrue(row["requestId"])
+        self.assertTrue(all(marker not in p.read_text() for p in logs.glob("*.log")))
 
 
 if __name__ == "__main__":

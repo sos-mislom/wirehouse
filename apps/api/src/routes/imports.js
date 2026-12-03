@@ -1,4 +1,5 @@
 import { parseJsonBody } from "../http/body.js";
+import { canAccessImportOperations, canImport, importHistoryScope } from "../domain/import-access.js";
 import {validateUploadedFile} from "../services/file-scanner.js";
 export function createImportsRoutes({
   requireAuth,
@@ -29,7 +30,7 @@ export function createImportsRoutes({
         return true;
       }
 
-      if (!["admin", "manager"].includes(user.role)) {
+      if (!canImport(db, user)) {
         forbidden(response);
         return true;
       }
@@ -58,7 +59,7 @@ export function createImportsRoutes({
         return true;
       }
 
-      if (!["admin", "manager"].includes(user.role)) {
+      if (!canImport(db, user)) {
         forbidden(response);
         return true;
       }
@@ -153,13 +154,13 @@ export function createImportsRoutes({
         return true;
       }
 
-      if (!["admin", "manager"].includes(user.role)) {
+      if (!canImport(db, user)) {
         forbidden(response);
         return true;
       }
 
       ok(response, {
-        items: db.listImportApprovals().map(normalizeImportApproval),
+        items: db.listImportApprovals(importHistoryScope(db, user).ownsApproval).map(normalizeImportApproval),
       });
       return true;
     }
@@ -190,6 +191,13 @@ export function createImportsRoutes({
       }
 
       try {
+        // Historical administrator imports can lack an account reference.
+        // A named requester who lost their grant must never inherit the approver's access.
+        const requester = approval.requested_by ? db.getUserById(approval.requested_by) : user;
+        if (!canImport(db, requester)) {
+          forbidden(response);
+          return true;
+        }
         const content = Buffer.from(
           String(approval.content_base64 ?? ""),
           "base64",
@@ -200,7 +208,7 @@ export function createImportsRoutes({
           buffer: content,
           dryRun: true,
           mode: approval.mode,
-          user,
+          user: requester,
         });
         if (!preview || preview.summary.errors > 0) {
           badRequest(
@@ -216,7 +224,7 @@ export function createImportsRoutes({
           buffer: content,
           dryRun: false,
           mode: approval.mode,
-          user,
+          user: requester,
         });
         const updated = db.markImportApprovalApproved(
           approval.id,
@@ -276,13 +284,13 @@ export function createImportsRoutes({
         return true;
       }
 
-      if (!["admin", "manager"].includes(user.role)) {
+      if (!canImport(db, user)) {
         forbidden(response);
         return true;
       }
 
       ok(response, {
-        items: db.listImportBatches().map(normalizeImportBatch),
+        items: db.listImportBatches(importHistoryScope(db, user).ownsBatch).map(normalizeImportBatch),
       });
       return true;
     }
@@ -297,12 +305,21 @@ export function createImportsRoutes({
         return true;
       }
 
-      if (!["admin", "manager"].includes(user.role)) {
+      if (!canImport(db, user)) {
         forbidden(response);
         return true;
       }
 
       try {
+        const target = db.getImportBatch(importBatchRollbackMatch[1]);
+        if (!importHistoryScope(db, user).ownsBatch(target)) {
+          notFound(response);
+          return true;
+        }
+        if (!canAccessImportOperations(db, user, target)) {
+          forbidden(response);
+          return true;
+        }
         const batch = db.rollbackImportBatch(
           importBatchRollbackMatch[1],
           user.id,
@@ -331,14 +348,18 @@ export function createImportsRoutes({
         return true;
       }
 
-      if (!["admin", "manager"].includes(user.role)) {
+      if (!canImport(db, user)) {
         forbidden(response);
         return true;
       }
 
       const batch = db.getImportBatch(importBatchAuditMatch[1]);
-      if (!batch) {
+      if (!importHistoryScope(db, user).ownsBatch(batch)) {
         notFound(response);
+        return true;
+      }
+      if (!canAccessImportOperations(db, user, batch)) {
+        forbidden(response);
         return true;
       }
 

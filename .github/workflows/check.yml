@@ -25,6 +25,13 @@ jobs:
           node-version: "24.11.0"
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Test nginx privacy with an isolated local server
+        run: |
+          if ! command -v nginx >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends nginx-light
+          fi
+          python3 tests/nginx_access_log_test.py -v
       - name: Check out the baseline for the populated database upgrade
         uses: actions/checkout@v4
         with:

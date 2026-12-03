@@ -17,6 +17,7 @@ DECLARATION = re.compile(r"(?m)^log_format wirehouse_minimal [^\n]+;[ \t]*\n")
 SERVER = re.compile(r"(?ms)^server[ \t]*\{[ \t]*\n.*?^\}[ \t]*(?=\r?$)")
 NAME = re.compile(r"(?m)^(?P<i>[ \t]+)server_name[ \t]+(?P<names>[^;\n]+);[ \t]*$")
 LOG = re.compile(r"(?m)^(?P<i>[ \t]+)access_log[ \t]+(?P<args>[^;\n]+);(?P<comment>[ \t]*(?:#[^\n]*)?)$")
+ERROR = re.compile(r"(?m)^(?P<i>[ \t]+)error_log[ \t]+[^;\n]+;(?P<comment>[ \t]*(?:#[^\n]*)?)$")
 
 
 def render(sources, declaration):
@@ -41,9 +42,16 @@ def render(sources, declaration):
             if not any(log["i"] == name["i"] for log in logs):
                 block = block[:name.end()] + "\n" + name["i"] + "access_log " + ACCESS + ";" + block[name.end():]
             def replace(log):
-                args = "off" if log["args"].strip() == "off" else ACCESS
+                args = "off" if log["args"].strip() == "off" and log["i"] != name["i"] else ACCESS
                 return f'{log["i"]}access_log {args};{log["comment"]}'
-            return LOG.sub(replace, block)
+            block = LOG.sub(replace, block)
+            errors = list(ERROR.finditer(block))
+            if len(errors) != len(re.findall(r"(?m)^\s*error_log\b", block)):
+                raise ValueError(f"{filename}: unsupported error_log layout")
+            if not any(log["i"] == name["i"] for log in errors):
+                position = NAME.search(block).end()
+                block = block[:position] + "\n" + name["i"] + "error_log /dev/null;" + block[position:]
+            return ERROR.sub(lambda m: f'{m["i"]}error_log /dev/null;{m["comment"]}', block)
 
         result[filename] = SERVER.sub(private_server, source)
         if seen != allowed or len(SERVER.findall(source)) != len(re.findall(r"(?m)^[ \t]*server[ \t]*\{", source)):

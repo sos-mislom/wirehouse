@@ -8,9 +8,10 @@ import {
 } from "./constants.js";
 
 export class WarehouseDatabase extends BillingDatabase {
-  listImportApprovals() {
+  listImportApprovals(visible = () => true) {
     return clone(
       this.data.import_approvals
+        .filter(visible)
         .map((approval) => ({
           ...approval,
           row_count: Array.isArray(approval.rows) ? approval.rows.length : 0,
@@ -77,9 +78,10 @@ export class WarehouseDatabase extends BillingDatabase {
     return clone(approval);
   }
 
-  listImportBatches() {
+  listImportBatches(visible = () => true) {
     return clone(
       this.data.import_batches
+        .filter(visible)
         .map((batch) => ({
           ...batch,
           operation_count: Array.isArray(batch.operations)

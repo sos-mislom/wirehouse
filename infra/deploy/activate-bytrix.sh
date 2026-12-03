@@ -46,7 +46,8 @@ http = """server {
     listen 80;
     listen [::]:80;
     server_name bytrix.ru www.bytrix.ru;
-    access_log off;
+    access_log /var/log/nginx/wirehouse.access.log wirehouse_minimal;
+    error_log /dev/null;
     location ^~ /.well-known/acme-challenge/ {
         root /var/www/wirehouse/acme;
         default_type text/plain;
@@ -60,7 +61,8 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
     server_name www.bytrix.ru;
-    access_log off;
+    access_log /var/log/nginx/wirehouse.access.log wirehouse_minimal;
+    error_log /dev/null;
     ssl_certificate /etc/letsencrypt/live/www.bytrix.ru/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/www.bytrix.ru/privkey.pem;
     return 308 https://bytrix.ru$request_uri;
@@ -70,6 +72,11 @@ server {
 # installed here by enable-private-access-log.py across hostname renewals.
 declaration = "".join(line for line in Path(previous).read_text().splitlines(keepends=True)
                       if line.startswith("log_format wirehouse_minimal "))
+if not declaration and "log_format wirehouse_minimal " not in source:
+    # Support initial activation on the older installation before the format
+    # is installed. There is no safe named stream for its redirect-only sites.
+    http = http.replace("access_log /var/log/nginx/wirehouse.access.log wirehouse_minimal;", "access_log off;")
+    www = www.replace("access_log /var/log/nginx/wirehouse.access.log wirehouse_minimal;", "access_log off;")
 Path(candidate).write_text(declaration + http + block + (www if include_www == "yes" else ""))
 PY
   if ! cmp -s "$candidate" "$site"; then

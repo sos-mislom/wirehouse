@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { canLinkImportedTenant, importTargetAllowed } from "../domain/import-access.js";
 export function createImportsService({
   normalizeImportHeader,
   excelFile,
@@ -263,6 +264,11 @@ export function createImportsService({
     const leases = db.listLeases().map(normalizeLease);
     const invoices = db.listBillingInvoices().map(normalizeBillingInvoice);
     const payments = db.listBillingPayments().map(normalizeBillingPayment);
+    const requireTarget = (type, id) => {
+      if (!importTargetAllowed(db, user, type, id)) {
+        throw new Error("Запись недоступна для импорта в этом контексте");
+      }
+    };
 
     for (const row of parsedRows) {
       try {
@@ -272,8 +278,10 @@ export function createImportsService({
         let entityId = "";
         let entityType = "";
         let rollbackBefore = null;
+        let propertyId = null;
         if (templateId === "tenants") {
           entityType = "tenant";
+          propertyId = user.property_id;
           const existing = uniqueImportMatch(
             tenants,
             [
@@ -292,6 +300,8 @@ export function createImportsService({
             ],
             "Tenant",
           );
+          if (existing) requireTarget("tenants", existing.id);
+          else requireTarget("properties", user.property_id);
           action = getImportAction({ mode: importMode, existing });
           if (action === "create") {
             requireImportFields(row.values, [
@@ -335,12 +345,15 @@ export function createImportsService({
           if (!property) {
             throw new Error("Объект не найден");
           }
+          propertyId = property.id;
           const existing = units.find(
             (unit) =>
               unit.propertyId === property.id &&
               normalizeImportHeader(unit.number) ===
                 normalizeImportHeader(row.values.number),
           );
+          if (existing) requireTarget("units", existing.id);
+          else requireTarget("properties", property.id);
           action = getImportAction({ mode: importMode, existing });
           if (action === "create") {
             requireImportFields(row.values, ["area"]);
@@ -380,6 +393,7 @@ export function createImportsService({
               normalizeImportHeader(lease.contractNumber) ===
               normalizeImportHeader(row.values.contractNumber),
           );
+          if (existing) requireTarget("leases", existing.id);
           action = getImportAction({ mode: importMode, existing });
           if (action === "create") {
             requireImportFields(row.values, [
@@ -410,7 +424,12 @@ export function createImportsService({
           if (row.values.unit && !unit) {
             throw new Error("Помещение не найдено");
           }
+          if (unit) requireTarget("units", unit.id);
+          if (tenant && !canLinkImportedTenant(db, user, tenant.id)) {
+            throw new Error("Арендатор недоступен для этого договора");
+          }
           const nextUnitId = unit?.id ?? existing?.unitId;
+          propertyId = db.getById("units", nextUnitId)?.property_id;
           if (
             nextUnitId &&
             leases.some(
@@ -476,6 +495,9 @@ export function createImportsService({
           if (!invoice) {
             throw new Error("Invoice not found");
           }
+          requireTarget("billing_invoices", invoice.id);
+          const billedLease = db.getById("leases", invoice.leaseId);
+          propertyId = db.getById("units", billedLease?.unit_id)?.property_id;
 
           const existing = row.values.reference
             ? payments.find(
@@ -519,6 +541,7 @@ export function createImportsService({
             entity_id: createdRecord.id,
             action,
             before: rollbackBefore,
+            ...(propertyId ? { propertyId } : {}),
           });
         }
 
