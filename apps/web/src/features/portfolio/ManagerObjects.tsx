@@ -169,6 +169,7 @@ export function ManagerObjects() {
               propertyId={selectedPropertyId}
               units={overview.units}
               tickets={tickets}
+              onUnit={openUnitDetail}
               onEdit={
                 hasPermission(session.user, "plans.write")
                   ? editPlan

@@ -15,8 +15,16 @@ const workspace = Object.keys(tables).filter(
   (name) =>
     !["exchange_inbox", "exchange_outbox", "auth_challenges"].includes(name),
 );
-export function readCollectionsFor(pathname) {
-  if (/^\/api\/floorplans\/[a-zA-Z0-9-]+(?:\/thumbnail\.svg)?$/.test(pathname))
+export function floorplanReadFor(pathname, searchParams) {
+  if (pathname === "/api/floorplans")
+    return { propertyId: searchParams.get("propertyId"), full: false };
+  const match = pathname.match(/^\/api\/floorplans\/([a-zA-Z0-9-]+)(\/thumbnail\.svg|\/full)?$/);
+  return match ? { id: match[1], full: match[2] === "/full" } : undefined;
+}
+export function readCollectionsFor(pathname, searchParams) {
+  if (pathname === "/api/operations" && searchParams?.get("floorplans") === "omit")
+    return [...workspace.filter(name => name !== "floor_plans"), "exchange_outbox"];
+  if (/^\/api\/floorplans(?:\/[a-zA-Z0-9-]+(?:\/thumbnail\.svg|\/full)?)?$/.test(pathname))
     return [...access, "floor_plans", "equipment", "floors", "entrances", "buildings"];
   if (/^\/api\/integrations\/accounting\/[a-zA-Z0-9-]+\/capabilities$/.test(pathname))
     return ["users", "accounting_sources", "integration_reports"];
@@ -28,6 +36,7 @@ export function readCollectionsFor(pathname) {
       "/api/auth/me",
       "/api/audit",
       "/api/accounting/exchange",
+      "/api/accounting/exchange.xlsx",
       "/api/system/readiness",
     ].includes(pathname)
   )

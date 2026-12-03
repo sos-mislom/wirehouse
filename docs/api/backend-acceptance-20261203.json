@@ -8,14 +8,14 @@
       "finding": "The reading response exposed engineer acceptance and verified transfer time, but no failed delivery state or safe native rejection for a reviewer without global exchange permission.",
       "implementation": "Additive accountingStatus and accountingError response properties. Error copy comes from a fixed adapter-code allowlist, only for the already-authorized current meter reviewer. Exact submission/source/message/payload identity is required; unknown native text is never exposed. Engineer acceptance remains independent of native posting proof.",
       "tests": ["tests/reading-delivery-acceptance.test.mjs", "tests/postgres/reading-delivery-acceptance.test.mjs"],
-      "fullAcceptanceBoundary": "The app does not yet render the new error DTO. Device-side sent/offline states and a real native rejection require their own end-to-end acceptance. These criteria are not marked fully accepted by backend tests alone."
+      "fullAcceptanceBoundary": "The shared web client now renders delivery state and reviewer-only error details. Device-side sent/offline states and a real native rejection still require their own end-to-end acceptance."
     },
     {
       "criteria": ["RPT-006"],
       "finding": "Reading exports contained review status only; undelivered accepted readings could not be selected distinctly from verified native transfers.",
       "implementation": "Optional delivery column group and delivery filter. not_transferred selects only source-bound engineer-accepted pending/failed/unconfirmed rows. Rejected, unreviewed and local-only rows are excluded. Existing columns and status filters retain their meaning. Error details in exports use the same reviewer ACL.",
       "tests": ["tests/reading-delivery-acceptance.test.mjs", "tests/postgres/reading-delivery-acceptance.test.mjs"],
-      "fullAcceptanceBoundary": "API/XLSX behavior is covered; adding the optional report controls to the client is separate."
+      "fullAcceptanceBoundary": "API/XLSX behavior and the shared browser delivery filter have dedicated checks. Acceptance of the user-facing report also requires its full set of filters and rows."
     },
     {
       "criteria": ["SEC-005", "SEC-009", "SEC-010"],

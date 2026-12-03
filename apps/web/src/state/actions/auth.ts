@@ -46,6 +46,7 @@ export function useAuthActions(
     | "setAccountingNotification"
     | "setDocumentNotification"
     | 'setAnnouncementNotification'
+    | "setHandoverNotification"
     | "setTicketNotification"
     | "setTenantDetailTab"
     | "setSelectedChatTenantId"
@@ -89,6 +90,7 @@ export function useAuthActions(
     setAccountingNotification,
     setDocumentNotification,
     setAnnouncementNotification,
+    setHandoverNotification,
     setTicketNotification,
     setTenantDetailTab,
     setSelectedChatTenantId,
@@ -420,6 +422,7 @@ export function useAuthActions(
     setAccountingNotification(null);
     setDocumentNotification(null);
     setAnnouncementNotification(null);
+    setHandoverNotification(null);
     setTicketNotification(null);
     setTenantDetailTab("info");
     setSelectedChatTenantId("");

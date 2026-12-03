@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./fixtures.mjs";
-import { floorplanPreview } from "../apps/api/src/domain/floorplan-preview.js";
+import { floorplanPreview, listFloorplans, fullFloorplan } from "../apps/api/src/domain/floorplan-preview.js";
+import { getOperations } from "../apps/api/src/operations.js";
 import { createFloorplanPreviewRoutes } from "../apps/api/src/routes/floorplan-preview.js";
 import { readCollectionsFor } from "../apps/api/src/persistence/read-profiles.js";
 
@@ -43,6 +44,14 @@ test("Floorplan preview preserves staff/property access and filters current unit
   }
   plan.geometry = [square({ unitId: f.unit.id }), square({ unitId: second.id }), square({ unitId: f.otherUnit.id }), square({ equipmentId: "missing-equipment" })];
   assert.deepEqual(floorplanPreview(f.db, f.worker, plan.id).metadata.geometryCounts, { shapes: 1, points: 4 });
+  plan.markers = [{ unitId: second.id, x: 10, y: 10 }, { unitId: f.unit.id, x: 20, y: 20 }];
+  const full = fullFloorplan(f.db, f.worker, plan.id);
+  assert.deepEqual(full.geometry.map(shape => shape.unitId), [f.unit.id]);
+  assert.deepEqual(full.markers.map(marker => marker.unitId), [f.unit.id]);
+  assert.equal(listFloorplans(f.db, f.worker, f.property.id, null, f.unit.id)[0].id, plan.id);
+  assert.throws(() => listFloorplans(f.db, f.worker, f.property.id, null, second.id), error => error.status === 403);
+  assert.deepEqual(getOperations(f.db, f.worker, { includeFloorplans: false }).floorplans, []);
+  assert.equal(readCollectionsFor("/api/operations", new URLSearchParams("floorplans=omit")).includes("floor_plans"), false);
   for (const actor of [tenant, { ...f.manager, is_active: 0 }])
     assert.throws(() => floorplanPreview(f.db, actor, plan.id), error => error.status === 403);
   const foreign = f.db.data.floor_plans.find(row => row.propertyId === f.other.id);

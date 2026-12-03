@@ -21,6 +21,7 @@ import { MaintenanceTeamName } from "../business/MaintenanceTeamSelect";
 import {AuditEventDetails} from '../platform/AuditEventDetails';
 import { hasKnownReadingTariff } from "./reading-tariff";
 import { meterMeasurementLabel } from "../../../../../packages/contracts/src/meter-measurements";
+import { serviceLabel, serviceUnitLabel } from "./service-catalog";
 export function OperationCard({
   row,
   model,
@@ -175,6 +176,7 @@ export function OperationCard({
           {tab === "plans" && (
             <>
               <dl className="maintenance-plan-facts">
+                <div><dt>Услуга ППР</dt><dd>{row.serviceId ? serviceLabel(data.services.find(service => service.id === row.serviceId) ?? { id: row.serviceId, name: "Недоступна" }) : "Не назначена"}</dd></div>
                 <div>
                   <dt>Ответственная служба</dt>
                   <dd>
@@ -285,6 +287,11 @@ export function OperationCard({
           )}
           {tab === "services" && (
             <>
+              <dl className="maintenance-plan-facts">
+                <div><dt>Код услуги</dt><dd>{row.code || "Не назначен"}</dd></div>
+                <div><dt>Единица измерения</dt><dd>{serviceUnitLabel(row.unit)}</dd></div>
+                <div><dt>Родительская услуга</dt><dd>{row.parentId ? serviceLabel(data.services.find(service => service.id === row.parentId) ?? { id: row.parentId, name: "Недоступна" }) : "Нет"}</dd></div>
+              </dl>
               <span className="status-pill">
                 {row.paid ? "Платная" : "Бесплатная"} ·{" "}
                 {row.active ? "Доступна" : "Архив"}
@@ -377,10 +384,14 @@ export function OperationCard({
             </>
           )}
           {tab === "expenses" && (
-            <p>
+            <><p>
               {date(row.date)} · {row.category} ·{" "}
               <strong>{currency(row.amount)}</strong>
-            </p>
+            </p><dl className="maintenance-plan-facts">
+              <div><dt>Услуга</dt><dd>{row.serviceId ? serviceLabel(data.services.find(service => service.id === row.serviceId) ?? { id: row.serviceId, name: "Недоступна" }) : "Без распределения"}</dd></div>
+              <div><dt>Статья затрат</dt><dd>{row.costArticle || "Не указана"}</dd></div>
+              <div><dt>Месяц учёта</dt><dd>{row.period ? new Date(`${row.period}-01T12:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }) : "Не указан"}</dd></div>
+            </dl></>
           )}
           {tab === "users" && (
             <>

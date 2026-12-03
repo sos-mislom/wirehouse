@@ -103,6 +103,8 @@ export type Ticket = {
   serviceId?: string | null;
   leaseId?: string | null;
   maintenancePlanId?: string | null;
+  /** Planned classification; does not determine payment terms or hourly rates. */
+  maintenanceServiceId?: string | null;
   workLogs?: Array<{
     id: string;
     description: string;
@@ -222,6 +224,7 @@ export type FinanceSummary = {
 
 export type NotificationItem = {
   id: string;
+  handoverId?: string;
   type?: string;
   audience?: "internal" | "client";
   commentId?: string | null;
@@ -545,6 +548,8 @@ export type TenantOnboarding = {
 };
 export type FloorplanPreview = {
   id: string;
+  propertyId: string;
+  isDefault: boolean;
   name: string;
   version: number;
   updatedAt?: string;

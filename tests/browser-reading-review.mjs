@@ -85,7 +85,7 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
         await history.getByText(({pending:"На проверке",accepted:"Принято",rejected:"Отклонено"})[status], { exact: true }).waitFor();
         assert.equal(await history.locator(`time[datetime="${originalVersion}"]`).count(), 1);
         assert.equal(await history.getByText("Передано в 1С", { exact: true }).count(), delivery === "applied" ? 1 : 0);
-        assert.equal(await history.getByText("Ожидает подтверждения 1С", { exact: true }).count(), status === "accepted" && delivery === "pending" ? 1 : 0);
+        assert.equal(await history.getByText("Ожидает передачи", { exact: true }).count(), status === "accepted" && delivery === "pending" ? 1 : 0);
         if (delivery === "applied") {
           assert.equal(await row.getByText("Передано в 1С", { exact: true }).count(), 1);
           assert.equal(await history.locator(`time[datetime="${transferredAt}"]`).count(), 1);

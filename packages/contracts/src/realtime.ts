@@ -79,6 +79,8 @@ export function resourcesForPath(path: string): RealtimeResource[] {
   if (pathname.startsWith("/api/readings")) return ["readings", "access"];
   if (pathname.startsWith("/api/maintenance")) return ["maintenance"];
   if (pathname.startsWith("/api/structure")) return ["structure"];
+  if (pathname.startsWith("/api/floorplans")) return ["structure", "operations", "access", "workspace"];
+  if (pathname.startsWith("/api/handovers")) return ["workspace", "access", "documents"];
   if (pathname.startsWith("/api/operations")) return ["operations", "access"];
   if (pathname.startsWith("/api/agenda")) return ["agenda"];
   if (pathname.startsWith("/api/import-")) return ["imports"];

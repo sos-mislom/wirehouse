@@ -346,6 +346,7 @@ export function StructureWorkspace(props: Props) {
                     buildingId={b.id}
                     units={props.units}
                     tickets={props.tickets}
+                    onUnit={props.onUnit}
                     onEdit={props.canWrite ? editPlan : undefined}
                   />
                   <div className="structure-entrances">

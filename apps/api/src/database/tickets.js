@@ -128,6 +128,7 @@ export class TicketsDatabase extends LeasesDatabase {
       service_id: payload.serviceId ?? null,
       lease_id: payload.leaseId ?? null,
       maintenance_plan_id: payload.maintenancePlanId ?? null,
+      maintenance_service_id: payload.maintenanceServiceId ?? null,
       work_logs: [],
       checklist_items:
         payload.checklistItems ??

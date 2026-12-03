@@ -58,7 +58,7 @@ import { runMaintenance } from "./operations.js";
 
 import { config } from "./config.js";
 import { openDatabase } from "./persistence/database.js";
-import { readCollectionsFor } from "./persistence/read-profiles.js";
+import { floorplanReadFor, readCollectionsFor } from "./persistence/read-profiles.js";
 import { PostgresTtlStore } from "./infrastructure/postgres-ttl-store.js";
 import { bufferedResponse } from "./http/buffered-response.js";
 import { canonicalizeApiUrl, currentRequestTrace, safeTraceCode, withRequestTrace } from "./http/request-trace.js";
@@ -733,9 +733,10 @@ const server = http.createServer(withRequestTrace(async (request, response) => {
     await db.requestScope(
       {
         readOnly: method === "GET" || method === "HEAD" || reportRead,
+        floorplanRead: method === "GET" ? floorplanReadFor(pathname, url.searchParams) : undefined,
         collections:
           method === "GET" || method === "HEAD"
-            ? readCollectionsFor(pathname)
+            ? readCollectionsFor(pathname, url.searchParams)
             : undefined,
         source: `${method} ${pathname}`,
       },

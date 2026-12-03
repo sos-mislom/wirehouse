@@ -1,5 +1,5 @@
 export type FieldCommandKind = 'ticket-update'|'ticket-terms'|'reading-review'|'reading-photo'|'reading-period'|'operation-create'|'operation-update'|'document-version';
-export type FieldCommand = {kind:FieldCommandKind;id?:string;operation?:'equipment'|'meters'|'plans'|'expenses'};
+export type FieldCommand = {kind:FieldCommandKind;id?:string;operation?:'equipment'|'meters'|'plans'|'expenses'|'services'};
 /** Only explicit field-work commands, never authentication, secrets or exports. */
 export function fieldCommand(method:string,path:string):FieldCommand|null{
  let match:RegExpMatchArray|null;
@@ -8,7 +8,7 @@ export function fieldCommand(method:string,path:string):FieldCommand|null{
  if(method==='POST'&&(match=path.match(/^\/api\/readings\/submissions\/([a-zA-Z0-9-]+)\/review$/)))return{kind:'reading-review',id:match[1]};
  if(method==='PUT'&&(match=path.match(/^\/api\/readings\/submissions\/([a-zA-Z0-9-]+)\/photo$/)))return{kind:'reading-photo',id:match[1]};
  if(method==='POST'&&path==='/api/readings/periods')return{kind:'reading-period'};
- if((match=path.match(/^\/api\/operations\/(equipment|meters|plans|expenses)(?:\/([a-zA-Z0-9-]+))?$/))&&((method==='POST'&&!match[2])||(method==='PUT'&&match[2])))return{kind:method==='POST'?'operation-create':'operation-update',id:match[2],operation:match[1] as FieldCommand['operation']};
+ if((match=path.match(/^\/api\/operations\/(equipment|meters|plans|expenses|services)(?:\/([a-zA-Z0-9-]+))?$/))&&((method==='POST'&&!match[2])||(method==='PUT'&&match[2])))return{kind:method==='POST'?'operation-create':'operation-update',id:match[2],operation:match[1] as FieldCommand['operation']};
  if(method==='POST'&&(match=path.match(/^\/api\/documents\/([a-zA-Z0-9-]+)\/versions$/)))return{kind:'document-version',id:match[1]};
  return null;
 }

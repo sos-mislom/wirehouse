@@ -18,6 +18,13 @@ test('Field command receipts commit once, preserve versions and enforce current 
  assert.equal((await call('/api/tickets/'+f.ticket.id,f.manager)).body.item.title,'Осмотр ворот после смены');
  await pg.pool.query('UPDATE warehouse.users SET permissions=$2::jsonb WHERE id=$1',[f.manager.id,JSON.stringify(['workspace.read','tickets.write'])]);assert.equal((await call('/api/tickets/'+f.ticket.id,f.manager,'PUT',{updatedAt:ticket.updatedAt,title:'Осмотр ворот после смены'},changed.key)).status,403,'cached financial projection is not leaked after permission revocation');await pg.pool.query('UPDATE warehouse.users SET permissions=NULL WHERE id=$1',[f.manager.id]);
  const equipment=await command('POST','/api/operations/equipment',{propertyId:f.property.id,unitId:f.unit.id,name:'Вентиляция у ворот',type:'ventilation',status:'active'},201);
+ const catalogInput={propertyId:f.property.id,name:'Осмотр вентиляции',code:'FAN-01',unit:'hour'};
+ const catalog=await command('POST','/api/operations/services',catalogInput,201);
+ await command('PUT','/api/operations/services/'+catalog.body.item.id,{updatedAt:catalog.body.item.updatedAt,name:'Осмотр вентустановки'});
+ assert.equal((await pg.pool.query('SELECT count(*)::int AS n FROM warehouse.service_catalog WHERE property_id=$1 AND code=$2',[f.property.id,catalogInput.code])).rows[0].n,1);
+ await pg.pool.query('UPDATE warehouse.users SET permissions=$2::jsonb WHERE id=$1',[f.manager.id,JSON.stringify(['workspace.read'])]);
+ assert.equal((await call('/api/operations/services',f.manager,'POST',catalogInput,catalog.key)).status,403);
+ await pg.pool.query('UPDATE warehouse.users SET permissions=NULL WHERE id=$1',[f.manager.id]);
  assert.equal((await pg.pool.query('SELECT count(*)::int n FROM warehouse.equipment WHERE id=$1',[equipment.body.item.id])).rows[0].n,1);
  const moved=await command('PUT','/api/operations/equipment/'+equipment.body.item.id,{updatedAt:equipment.body.item.updatedAt,name:'Вентиляция у рампы'});
  assert.equal((await call('/api/operations/equipment/'+equipment.body.item.id,f.manager,'PUT',{updatedAt:equipment.body.item.updatedAt,name:'Устаревшая версия'},'field-stale-equipment-key-0001')).status,409);

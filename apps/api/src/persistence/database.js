@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 import { appendAudit } from "./audit.js";
 import { decodeRow } from "./schema.js";
 import { tables } from "./schema.js";
-import { exchangePage } from "./exchange-page.js";
+import { exchangeExportRows, exchangePage } from "./exchange-page.js";
 import { literalSearch, searchable } from "./search.js";
 import { createAuthRepository } from "./auth-sessions.js";
 import { createObservabilityRepository } from "./observability.js";
@@ -210,11 +210,16 @@ export async function openDatabase({ databaseUrl }) {
         throw new Error("Exchange page requires a read-only request scope");
       return exchangePage(scope.client, query);
     },
+    async exchangeExportRows(query, limit) {
+      const scope = context.getStore();
+      if (!scope?.readOnly) throw new Error("Exchange export requires a read-only request scope");
+      return exchangeExportRows(scope.client, query, limit);
+    },
     async requestScope(
-      { readOnly = false, source = "system", collections } = {},
+      { readOnly = false, source = "system", collections, floorplanRead } = {},
       fn,
     ) {
-      if (!readOnly && collections)
+      if (!readOnly && (collections || floorplanRead))
         throw new Error("Partial write models are not supported");
       if (context.getStore())
         throw new Error("Nested database request scopes are not supported");
@@ -237,6 +242,7 @@ export async function openDatabase({ databaseUrl }) {
         const before = await loadRows(client, {
           auditLimit: 200,
           collections,
+          floorplanRead,
           retainReadingPhotoHistory:
             !collections ||
             collections.some((name) =>

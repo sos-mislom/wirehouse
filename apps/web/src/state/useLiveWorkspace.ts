@@ -80,7 +80,7 @@ export function useLiveWorkspace(m: WorkspaceModel) {
   );
   useResult<OperationsData>(
     token,
-    "/api/operations",
+    "/api/operations?floorplans=omit",
     true,
     m.setOperations,
     m.setError,

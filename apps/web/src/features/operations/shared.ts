@@ -43,6 +43,7 @@ export type Ticket = {
   serviceId?: string | null;
   leaseId?: string | null;
   maintenancePlanId?: string | null;
+  maintenanceServiceId?: string | null;
   workLogs?: Row[];
   assignedToName?: string | null;
   createdAt?: string;

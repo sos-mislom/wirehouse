@@ -11,6 +11,7 @@ import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { useSurfaceView } from "../operations/useSurfaceView";
 import { LeaseLines } from "./LeaseLines";
 import { NativeContractType } from "./NativeContractType";
+import { HandoverWorkspace } from "../handovers/HandoverWorkspace";
 export function ManagerLeases() {
   const {
     managerUi,
@@ -34,7 +35,7 @@ export function ManagerLeases() {
   const [view, setView] = useSurfaceView(
     `wirehouse.view.leases:${session.user.id}`,
     "lines",
-    ["lines", "table"] as const,
+    ["lines", "table", "handovers"] as const,
   );
   const leaseActions = (lease: (typeof managerLeaseRows)[number]) => (
     <>
@@ -75,7 +76,7 @@ export function ManagerLeases() {
           </IconButton>
         </WorkspaceHeaderActions>
       </div>
-      <FilterBar>
+      {view !== "handovers" && <FilterBar>
         <label>
           Стадия
           <Select
@@ -124,18 +125,20 @@ export function ManagerLeases() {
             </option>
           </Select>
         </label>
-      </FilterBar>
+      </FilterBar>}
 
       <WorkspaceTabs
         idPrefix="leases-view"
         label="Договоры: представление"
         value={view}
-        onChange={(id) => setView(id === "table" ? "table" : "lines")}
+        onChange={(id) => setView(id === "handovers" ? id : id === "table" ? "table" : "lines")}
         items={[
           { id: "lines", label: "Линии", count: managerLeaseRows.length },
           { id: "table", label: "Таблица" },
+          { id: "handovers", label: "Передача помещений" },
         ]}
       />
+      {view === "handovers" && <div role="tabpanel" id="leases-view-panel-handovers" aria-labelledby="leases-view-tab-handovers"><HandoverWorkspace/></div>}
       {view === "lines" && (
         <article
           className="mvp-card lease-lines-card"

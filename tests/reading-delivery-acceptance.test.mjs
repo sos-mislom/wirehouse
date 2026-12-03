@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
+import { resourcesForChanges } from '../apps/api/src/realtime/topics.js';
+import { resourcesForPath } from '../packages/contracts/src/realtime.ts';
 import { fixture } from './fixtures.mjs';
 import { saveSource, saveExternalLink } from '../apps/api/src/domain/accounting.js';
 import { saveOperation } from '../apps/api/src/operations.js';
@@ -88,4 +90,8 @@ test('Reading report keeps engineer acceptance separate from native delivery and
   const workerFile = await exportReport(f.db, f.worker, 'readings', { ...input, ids: [failed.id], filters: { delivery: 'failed' } });
   const workerBook = new ExcelJS.Workbook(); await workerBook.xlsx.load(workerFile.content);
   assert.equal(JSON.stringify(workerBook.worksheets[0].getRow(2).values).includes('NATIVE_PREVIOUS_READING_CONFLICT'), false);
+});
+test('A native delivery receipt invalidates the authorized reading view without waiting for another submission', () => {
+  const nativeChange = resourcesForChanges(['exchange_outbox']);
+  assert.ok(resourcesForPath('/api/readings').some(resource => nativeChange.includes(resource)));
 });

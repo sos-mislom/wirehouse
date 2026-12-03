@@ -41,6 +41,7 @@ const migrations = [
   '034-integration-operations.sql',
   '035-service-analytics.sql',
   '036-handover.sql',
+  '037-maintenance-service.sql',
 ];
 
 async function sources() {

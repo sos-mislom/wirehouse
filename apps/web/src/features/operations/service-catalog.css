@@ -1,0 +1,12 @@
+.operation-editor-form .ui-field > label {
+  font-weight: 400;
+  line-height: 20px;
+}
+.ticket-work-logs .work-log-allocation {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}

@@ -47,7 +47,7 @@ export function useOperationsModel({
   };
   const resource = useLiveQuery<OperationsData>(
     token,
-    "/api/operations",
+    "/api/operations?floorplans=omit",
     emptyData,
   );
   const data = resource.data;

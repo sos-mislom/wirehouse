@@ -29,6 +29,7 @@ export function useNavigationActions(
     | "setAccountingNotification"
     | "setDocumentNotification"
     | 'setAnnouncementNotification'
+    | "setHandoverNotification"
     | "setTicketNotification"
     | "setOperationsRoute"
     | "isManagerShell"
@@ -57,6 +58,7 @@ export function useNavigationActions(
     setAccountingNotification,
     setDocumentNotification,
     setAnnouncementNotification,
+    setHandoverNotification,
     setTicketNotification,
     setOperationsRoute,
     isManagerShell,
@@ -105,6 +107,7 @@ export function useNavigationActions(
   };
 
   const openTicketDetail = (ticketId: string) => {
+    setHandoverNotification(null);
     setReadingNotification(null);
     setAccountingNotification(null);
     setDocumentNotification(null);
@@ -122,8 +125,15 @@ export function useNavigationActions(
 
   const openNotificationTarget = (
     item: Pick<NotificationItem, "entityType" | "entityId" | "type"> &
-      Partial<Pick<NotificationItem, "message" | "createdAt">>,
+      Partial<Pick<NotificationItem, "message" | "createdAt">> & {handoverId?:string|null},
   ) => {
+    if (item.entityType==="lease" && item.handoverId && ["handover_scheduled","handover_ready"].includes(item.type ?? "")) {
+      setDocumentNotification(null);
+      setAnnouncementNotification(null);
+      setHandoverNotification({id:item.handoverId,requestId:crypto.randomUUID()});
+      return;
+    }
+    setHandoverNotification(null);
     if (item.entityType === "account_statement" && item.entityId) {
       setReadingNotification(null);
       setTicketNotification(null);

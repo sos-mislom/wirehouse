@@ -29,7 +29,7 @@ function describe(
   if(field?.kind==='reading-period')return `Период показаний · ${String(body.name??'')}`;
   if(field?.kind==='document-version')return `Новая версия документа · ${String(body.name??body.fileName??'')}`;
   if(field?.kind==='operation-create'||field?.kind==='operation-update'){
-    const names={equipment:'оборудование',meters:'счётчик',plans:'график ППР',expenses:'расход'};
+    const names={equipment:'оборудование',meters:'счётчик',plans:'график ППР',expenses:'расход',services:'услугу'};
     return `${field.kind==='operation-create'?'Добавить':'Изменить'} ${names[field.operation!]??'запись'}${body.name?` · ${String(body.name)}`:''}`;
   }
   const links = body.links as { entityId?: string;entityType?:string }[] | undefined;

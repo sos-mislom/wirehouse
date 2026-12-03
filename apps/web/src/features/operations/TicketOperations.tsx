@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { isOpenTicket } from "../../../../../packages/contracts/src/domain.js";
-import { Button, Input, Select } from "../../ui";
+import { Button, Field, Input, Select } from "../../ui";
 import { TicketProps, currency, request, statusNames } from "./shared";
+import { serviceLabel } from "./service-catalog";
+import { workLogFormDto } from "../../api/operation-form";
+import "./service-catalog.css";
 export function TicketOperations({
   token,
   ticket,
@@ -26,6 +29,7 @@ export function TicketOperations({
     description: "",
     hours: "",
     materialCost: "",
+    serviceId: "",
   });
   const equipment =
     operations?.equipment.filter((e) => e.unitId === ticket.unitId) || [];
@@ -40,6 +44,7 @@ export function TicketOperations({
         (s.active || s.id === ticket.serviceId),
     ) || [];
   const service = services.find((s) => s.id === ticket.serviceId);
+  const plannedService = operations?.services.find(s => s.id === ticket.maintenanceServiceId);
   const logs = ticket.workLogs || [];
   const cost = logs.reduce((sum, row) => sum + row.cost, 0);
   const changeLink = async (key: string, value: string) => {
@@ -198,6 +203,7 @@ export function TicketOperations({
                 ? ` · ТМЦ ${currency(log.materialCost)} · всего ${currency(log.cost)}`
                 : ""}{" "}
               · {log.createdByName}
+              {log.serviceId !== undefined && <small className="work-log-allocation">Услуга: {log.serviceId ? serviceLabel(operations?.services.find(service => service.id === log.serviceId) ?? { id: log.serviceId, name: "Недоступна" }) : "Без распределения"}</small>}
             </p>
           ))}
           {!readOnly && isOpenTicket(ticket.status) && (
@@ -212,13 +218,9 @@ export function TicketOperations({
                     `/api/operations/tickets/${ticket.id}/work`,
                     token,
                     "POST",
-                    {
-                      description: work.description,
-                      hours: Number(work.hours || 0),
-                      materialCost: Number(work.materialCost || 0),
-                    },
+                    workLogFormDto(work),
                   );
-                  setWork({ description: "", hours: "", materialCost: "" });
+                  setWork({ description: "", hours: "", materialCost: "", serviceId: "" });
                   await onRefresh();
                 } catch (error) {
                   setError((error as Error).message);
@@ -237,6 +239,13 @@ export function TicketOperations({
                   }
                 />
               </label>
+              <Field label="Услуга для распределения затрат">
+                {props => <Select {...props} disabled={busy} value={work.serviceId} onChange={event => setWork({ ...work, serviceId: event.target.value })}>
+                  <option value="">{plannedService ? `Услуга ППР — ${serviceLabel(plannedService)}` : service ? `Услуга заявки — ${serviceLabel(service)}` : "Услуга заявки не выбрана"}</option>
+                  <option value="__none__">Без распределения по услуге</option>
+                  {services.filter(service => service.active).map(service => <option key={service.id} value={service.id}>{serviceLabel(service)}</option>)}
+                </Select>}
+              </Field>
               <label>
                 Трудозатраты, ч
                 <Input

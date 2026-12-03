@@ -31,4 +31,5 @@ jobs:
       - run: node --test --test-concurrency=1 tests/browser-upload-progress.mjs tests/browser-reading-offline.mjs tests/browser-operational-monitoring.mjs tests/browser-optimistic-chat.mjs tests/browser-chat-loading.mjs tests/browser-readings-toolbar.mjs
       - run: npm run test:mobile:back
       - run: npm run test:ui:components
+      - run: node --test --test-concurrency=1 tests/browser-floorplan-preview.mjs tests/browser-handover.mjs tests/browser-reading-delivery.mjs tests/browser-service-analytics.mjs tests/browser-notification-routing.mjs tests/browser-exchange-journal.mjs
       - run: npm run test:browser

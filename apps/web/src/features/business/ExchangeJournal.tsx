@@ -1,13 +1,29 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   AccountingSource,
   ExchangeJournalItem,
 } from "../../../../../packages/contracts/src/accounting";
-import { apiRequest } from "../../api/client";
-import { Button, Select } from "../../ui";
-import { Feedback, date } from "./shared";
+import {
+  journalElapsedSeconds,
+  journalIssue,
+  journalStatus,
+} from "../../../../../packages/contracts/src/exchange-journal";
+import { apiRequest, authenticatedFetch } from "../../api/client";
+import { deliverFile } from "../../platform/native";
+import { Button, IconButton, Select } from "../../ui";
+import { ActionIcon, Feedback, date } from "./shared";
 import { Register } from "./Register";
 import { usePagedResource } from "./usePagedResource";
+
+function elapsed(seconds: number | null) {
+  if (seconds === null) return "—";
+  if (seconds < 60) return `${seconds} с`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} мин`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ч ${minutes % 60} мин`;
+  return `${Math.floor(hours / 24)} дн. ${hours % 24} ч`;
+}
 
 export function ExchangeJournal({
   token,
@@ -23,6 +39,16 @@ export function ExchangeJournal({
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const pending = useRef(false);
+  const exportRequest = useRef<AbortController | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    setExporting(false);
+    return () => {
+      exportRequest.current?.abort();
+      exportRequest.current = null;
+    };
+  }, [token]);
   const path =
     "/api/accounting/exchange?" +
     new URLSearchParams({ direction, status, sourceId });
@@ -31,6 +57,47 @@ export function ExchangeJournal({
     path,
     "Сообщения",
   );
+  const hasPending = resource.items.some((row) => row.status === "pending");
+  useEffect(() => {
+    if (!hasPending) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasPending]);
+  async function download() {
+    if (exportRequest.current) return;
+    const request = new AbortController();
+    exportRequest.current = request;
+    setExporting(true);
+    setError("");
+    try {
+      const filters = new URLSearchParams({
+        sourceId,
+        direction,
+        status,
+        q: resource.query,
+      });
+      const response = await authenticatedFetch(
+        `/api/accounting/exchange.xlsx?${filters}`,
+        token,
+        { signal: request.signal },
+      );
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error || "Не удалось скачать журнал");
+      }
+      const file = await response.blob();
+      if (!request.signal.aborted)
+        await deliverFile(file, "Журнал обмена.xlsx");
+    } catch (e) {
+      if (!request.signal.aborted) setError((e as Error).message);
+    } finally {
+      if (exportRequest.current === request) {
+        exportRequest.current = null;
+        setExporting(false);
+      }
+    }
+  }
   async function retry(row: ExchangeJournalItem) {
     if (pending.current) return;
     pending.current = true;
@@ -63,6 +130,15 @@ export function ExchangeJournal({
           id: row.direction + ":" + row.id,
         }))}
         pagination={resource}
+        action={
+          <IconButton
+            label="Скачать журнал обмена в Excel"
+            busy={exporting}
+            onClick={() => void download()}
+          >
+            <ActionIcon name="download" />
+          </IconButton>
+        }
 
         filters={
           <>
@@ -108,6 +184,11 @@ export function ExchangeJournal({
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
+                    {sources.some(
+                      (other) => other.id !== s.id && other.name === s.name,
+                    )
+                      ? ` · ${s.id}`
+                      : ""}
                   </option>
                 ))}
               </Select>
@@ -133,14 +214,22 @@ export function ExchangeJournal({
             label: "Результат",
             render: (r) => (
               <>
-                {
-                  {
-                    applied: "Обработано",
-                    failed: "Ошибка",
-                    pending: "В очереди",
-                  }[r.status]
-                }
-                {r.error && <small>{r.error}</small>}
+                {journalStatus[r.status]}
+                {r.status === "failed" && <small>{journalIssue(r)}</small>}
+              </>
+            ),
+          },
+          {
+            key: "elapsed",
+            label: "Время",
+            render: (r) => (
+              <>
+                {elapsed(journalElapsedSeconds(r, now))}
+                <small>
+                  {r.status === "pending"
+                    ? "В очереди"
+                    : "До последнего изменения"}
+                </small>
               </>
             ),
           },

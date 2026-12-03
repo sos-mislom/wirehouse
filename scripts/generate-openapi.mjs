@@ -10,6 +10,7 @@ import {
 import {
   pageQuery,
   exchangePageQuery,
+  exchangeExportQuery,
 } from "../packages/contracts/src/registry.ts";
 import { tables } from "../apps/api/src/persistence/schema.js";
 import { indexedSearchQuery } from "../packages/contracts/src/indexed-search.ts";
@@ -84,6 +85,7 @@ const knownResponses = {
   "GET /api/dashboard/overview": ref("Overview"),
   "GET /api/notifications": items("NotificationItem"),
   "GET /api/floorplans/{id}": object({ item: ref("FloorplanPreview") }),
+  "GET /api/floorplans": items("FloorplanPreview"),
   "GET /api/properties": items("Property"),
   "GET /api/units": items("Unit"),
   "GET /api/tenants": items("Tenant"),
@@ -401,6 +403,12 @@ export function generateOpenApi(root = projectRoot) {
       description:
         "Optional property selection; current role/context access remains authoritative.",
     });
+  for (const [path, name, required] of [
+    ["/api/floorplans", "propertyId", true], ["/api/floorplans", "buildingId", false],
+    ["/api/floorplans", "unitId", false],
+    ["/api/handovers/candidates", "unitId", true], ["/api/handovers/candidates", "leaseId", true],
+  ]) operations.get(`GET ${path}`).operation.parameters.push({ in: "query", name, required, schema: string });
+  operations.get("GET /api/operations").operation.parameters.push({ in: "query", name: "floorplans", required: false, schema: { type: "string", enum: ["omit"] } });
   operations.get("GET /api/accounting/operations").operation.parameters.push({
     in: "query",
     name: "sourceId",
@@ -426,6 +434,10 @@ export function generateOpenApi(root = projectRoot) {
   addQuery(
     operations.get("GET /api/accounting/exchange").operation,
     contractSchema(exchangePageQuery),
+  );
+  addQuery(
+    operations.get("GET /api/accounting/exchange.xlsx").operation,
+    contractSchema(exchangeExportQuery),
   );
   addQuery(
     operations.get("GET /api/audit").operation,

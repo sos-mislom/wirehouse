@@ -3,7 +3,7 @@ import {requiredRecord,businessError} from './accounting.js';
 import {canReadDocument} from './documents.js';
 
 const deny=()=>{throw businessError('Действие больше недоступно. Обновите данные.',403,'CONTEXT_PERMISSION_DENIED');};
-const operations={equipment:['equipment','equipment.write'],meters:['meters','meters.write'],plans:['maintenance_plans','maintenance.write'],expenses:['operating_expenses','expenses.write']};
+const operations={equipment:['equipment','equipment.write'],meters:['meters','meters.write'],plans:['maintenance_plans','maintenance.write'],expenses:['operating_expenses','expenses.write'],services:['service_catalog','services.write']};
 function operationContext(db,actor,record,permission){
  if(!record?.propertyId)deny();
  requireContext(db,actor,permission,record.unitId?'units':'properties',record.unitId??record.propertyId);

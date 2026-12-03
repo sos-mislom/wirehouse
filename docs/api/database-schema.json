@@ -3686,6 +3686,12 @@
           "sql": "qualification",
           "type": "text",
           "required": false
+        },
+        {
+          "name": "service_id",
+          "sql": "service_id",
+          "type": "text",
+          "required": false
         }
       ],
       "key": [
@@ -6596,6 +6602,12 @@
           "sql": "parent_relation",
           "type": "text",
           "required": false
+        },
+        {
+          "name": "maintenance_service_id",
+          "sql": "maintenance_service_id",
+          "type": "text",
+          "required": false
         }
       ],
       "key": [
@@ -8033,6 +8045,18 @@
     {
       "from": "maintenance_plans",
       "columns": [
+        "service_id",
+        "property_id"
+      ],
+      "to": "service_catalog",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "maintenance_plans",
+      "columns": [
         "template_id"
       ],
       "to": "maintenance_templates",
@@ -8857,6 +8881,18 @@
     {
       "from": "tickets",
       "columns": [
+        "maintenance_service_id",
+        "property_id"
+      ],
+      "to": "service_catalog",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "tickets",
+      "columns": [
         "parent_ticket_id"
       ],
       "to": "tickets",
@@ -9141,6 +9177,10 @@
     {
       "name": "036-handover.sql",
       "sha256": "69b313385b6b6cba12afb26d3081ff106a7e99ce8b30eeea5c9046835f1448f4"
+    },
+    {
+      "name": "037-maintenance-service.sql",
+      "sha256": "a1be4ab68c4810a2601a7f8c84645ed495e6a65e569c7310c577a83ed03775a8"
     }
   ]
 }

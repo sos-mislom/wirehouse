@@ -13,7 +13,8 @@ import {
 import "./readings-photo.css";
 import "../../ui/personal-register.css";
 import "./readings-personal.css";
-import { ServiceStatusFilter } from "../tickets/ServiceStatusFilter";
+import { ReadingFilters } from "./ReadingFilters";
+import { matchesReadingDelivery, readingDeliveryLabels, readingDeliveryStatus } from "./reading-delivery";
 import { isRequestCancelled } from "../../api/read-errors";
 import { cameraAccept } from "../../platform/photo";
 import { PhotoSourceSheet } from "../../platform/PhotoSourceSheet";
@@ -450,7 +451,8 @@ export function ReadingsWorkspace({
       monthBounds(new Date().toISOString().slice(0, 7)),
     ),
     [reviewAccepted, setReviewAccepted] = useState(true),
-    [status, setStatus] = useState("");
+    [status, setStatus] = useState(""),
+    [delivery, setDelivery] = useState("");
   const canSubmit = hasPermission(user, "readings.submit");
   const canManagePeriods =
     hasPermission(user, "meters.write") && user.role !== "worker";
@@ -672,7 +674,8 @@ export function ReadingsWorkspace({
             <Register
               title="Показания"
               toolbarAction={submitAction}
-              exportOptions={{token,kind:'readings',filters:{status,...(workerId?{workerId}: {})}}}
+              exportOptions={{token,kind:'readings',filters:{status,delivery,...(workerId?{workerId}: {})}}}
+              filtersActive={Boolean(status || delivery)}
               action={
                 onCreateMeter && canManagePeriods ? (
                   <div className="readings-actions">
@@ -690,6 +693,7 @@ export function ReadingsWorkspace({
               rows={data.submissions.filter(
                 (s) =>
                   (!status || s.status === status) &&
+                  matchesReadingDelivery(s, delivery) &&
                   (!workerId || meters.some((m) => m.id === s.meterId)),
               )}
               selectedId={selected}
@@ -740,10 +744,15 @@ export function ReadingsWorkspace({
                   render: (s) => (
                     <>
                       {reviewLabels[s.status]}
-                      {s.status === "accepted" && s.accountingTransferredAt && <small>Передано в 1С</small>}
                       {s.anomaly && <small>Отклонение расхода</small>}
                     </>
                   ),
+                },
+                {
+                  key: "delivery",
+                  label: "Передача в 1С",
+                  optional: true,
+                  render: (s) => <span className="reading-delivery" data-state={readingDeliveryStatus(s)}>{readingDeliveryLabels[readingDeliveryStatus(s)]}</span>,
                 },
                 {
                   key: "date",
@@ -753,17 +762,11 @@ export function ReadingsWorkspace({
                 },
               ]}
               filters={
-                <div className="readings-status-control" data-active={status ? true : undefined} title={status ? reviewLabels[status as keyof typeof reviewLabels] : "Все статусы"}>
-                <ServiceStatusFilter
-                  label="Статус показания"
-                  value={status}
-                  onChange={setStatus}
-                  options={[
-                    { value: "", label: "Все статусы" },
-                    { value: "pending", label: "На проверке" },
-                    { value: "accepted", label: "Принято" },
-                    { value: "rejected", label: "Отклонено" },
-                  ]}
+                <div className="readings-status-control" data-active={status || delivery ? true : undefined}>
+                <ReadingFilters
+                  status={status}
+                  delivery={delivery}
+                  onChange={selection => { setStatus(selection.status); setDelivery(selection.delivery); }}
                 />
                 </div>
               }
@@ -886,11 +889,14 @@ export function ReadingsWorkspace({
             </li>
             {current.status === "accepted" && current.sourceId && (
               <li>
-                <span>{current.accountingTransferredAt ? "Передано в 1С" : "Ожидает подтверждения 1С"}</span>
-                {current.accountingTransferredAt && <time dateTime={current.accountingTransferredAt}>{readingEventTime(current.accountingTransferredAt)}</time>}
+                <span className="reading-delivery" data-state={readingDeliveryStatus(current)}>{readingDeliveryLabels[readingDeliveryStatus(current)]}</span>
+                {readingDeliveryStatus(current) === "transferred" && current.accountingTransferredAt && <time dateTime={current.accountingTransferredAt}>{readingEventTime(current.accountingTransferredAt)}</time>}
               </li>
             )}
           </ol>
+          {readingDeliveryStatus(current) === "failed" && hasPermission(user, "readings.review") && current.accountingError?.message && (
+            <p className="notice notice--error" aria-label="Причина отказа 1С">{current.accountingError.message}</p>
+          )}
           {current.anomaly && (
             <p className="notice">
               Отклонение расхода.{" "}

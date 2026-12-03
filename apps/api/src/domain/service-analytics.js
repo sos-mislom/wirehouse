@@ -37,11 +37,17 @@ export function expenseAnalytics(db, propertyId, input) {
   return result;
 }
 
+export function maintenancePlanService(db, propertyId, value) {
+  const { serviceId } = parseDto(workLogServiceInput, { serviceId: value ?? null });
+  serviceInProperty(db, serviceId, propertyId);
+  return serviceId;
+}
+
 export function workLogAnalytics(db, ticket, input) {
   const { serviceId } = parseDto(workLogServiceInput, { serviceId: input.serviceId });
   const rateServiceId = ticket.service_id ?? null;
   serviceInProperty(db, rateServiceId, ticket.property_id);
-  const selected = serviceId === undefined ? rateServiceId : serviceId;
+  const selected = serviceId === undefined ? (ticket.maintenance_service_id ?? rateServiceId) : serviceId;
   serviceInProperty(db, selected, ticket.property_id);
   return { serviceId: selected, rateServiceId };
 }

@@ -1,4 +1,5 @@
 import { permissionsFor } from "../../../../packages/contracts/src/permissions.ts";
+import { handoverEventTarget } from "../domain/notification-access.js";
 import { leaseContractType } from "../domain/lease-contract-type.js";
 export function createNormalizersService({ db } = {}) {
   const coerceBoolean = (value) => {
@@ -125,6 +126,7 @@ export function createNormalizersService({ db } = {}) {
     serviceId: record.service_id ?? null,
     leaseId: record.lease_id ?? null,
     maintenancePlanId: record.maintenance_plan_id ?? null,
+    maintenanceServiceId: record.maintenance_service_id ?? null,
     workLogs: record.work_logs ?? [],
     sourceChannel: record.source_channel ?? "web",
     title: record.title,
@@ -315,6 +317,7 @@ export function createNormalizersService({ db } = {}) {
   const normalizeNotification = (record) => ({
     id: record.delivery_id ?? record.id,
     ...(typeof record.type === "string" ? { type: record.type } : {}),
+    ...(record.delivery_id && handoverEventTarget(record) ? { handoverId: handoverEventTarget(record) } : {}),
     audience: record.audience === "internal" ? "internal" : "client",
     commentId: record.comment_id ?? null,
     tone: record.tone ?? "info",

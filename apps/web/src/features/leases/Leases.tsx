@@ -19,6 +19,7 @@ import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { SidePanel } from "../../ui/SidePanel";
 import { NativeContractType } from "./NativeContractType";
 import { ActionIcon } from "../business/ActionIcon";
+import { HandoverWorkspace } from "../handovers/HandoverWorkspace";
 import "../tenants/personal-mobile.css";
 export function Leases() {
   const [rentalTab, setRentalTab] = useState("accounts");
@@ -94,6 +95,7 @@ export function Leases() {
             items={[
               { id: "accounts", label: "Оплаты" },
               { id: "leases", label: "Договоры" },
+              { id: "handovers", label: "Осмотры" },
               { id: "readings", label: "Показания" },
               { id: "documents", label: "Документы" },
               { id: "services", label: "Услуги" },
@@ -101,6 +103,7 @@ export function Leases() {
             value={rentalTab}
             onChange={setRentalTab}
           />
+          {rentalTab==="handovers" && <div className="personal-rental-panel" role="tabpanel" id={`${tabId}-panel-handovers`} aria-labelledby={`${tabId}-tab-handovers`}><HandoverWorkspace/></div>}
           <div
             className="personal-rental-panel"
             role="tabpanel"

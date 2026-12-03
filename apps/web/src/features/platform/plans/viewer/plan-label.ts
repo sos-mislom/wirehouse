@@ -3,7 +3,10 @@ import type {
   Structure,
 } from "../../../../../../../packages/contracts/src/operations-platform";
 
-export function planContextLabel(plan: FloorPlan, structure: Structure) {
+export function planContextLabel(
+  plan: Pick<FloorPlan, "kind" | "name" | "floorId" | "buildingId">,
+  structure: Structure,
+) {
   if (plan.kind === "site") return `Генплан · ${plan.name}`;
   const floor = structure.floors.find((item) => item.id === plan.floorId);
   const entrance = structure.entrances.find(

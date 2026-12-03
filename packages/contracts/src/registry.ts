@@ -18,6 +18,7 @@ export const exchangePageQuery = pageQuery.extend({
     .default(""),
 });
 export type PageQuery = z.infer<typeof pageQuery>;
+export const exchangeExportQuery = exchangePageQuery.omit({ offset: true, limit: true });
 export type Page<T> = {
   items: T[];
   total: number;

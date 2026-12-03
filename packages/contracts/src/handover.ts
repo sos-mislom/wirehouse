@@ -39,7 +39,9 @@ export const handoverDefectUpdate = z.strictObject({
 export const handoverDefectTransition = z.strictObject({
   revision, reason, occurredAt: time, action: z.enum(["resolve", "verify", "reopen"]),
 });
+export const handoverDefectTicket = z.strictObject({ revision, reason });
 export const handoverContracts = [
+  { method: "POST", path: /^\/api\/handovers\/[a-zA-Z0-9-]+\/defects\/[a-zA-Z0-9-]+\/ticket$/, schema: handoverDefectTicket },
   { method: "POST", path: /^\/api\/handovers$/, schema: handoverCreate },
   { method: "PUT", path: /^\/api\/handovers\/[a-zA-Z0-9-]+$/, schema: handoverUpdate },
   { method: "PUT", path: /^\/api\/handovers\/[a-zA-Z0-9-]+\/checklist$/, schema: handoverChecklist },

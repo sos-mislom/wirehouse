@@ -18,12 +18,13 @@ import { TicketCreateFields } from "./TicketCreateFields";
 import { NotificationList } from "../dashboard/NotificationList";
 import { NotificationSettingsControls } from "../dashboard/NotificationSettings";
 import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
+import { HandoverWorkspace } from "../handovers/HandoverWorkspace";
 import "./workspace.css";
 import "./mobile-service.css";
 import "../../ui/personal-register.css";
 
 type ServiceView =
-  "list" | "create" | "readings" | "messengers" | "notifications";
+  "list" | "create" | "readings" | "messengers" | "notifications" | "handovers";
 export function Service() {
   const {
     isWorker,
@@ -81,6 +82,7 @@ export function Service() {
     },
     ...(canCreate ? [{ id: "create", label: "Создать заявку" }] : []),
     ...(canReadings ? [{ id: "readings", label: "Показания" }] : []),
+    ...(isWorker ? [{ id: "handovers", label: "Осмотры" }] : []),
     {
       id: "notifications",
       label: "Уведомления",
@@ -161,6 +163,7 @@ export function Service() {
         >
           <Register
             title={isWorker ? "Мои задания" : "Мои заявки"}
+            action={isWorker && <Button onClick={()=>selectView("handovers")}>Осмотры помещений</Button>}
             rows={filteredTickets}
             searchText={(ticket) =>
               `${ticket.number} ${ticket.title} ${ticket.propertyName ?? ""} ${ticket.unitNumber ?? ""}`
@@ -279,6 +282,7 @@ export function Service() {
             <WorkerMeters token={session.token} userId={session.user.id} />
           </section>
         )}
+        {isWorker && activeView === "handovers" && <section {...panel("handovers")}><HandoverWorkspace/></section>}
         {isWorker && (
           <section {...panel("messengers")} className="service-conversations">
             {activeView === "messengers" && <TenantChat />}
@@ -339,7 +343,7 @@ export function Service() {
           </IconButton>,
           headerHost,
         )}
-      {activeView === "create" &&
+      {(activeView === "create" || activeView === "handovers") &&
         !serviceRecordId &&
         backHost &&
         createPortal(

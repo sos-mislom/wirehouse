@@ -40,17 +40,19 @@ test(
       const [recordId,setServiceRecordId]=useState('');
       const [reading,setReadingNotification]=useState(null);
       const [ticketNotification,setTicketNotification]=useState(null);
+      const [handover,setHandoverNotification]=useState(null);
       const [operations,setOperationsRoute]=useState({tab:'equipment',recordId:'other-record',propertyId:'other-property'});
       const [overview,setOverview]=useState({notifications:[{id:'notice-a',unread:true}],leases:[],units:[]});
       const actions=useNavigationActions({
         selectedSection,setSelectedSection,selectedPropertyId,setSelectedPropertyId,
         setManagerScreen,managerScreen,ticketFrom,setTicketFrom,overview,
         setSelectedTenantId:()=>{},setTenantDetailTab:()=>{},setSelectedUnitId:()=>{},
-        setSelectedTicketId,setServiceRecordId,setReadingNotification,setTicketNotification,setOperationsRoute,
+        setSelectedTicketId,setServiceRecordId,setReadingNotification,setTicketNotification,setOperationsRoute,setHandoverNotification,
+        setDocumentNotification:()=>{},setAnnouncementNotification:()=>{},setAccountingNotification:()=>{},
         isManagerShell:role==='manager',session:{token:'fixture-token',user:{role}},
         setOverview,setError:()=>{},refreshWorkspace:async()=>{},
       });
-      window.fixture={actions,state:{selectedSection,managerScreen,ticketId,recordId,reading,operations,overview,ticketNotification}};
+      window.fixture={actions,state:{selectedSection,managerScreen,ticketId,recordId,reading,operations,overview,ticketNotification,handover}};
       return <pre>{JSON.stringify(window.fixture.state)}</pre>;
     }
     createRoot(document.getElementById('root')).render(<Harness/>);
@@ -85,7 +87,7 @@ test(
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     t.after(() => new Promise((resolve) => server.close(resolve)));
-    const browser = await chromium.launch();
+    const browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? {channel:process.env.PLAYWRIGHT_CHANNEL} : {});
     t.after(() => browser.close());
     const origin = `http://127.0.0.1:${server.address().port}`;
     for (const role of ["worker", "tenant", "manager"]) {
@@ -165,6 +167,10 @@ test(
                 recordId: "",
                 propertyId: "",
               });
+            await page.evaluate(() => window.fixture.actions.openNotificationTarget({
+              entityType:"lease",entityId:"lease-a",handoverId:"inspection-b",type:"handover_scheduled"
+            }));
+            await page.waitForFunction(()=>window.fixture.state.handover?.id==="inspection-b");
             await page.evaluate(() =>
               window.fixture.actions.openNotificationTarget({
                 entityType: "ticket",
@@ -178,6 +184,7 @@ test(
               await page.evaluate(() => window.fixture.state.reading),
               null,
             );
+            assert.equal(await page.evaluate(()=>window.fixture.state.handover),null);
             assert.deepEqual(errors, []);
           } finally {
             acknowledge?.();

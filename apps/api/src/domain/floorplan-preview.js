@@ -21,15 +21,65 @@ function visibleShape(db, actor, plan, shape) {
   return true;
 }
 
-/** Fixed-size, geometry-only preview. Never embeds or retrieves a plan's image. */
-export function floorplanPreview(db, actor, id) {
-  const plan = db.getById("floor_plans", id);
+function requireStaff(actor) {
   if (!actor || actor.is_active === 0 || actor.role === "tenant")
     throw businessError("Нет доступа к плану", 403, "FLOORPLAN_FORBIDDEN");
+}
+
+function readablePlan(db, actor, id) {
+  requireStaff(actor);
+  const plan = db.getById("floor_plans", id);
   if (!plan) throw businessError("План не найден", 404, "NOT_FOUND");
   if (!operationsScope(db, actor)(plan.propertyId) || (plan.unitId && !contextCan(db, actor, "workspace.read", "units", plan.unitId)))
     throw businessError("Нет доступа к плану", 403, "FLOORPLAN_FORBIDDEN");
+  return plan;
+}
 
+function buildingFor(db, plan) {
+  return plan.buildingId ?? (plan.floorId ? db.getById("entrances", db.getById("floors", plan.floorId)?.entranceId)?.buildingId : null) ?? null;
+}
+
+export function listFloorplans(db, actor, propertyId, buildingId, unitId) {
+  requireStaff(actor);
+  if (!propertyId) throw businessError("Выберите объект", 400, "PROPERTY_REQUIRED");
+  if (!operationsScope(db, actor)(propertyId)) throw businessError("Нет доступа к плану", 403, "FLOORPLAN_FORBIDDEN");
+  const unit = unitId ? db.getById("units", unitId) : null;
+  if (unitId && (!unit || unit.property_id !== propertyId || !contextCan(db, actor, "workspace.read", "units", unitId)))
+    throw businessError("Нет доступа к помещению", 403, "FLOORPLAN_FORBIDDEN");
+  let plans = db.data.floor_plans.filter(plan => plan.propertyId === propertyId &&
+    (!buildingId || buildingFor(db, plan) === buildingId) &&
+    (!plan.unitId || contextCan(db, actor, "workspace.read", "units", plan.unitId)));
+  if (unit) {
+    const unitBuilding = buildingFor(db, { floorId: unit.floor_id });
+    const rank = plan => {
+      if (plan.unitId && plan.unitId !== unitId) return 4;
+      if (plan.unitId === unitId || plan.geometry?.some(shape => shape?.unitId === unitId && visibleShape(db, actor, plan, shape)) ||
+        plan.markers?.some(marker => marker?.unitId === unitId)) return 0;
+      if (plan.floorId && plan.floorId === unit.floor_id) return 1;
+      if (!plan.floorId && plan.buildingId && plan.buildingId === unitBuilding) return 2;
+      return !plan.floorId && !plan.buildingId ? 3 : 4;
+    };
+    plans = plans.map(plan => ({ plan, rank: rank(plan) })).filter(item => item.rank < 4)
+      .sort((a, b) => a.rank - b.rank || Number(a.plan.isDefault === true) - Number(b.plan.isDefault === true) ||
+        (b.plan.updatedAt ?? "").localeCompare(a.plan.updatedAt ?? "") || a.plan.id.localeCompare(b.plan.id))
+      .map(item => item.plan);
+  }
+  return plans.map(plan => previewFor(db, actor, plan, false).metadata);
+}
+
+export function fullFloorplan(db, actor, id) {
+  const plan = readablePlan(db, actor, id);
+  return { ...plan, buildingId: buildingFor(db, plan), kind: plan.floorId ? "floor" : plan.buildingId ? "building" : "site", isDefault: plan.isDefault === true,
+    geometry: (plan.geometry ?? []).filter(shape => shape && visibleShape(db, actor, plan, shape)),
+    markers: (plan.markers ?? []).filter(marker => marker?.unitId && visibleShape(db, actor, plan, marker)) };
+}
+
+/** Fixed-size, geometry-only preview. Never embeds or retrieves a plan's image. */
+export function floorplanPreview(db, actor, id) {
+  return previewFor(db, actor, readablePlan(db, actor, id), true);
+}
+
+function previewFor(db, actor, plan, render) {
   const source = Array.isArray(plan.geometry) ? plan.geometry : [];
   let shapeCount = 0, pointCount = 0, sourcePoints = 0, remaining = MAX_PREVIEW_POINTS;
   let truncated = source.length > MAX_SHAPES;
@@ -46,9 +96,12 @@ export function floorplanPreview(db, actor, id) {
     if (remaining < minimum) { truncated = true; continue; }
     const count = Math.min(shape.points.length, remaining);
     // Uniform sampling keeps both endpoints; a polygon closes by SVG semantics.
-    const points = count === shape.points.length ? shape.points : Array.from({ length: count }, (_, index) => shape.points[Math.floor(index * (shape.points.length - 1) / (count - 1))]);
+    if (render) {
+      const points = count === shape.points.length ? shape.points : Array.from({ length: count }, (_, index) => shape.points[Math.floor(index * (shape.points.length - 1) / (count - 1))]);
+      selected.push({ type: shape.type, points });
+    }
     if (count < shape.points.length) truncated = true;
-    selected.push({ type: shape.type, points }); remaining -= count;
+    remaining -= count;
   }
 
   let svg = null;
@@ -71,11 +124,11 @@ export function floorplanPreview(db, actor, id) {
   }
   return {
     metadata: {
-      id: plan.id, name: plan.name, version: plan.version ?? 1, updatedAt: plan.updatedAt,
+      id: plan.id, name: plan.name, version: plan.version ?? 1, updatedAt: plan.updatedAt, propertyId: plan.propertyId, isDefault: plan.isDefault === true,
       kind: plan.floorId ? "floor" : plan.buildingId ? "building" : "site",
-      buildingId: plan.buildingId ?? (plan.floorId ? db.getById("entrances", db.getById("floors", plan.floorId)?.entranceId)?.buildingId : null) ?? null, floorId: plan.floorId ?? null,
-      hasImage: Boolean(plan.image), geometryCounts: { shapes: shapeCount, points: pointCount },
-      thumbnailAvailable: Boolean(svg), truncated,
+      buildingId: buildingFor(db, plan), floorId: plan.floorId ?? null,
+      hasImage: plan.hasImage ?? Boolean(plan.image), geometryCounts: { shapes: shapeCount, points: pointCount },
+      thumbnailAvailable: render ? Boolean(svg) : remaining < MAX_PREVIEW_POINTS, truncated,
       thumbnail: { width: WIDTH, height: HEIGHT, format: "image/svg+xml", geometryOnly: true },
     },
     svg,

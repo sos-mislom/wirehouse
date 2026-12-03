@@ -7,6 +7,7 @@ import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { useWorkspaceViewState } from "../../ui/useWorkspaceViewState";
 import { DocumentRegistry } from "../business/DocumentRegistry";
 import { NativeContractType } from "../leases/NativeContractType";
+import { BuildingPlanCard } from "../platform/plans/viewer/BuildingPlanCard";
 export function ManagerUnitDetail() {
   const {
     setManagerScreen,
@@ -29,7 +30,9 @@ export function ManagerUnitDetail() {
     busyAction,
     selectedUnitTickets,
     openTicketDetail,
+    openUnitDetail,
     session,
+    overview,
   } = useWorkspace();
   const views = [
     { id: "overview", label: "Помещение" },
@@ -124,6 +127,15 @@ export function ManagerUnitDetail() {
                 <h3>{selectedUnit.number}</h3>
               </div>
             </div>
+            {view === "overview" && <BuildingPlanCard
+              compact
+              token={session.token}
+              propertyId={selectedUnit.propertyId}
+              unitId={selectedUnit.id}
+              units={overview.units}
+              tickets={selectedUnitTickets}
+              onUnit={openUnitDetail}
+            />}
             <div className="mvp-info-list">
               <div className="mvp-info-row">
                 <span>{t.fields.property}</span>

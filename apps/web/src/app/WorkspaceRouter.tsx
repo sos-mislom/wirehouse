@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { hasPermission } from "../../../../packages/contracts/src/permissions";
 import { LoginPage } from "../features/auth/LoginPage";
 import { isRoleAllowedInApp } from "../mobile-product";
 import { usePushNotifications } from "../platform/push";
@@ -18,17 +19,27 @@ import { useWorkspaceContext } from "./WorkspaceContext";
 import "./personal-shell.css";
 import { DocumentRegistry } from "../features/business/DocumentRegistry";
 import { AnnouncementDetail } from "../features/operations/AnnouncementDetail";
+const HandoverDetail = lazy(()=>import("../features/handovers/HandoverDetail").then(module=>({default:module.HandoverDetail})));
 
-function NotificationDocumentTarget() {
+export function NotificationDocumentTarget() {
   const {
     documentNotification,
     setDocumentNotification,
     announcementNotification,
     setAnnouncementNotification,
+    handoverNotification,
+    setHandoverNotification,
     session,
   } = useWorkspaceContext();
   return (
     <>
+      {session && handoverNotification && (
+        <Suspense fallback={<p role="status">Открываем осмотр…</p>}>
+          <HandoverDetail key={session.user.id+":"+handoverNotification.requestId} id={handoverNotification.id}
+            canWrite={["admin","manager"].includes(session.user.role) && hasPermission(session.user,"portfolio.write")}
+            onClose={()=>setHandoverNotification(null)} onChanged={()=>{}}/>
+        </Suspense>
+      )}
       {documentNotification && (
         <DocumentRegistry
           targetOnly

@@ -14,7 +14,7 @@ import {validateMeterValue,meterConsumption} from "./domain/meter-specifications
 import { meterReadingBaseline } from "./domain/meter-baseline.js";
 import { canReadAnnouncement, validateAnnouncementFilters } from './domain/announcements.js';
 import {equipmentHierarchy,equipmentCoversUnit,resolveEquipmentLocation} from './domain/equipment-hierarchy.js';
-import { serviceAnalytics, expenseAnalytics, workLogAnalytics } from './domain/service-analytics.js';
+import { serviceAnalytics, expenseAnalytics, workLogAnalytics, maintenancePlanService } from './domain/service-analytics.js';
 import {
   permissionsFor,
   rolePermissions,
@@ -194,6 +194,9 @@ export function runMaintenance(db, date = today()) {
             description: `${plan.instructions || plan.name}\n\n${scope}`,
             equipmentId: plan.equipmentId,
             maintenancePlanId: plan.id,
+            // Catalog classification is separate from billing service_id:
+            // assigning a paid catalog service must not reprice routine PPR.
+            maintenanceServiceId: maintenancePlanService(db, plan.propertyId, plan.serviceId),
             slaDueAt: `${occurrence}T23:59:59.999Z`,
             checklistItems: plan.checklist.map((label) => ({
               id: id(),
@@ -548,6 +551,7 @@ export function saveOperation(db, user, kind, recordId, body) {
       throw new Error("Неизвестная специализация");
   }
   if (kind === "plans") {
+    record.serviceId = maintenancePlanService(db, propertyId, input.serviceId);
     record.importKey = existing?.importKey ?? null;
     const team = input.responsibleTeamId
       ? db.getById("service_teams", input.responsibleTeamId)
@@ -917,7 +921,7 @@ export function addWorkLog(db, user, ticketId, body) {
     return record;
   });
 }
-export function getOperations(db, user) {
+export function getOperations(db, user, { includeFloorplans = true } = {}) {
   const scope = operationsScope(db, user);
   const staff = user.role !== "tenant";
   const manager = ["admin", "manager"].includes(user.role);
@@ -925,6 +929,9 @@ export function getOperations(db, user) {
   const hierarchy=staff?equipmentHierarchy(db,user):{zones:[],systems:[]};
   result.zones=hierarchy.zones;result.systems=hierarchy.systems;
   for (const [key, collection] of Object.entries(collections)) {
+    if (key === "floorplans" && !includeFloorplans) {
+      result.floorplans = []; continue;
+    }
     let rows = db.data[collection].filter(
       (r) =>
         scope(r.propertyId) &&

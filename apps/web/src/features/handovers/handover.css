@@ -1,0 +1,57 @@
+.handover-workspace,
+.handover-form,
+.handover-history {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.handover-form label:not(.ui-checkbox),
+.handover-form fieldset,
+.handover-history li {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.handover-form fieldset,
+.handover-entry {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.handover-form legend {
+  padding-inline: 0.25rem;
+}
+.handover-form .ui-button {
+  justify-self: start;
+}
+.handover-form input,
+.handover-form textarea,
+.handover-form select {
+  min-width: 0;
+  max-width: 100%;
+}
+.handover-entry {
+  display: grid;
+  gap: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.handover-entry :is(h3, p),
+.handover-history p {
+  margin: 0;
+}
+.handover-entry .protected-file-thumbnail {
+  max-width: 18rem;
+  height: 10rem;
+}
+.handover-entry .protected-file-thumbnail img {
+  min-height: 0;
+  object-fit: contain;
+}
+.handover-history {
+  padding-inline-start: 1rem;
+  overflow-wrap: anywhere;
+}
+.handover-history li > span {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}

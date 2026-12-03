@@ -16,6 +16,7 @@ const fields: Record<OperationKind | "users", readonly string[]> = {
     "status",
   ],
   services: [
+    "code", "parentId", "unit",
     "propertyId",
     "name",
     "updatedAt",
@@ -27,6 +28,7 @@ const fields: Record<OperationKind | "users", readonly string[]> = {
     "active",
   ],
   plans: [
+    "serviceId",
     "planYear",
     "quantity",
     "responsibleTeamId",
@@ -76,7 +78,7 @@ const fields: Record<OperationKind | "users", readonly string[]> = {
     "published",
     "expiresAt",
   ],
-  expenses: ["propertyId", "name", "updatedAt", "amount", "date", "category"],
+  expenses: ["propertyId", "name", "updatedAt", "amount", "date", "category", "serviceId", "costArticle", "period"],
   floorplans: ["propertyId", "name", "updatedAt", "image", "markers"],
   users: [
     "permissions",
@@ -105,6 +107,7 @@ const numericFields = new Set([
   "coefficient","digits","decimalPlaces","maxConsumption",
 ]);
 const nullableFields = new Set([
+  "code", "parentId", "unit", "serviceId", "costArticle", "period",
   "responsibleTeamId",
   "templateId",
   "endDate",
@@ -142,4 +145,14 @@ export function operationFormDto(kind: string, draft: Record<string, unknown>) {
     dto[key] = value;
   }
   return dto;
+}
+
+/** Allocating a work log never sends a rate or changes the ticket's service. */
+export function workLogFormDto(work: { description: string; hours: string; materialCost: string; serviceId: string }) {
+  return {
+    description: work.description,
+    hours: Number(work.hours || 0),
+    materialCost: Number(work.materialCost || 0),
+    ...(work.serviceId ? { serviceId: work.serviceId === "__none__" ? null : work.serviceId } : {}),
+  };
 }

@@ -2,7 +2,7 @@
 
 Сгенерировано `node scripts/generate-openapi.mjs` из **зарегистрированных** SQL-миграций и текущего отображения бизнес-таблиц. Это схема исходников данного выпуска, а не утверждение о применённых миграциях production. Данные, контакты, хеши паролей и значения секретов не читаются.
 
-86 таблиц; 71 входят в бизнес-проекцию; 201 внешних ключей; 36 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
+86 таблиц; 71 входят в бизнес-проекцию; 203 внешних ключей; 37 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
 
 SQL-only таблицы сессий, refresh-хешей, устройств push и командных квитанций не входят в общий business snapshot. Приватные authentication receipts содержат ciphertext; refresh-токены — только хеши.
 
@@ -384,6 +384,7 @@ erDiagram
     numeric norm_hours
     text materials
     text qualification
+    text service_id FK
   }
   maintenance_templates {
     text id PK
@@ -609,6 +610,7 @@ erDiagram
     jsonb preferred_visit
     text parent_ticket_id FK
     text parent_relation
+    text maintenance_service_id FK
   }
   buildings {
     text id PK
@@ -662,6 +664,7 @@ erDiagram
   properties ||--o{ maintenance_plans : "property_id"
   users |o--o{ maintenance_plans : "responsible_id"
   service_teams |o--o{ maintenance_plans : "responsible_team_id"
+  service_catalog |o--o{ maintenance_plans : "service_id + property_id"
   maintenance_templates |o--o{ maintenance_plans : "template_id"
   units ||--o{ maintenance_plans : "unit_id"
   properties ||--o{ maintenance_templates : "property_id"
@@ -702,6 +705,7 @@ erDiagram
   equipment |o--o{ tickets : "equipment_id"
   leases |o--o{ tickets : "lease_id"
   maintenance_plans |o--o{ tickets : "maintenance_plan_id"
+  service_catalog |o--o{ tickets : "maintenance_service_id + property_id"
   tickets |o--o{ tickets : "parent_ticket_id"
   properties ||--o{ tickets : "property_id"
   service_catalog |o--o{ tickets : "service_id"
@@ -1533,5 +1537,6 @@ erDiagram
 | 034-integration-operations.sql | fc2de7c37303b150e94ca5830a71300655b605fd74dece13a0d055e7b2a87a5f |
 | 035-service-analytics.sql | 45550e9c95af24c7e4c7cb62296ed6a1a721c781182e8ed64db471489cbfcd5a |
 | 036-handover.sql | 69b313385b6b6cba12afb26d3081ff106a7e99ce8b30eeea5c9046835f1448f4 |
+| 037-maintenance-service.sql | a1be4ab68c4810a2601a7f8c84645ed495e6a65e569c7310c577a83ed03775a8 |
 
 Текущие типы бизнес-колонок: `apps/api/src/persistence/schema.js` и `business-schema.js`. Физические SQL-only колонки и связи: зарегистрированные файлы из `migrate.js`. Артефакт полного машинного описания: [database-schema.json](api/database-schema.json).

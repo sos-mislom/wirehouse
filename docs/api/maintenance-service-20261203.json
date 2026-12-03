@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-03",
+  "criterion": "CST-001",
+  "scope": "Nullable catalog service classification for maintenance schedules and newly issued PPR tasks",
+  "contract": {
+    "scheduleWrite": "POST/PUT /api/operations/plans accepts optional nullable serviceId from the same property",
+    "scheduleRead": "GET /api/operations includes plan.serviceId; the editor and card show its existing stable catalog code and name",
+    "taskRead": "Normalized ticket.maintenanceServiceId is read-only catalog classification, pinned when issuing a new task",
+    "workLog": "When serviceId is omitted, a new work log inherits the pinned maintenance classification, otherwise the existing billing service. Explicit serviceId/null still overrides allocation. rateServiceId and hourlyRate continue to use only ticket.service_id."
+  },
+  "pricingDecision": {
+    "reason": "Assigning ticket.service_id changes createTicketWorkflow.paid/basePrice, approval state and addWorkLog.hourlyRate",
+    "implementation": "Keep the existing billing service_id unchanged. Store PPR classification separately as tickets.maintenance_service_id.",
+    "ui": "Услуга ППР",
+    "notIntroduced": ["Automatic paid approval for routine PPR", "Automatic use of catalog hourlyRate/basePrice", "Historical repricing", "Native 1C contract mapping inferred from text"]
+  },
+  "migration": {
+    "file": "apps/api/src/persistence/migrations/037-maintenance-service.sql",
+    "newColumns": ["maintenance_plans.service_id", "tickets.maintenance_service_id"],
+    "preservation": "Both columns are nullable with no backfill or default service. Existing work logs, workflows, billing service IDs, costs, approvals and financial records are untouched.",
+    "integrity": ["Composite same-property catalog foreign keys", "Classification requires a maintenance plan", "Issued task classification is immutable through SQL"],
+    "compatibility": "Older schedule writers omit serviceId and retain an existing value on update. Explicit null clears only future schedule classification. New fields are additive on read models."
+  },
+  "evidence": {
+    "domain": "tests/maintenance-service.test.mjs",
+    "clientDtoAndPricing": "tests/service-analytics-ui.test.mjs",
+    "browser": "tests/browser-service-analytics.mjs at 390 and 1440 px, including PPR create/card/edit/clear",
+    "postgres": "tests/postgres/maintenance-service.test.mjs: populated pre037 migration preservation plus HTTP/SQL scope, generation, history, pricing and financial access"
+  },
+  "remainingCriterionBoundary": [
+    "A catalog code is now linked to local services, requests/work allocation and PPR classification. Native 1C lease contracts do not yet bind that code.",
+    "Full CST-001 acceptance across contracts and all analytics is not claimed.",
+    "Real 1C, production rollout and physical-device tests are outside this isolated change. PostgreSQL execution result is recorded by the parent integration run, not inferred from test presence."
+  ]
+}

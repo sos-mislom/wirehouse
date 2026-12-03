@@ -89,6 +89,7 @@ export function useWorkspaceState() {
     requestId: string;
   } | null>(null);
   const [announcementNotification,setAnnouncementNotification]=useState<{id:string;requestId:string}|null>(null);
+  const [handoverNotification,setHandoverNotification]=useState<{id:string;requestId:string}|null>(null);
   const [ticketNotification, setTicketNotification] = useState<{
     id: string;
     view: "work" | "discussion";
@@ -371,6 +372,7 @@ export function useWorkspaceState() {
     documentNotification,
     setDocumentNotification,
     announcementNotification,setAnnouncementNotification,
+    handoverNotification,setHandoverNotification,
     ticketNotification,
     setTicketNotification,
     ticketFrom,

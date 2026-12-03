@@ -4,6 +4,8 @@ import { contextCan, requireContext } from "./context-access.js";
 import { businessError, requiredRecord, stableJson } from "./accounting.js";
 import { canReadDocument } from "./documents.js";
 import { nextVersionTime } from "./version-time.js";
+import { validateTicketLinks } from "../operations.js";
+import { handoverDefectTicket } from "../../../../packages/contracts/src/handover.ts";
 import { handoverCreate, handoverUpdate, handoverChecklist, handoverTransition, handoverDefectCreate, handoverDefectUpdate, handoverDefectTransition } from "../../../../packages/contracts/src/handover.ts";
 
 const now = () => new Date().toISOString();
@@ -42,6 +44,20 @@ function validateResponsible(db, inspection, id) {
   const user = db.getById("users", id);
   if (!user || !["admin", "manager", "worker"].includes(user.role) || user.is_active !== 1 || !contextCan(db, user, "workspace.read", "units", inspection.unitId))
     throw businessError("Ответственный недоступен на объекте", 400, "HANDOVER_RESPONSIBLE_SCOPE");
+}
+export function handoverCandidates(db, actor, unitId, leaseId) {
+  if (!unitId || !leaseId) throw businessError("Выберите помещение и договор", 400, "HANDOVER_CONTEXT_REQUIRED");
+  requireWrite(db, actor, { unitId, leaseId });
+  if (requiredRecord(db, "leases", leaseId).unit_id !== unitId)
+    throw businessError("Договор относится к другому помещению", 409, "HANDOVER_LEASE_SCOPE");
+  const items = [];
+  for (const user of db.data.users) {
+    if (user.is_active !== 1 || !contextCan(db, user, "workspace.read", "units", unitId)) continue;
+    const participant = contextCan(db, user, "workspace.read", "leases", leaseId);
+    const responsible = ["admin", "manager", "worker"].includes(user.role);
+    if (participant || responsible) items.push({ id: user.id, name: user.full_name, participant, responsible });
+  }
+  return { items: items.sort((a, b) => a.name.localeCompare(b.name, "ru") || a.id.localeCompare(b.id)) };
 }
 function occurred(value, minimum = null) {
   if (Date.parse(value) > Date.now() + 300000 || minimum && Date.parse(value) < Date.parse(minimum))
@@ -86,10 +102,20 @@ export function handoverDetails(db, actor, id) {
   if (!canReadHandover(db, actor, inspection)) deny();
   const { requestHash, requestId, actSnapshot, ...publicRow } = inspection;
   const documents = rows(db, "handover_documents").filter(item => item.inspectionId === id && canReadDocument(db, actor, item.documentId));
+  const visibleTicket = ticketId => {
+    const ticket = ticketId && db.getById("tickets", ticketId);
+    return ticket && (actor.role !== "worker" || ticket.assigned_to === actor.id) &&
+      contextCan(db, actor, "workspace.read", "tickets", ticket.id) ? ticket : null;
+  };
+  const defects = rows(db, "handover_defects").filter(item => item.inspectionId === id).map(({ requestHash, requestId, ...item }) => {
+    const ticket = visibleTicket(item.ticketId);
+    return { ...item, ticketId: ticket?.id ?? null, ticketNumber: ticket?.number ?? null, documents: documents.filter(link => link.defectId === item.id) };
+  });
+  const history = rows(db, "handover_events").filter(item => item.inspectionId === id).sort((a, b) => a.revision - b.revision)
+    .map(item => item.changes?.ticketId && !visibleTicket(item.changes.ticketId) ? { ...item, changes: { ...item.changes, ticketId: null } } : item);
   return { ...publicRow, actRecorded: Boolean(actSnapshot), actSnapshot: actSnapshot && canReadDocument(db, actor, actSnapshot.documentId) ? structuredClone(actSnapshot) : null,
     participants: inspection.participantIds.map(userId => ({ userId, name: db.getById("users", userId)?.full_name ?? "Участник" })),
-    defects: rows(db, "handover_defects").filter(item => item.inspectionId === id).map(({ requestHash, requestId, ...item }) => ({ ...item, documents: documents.filter(link => link.defectId === item.id) })),
-    documents, history: rows(db, "handover_events").filter(item => item.inspectionId === id).sort((a, b) => a.revision - b.revision) };
+    defects, documents, history };
 }
 export function handoversWorkspace(db, actor, input = {}) {
   const limit = Number(input.limit ?? 50), offset = Number(input.offset ?? 0);
@@ -198,7 +224,9 @@ export function updateHandoverDefect(db, actor, id, defectId, input) {
   if (row.inspectionId !== id) throw businessError("Замечание другого осмотра", 404, "HANDOVER_DEFECT_SCOPE");
   if (row.status === "verified") throw businessError("Для изменения проверенного замечания сначала откройте его повторно", 409, "HANDOVER_DEFECT_VERIFIED");
   validateResponsible(db, inspection, body.responsibleId);
-  if (body.ticketId) {
+  if (row.ticketId && body.ticketId !== row.ticketId)
+    requireContext(db, actor, "tickets.write", "tickets", row.ticketId);
+  if (body.ticketId && body.ticketId !== row.ticketId) {
     const ticket = requiredRecord(db, "tickets", body.ticketId);
     requireContext(db, actor, "tickets.write", "tickets", ticket.id);
     if (ticket.unit_id !== inspection.unitId || ticket.lease_id !== inspection.leaseId) throw businessError("Заявка относится к другому помещению или договору", 409, "HANDOVER_TICKET_SCOPE");
@@ -207,6 +235,30 @@ export function updateHandoverDefect(db, actor, id, defectId, input) {
     for (const document of body.documents) pinDocument(db, actor, inspection, document, "photo", defectId);
     Object.assign(row, { title: body.title, description: body.description, responsibleId: body.responsibleId, dueAt: body.dueAt, ticketId: body.ticketId, updatedAt: nextVersionTime(row.updatedAt) });
     event(db, actor, inspection, "handover_defect_updated", body.reason, { responsibleId: row.responsibleId, dueAt: row.dueAt, ticketId: row.ticketId }, defectId);
+    return handoverDetails(db, actor, id);
+  });
+}
+export function openHandoverTicket(db, actor, id, defectId, input) {
+  const body = parseDto(handoverDefectTicket, input);
+  const inspection = current(db, actor, id, body.revision);
+  requireContext(db, actor, "tickets.write", "units", inspection.unitId);
+  requireContext(db, actor, "tickets.write", "leases", inspection.leaseId);
+  const defect = requiredRecord(db, "handover_defects", defectId);
+  if (defect.inspectionId !== id) throw businessError("Замечание другого осмотра", 404, "HANDOVER_DEFECT_SCOPE");
+  if (defect.ticketId || defect.status !== "open") throw businessError("Заявку можно создать для открытого замечания без заявки", 409, "HANDOVER_DEFECT_STATE");
+  const payload = {
+    unitId: inspection.unitId, leaseId: inspection.leaseId, createdBy: actor.id,
+    title: defect.title, description: defect.description || defect.title,
+    category: "damage", priority: "medium", reason: body.reason,
+    assignedTo: defect.responsibleId, sourceChannel: "web",
+  };
+  validateResponsible(db, inspection, defect.responsibleId);
+  validateTicketLinks(db, actor, payload);
+  return db.transaction(() => {
+    const ticket = db.createTicket(payload);
+    defect.ticketId = ticket.id;
+    defect.updatedAt = nextVersionTime(defect.updatedAt);
+    event(db, actor, inspection, "handover_defect_ticket_created", body.reason, { ticketId: ticket.id }, defectId);
     return handoverDetails(db, actor, id);
   });
 }

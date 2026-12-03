@@ -229,6 +229,7 @@ export const operationSchemas = {
   }),
   plans: z.strictObject({
     ...base,
+    serviceId: optionalId,
     planYear: z.number().int().min(1900).max(9999).optional(),
     quantity: z.number().finite().positive().max(1000000000).optional(),
     responsibleTeamId: optionalId,

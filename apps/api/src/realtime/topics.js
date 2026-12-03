@@ -16,6 +16,7 @@ export function resourcesForChanges(collections) {
     }
     if (name.startsWith("exchange_")) {
       topics.add("exchange");
+      if (name === "exchange_outbox") topics.add("readings");
       continue;
     }
     // Overview and operations are aggregate read models with cross-entity totals.

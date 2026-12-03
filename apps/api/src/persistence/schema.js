@@ -84,7 +84,7 @@ export const tables = {
   ),
   tickets: table(
     {
-        text: "id number unit_id property_id tenant_id created_by assigned_to category priority status source_channel title description equipment_id service_id lease_id maintenance_plan_id ticket_type_id parent_ticket_id parent_relation",
+      text: "id number unit_id property_id tenant_id created_by assigned_to category priority status source_channel title description equipment_id service_id lease_id maintenance_plan_id maintenance_service_id ticket_type_id parent_ticket_id parent_relation",
       numeric: "sla_hours",
       timestamptz: "sla_due_at created_at updated_at resolved_at closed_at",
       date: "maintenance_date",
@@ -102,6 +102,7 @@ export const tables = {
         service_id: "service_catalog",
         lease_id: "leases",
         maintenance_plan_id: "maintenance_plans",
+        maintenance_service_id: "service_catalog",
           ticket_type_id:"ticket_types",
           parent_ticket_id:"tickets",
       },
@@ -397,7 +398,7 @@ export const tables = {
   ),
   maintenance_plans: table(
     {
-      text: "id propertyId name createdBy unitId responsibleId equipmentId instructions templateId recurrence importKey responsibleTeamId materials qualification",
+      text: "id propertyId name createdBy unitId responsibleId equipmentId instructions templateId recurrence importKey responsibleTeamId materials qualification serviceId",
       integer: "intervalCount anchorDay templateVersion leadDays planYear",
       numeric: "quantity normHours",
       date: "nextDate endDate",
@@ -415,6 +416,7 @@ export const tables = {
         equipmentId: "equipment",
         templateId: "maintenance_templates",
         responsibleTeamId: "service_teams",
+        serviceId: "service_catalog",
       },
       checks: ["interval_count BETWEEN 1 AND 3660"],
     },

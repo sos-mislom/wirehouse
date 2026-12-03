@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, Select } from "../../ui";
+import { Button, Checkbox, Field, Input, Select } from "../../ui";
 import { resourceNames, specialtyNames, tabs } from "./shared";
 import {deliveredDraftChanged,type OperationsModel} from "./useOperationsModel";
 import {
@@ -14,9 +14,12 @@ import { useId, useState } from "react";
 import { AnnouncementAudience } from './AnnouncementAudience';
 import {EquipmentLocationFields} from './EquipmentLocationFields';
 import {QUEUED_MESSAGE} from '../../platform/outbox';
+import { serviceLabel, serviceParentCandidates, serviceUnitLabels } from "./service-catalog";
+import "./service-catalog.css";
 export function OperationEditor({ model }: { model: OperationsModel }) {
   const formId = useId();
   const [initialDraft] = useState(() => JSON.stringify(model.draft));
+  const [assignedServiceCode] = useState(() => model.draft?.id ? model.draft.code : null);
   const {
     draft,
     tab,
@@ -80,7 +83,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
           {model.error}
         </p>
       )}
-      <form id={formId} className="form-grid" onSubmit={save}>
+      <form id={formId} className="form-grid operation-editor-form" onSubmit={save}>
         {tab === "users" ? (
           <>
             {input("fullName", "Имя", "text", true)}
@@ -167,7 +170,9 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                     systemId:null,zoneId:null,
                     equipmentId: "",
                     responsibleId: "",
-                    ...(tab === "plans" ? { responsibleTeamId: "" } : {}),
+                    ...(tab === "plans" ? { responsibleTeamId: "", serviceId: null } : {}),
+                    ...(tab === "services" ? { parentId: null } : {}),
+                    ...(tab === "expenses" ? { serviceId: null } : {}),
                   })
                 }
               >
@@ -231,6 +236,12 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
             )}
             {tab === "plans" && (
               <>
+                <Field label="Услуга ППР">
+                  {props => <Select {...props} value={draft.serviceId ?? ""} onChange={event => change("serviceId", event.target.value)}>
+                    <option value="">Без услуги</option>
+                    {data.services.filter(service => service.propertyId === draft.propertyId && (service.active || service.id === draft.serviceId)).map(service => <option key={service.id} value={service.id}>{serviceLabel(service)}</option>)}
+                  </Select>}
+                </Field>
                 {input("planYear", "Год плана", "number", true)}
                 {input("quantity", "Количество / объем работы", "number", true)}
                 <MaintenanceTeamSelect
@@ -300,6 +311,24 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
             )}
             {tab === "services" && (
               <>
+                <Field label="Код услуги" hint={assignedServiceCode ? undefined : "После сохранения код нельзя изменить."}>
+                  {props => <Input {...props} value={draft.code ?? ""} readOnly={Boolean(assignedServiceCode)} maxLength={64}
+                    pattern={"[A-Za-z0-9][A-Za-z0-9._:\\-]{0,63}"}
+                    title="Латинские буквы, цифры, точка, дефис, двоеточие и подчёркивание"
+                    onChange={event => change("code", event.target.value)} />}
+                </Field>
+                <Field label="Родительская услуга">
+                  {props => <Select {...props} value={draft.parentId ?? ""} onChange={event => change("parentId", event.target.value)}>
+                    <option value="">Без родительской услуги</option>
+                    {serviceParentCandidates(data.services, draft.propertyId, draft.id).map(service => <option key={service.id} value={service.id}>{serviceLabel(service)}</option>)}
+                  </Select>}
+                </Field>
+                <Field label="Единица измерения">
+                  {props => <Select {...props} value={draft.unit ?? ""} onChange={event => change("unit", event.target.value)}>
+                    <option value="">Не указана</option>
+                    {Object.entries(serviceUnitLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </Select>}
+                </Field>
                 {check("paid", "Платная услуга")}
                 {input("basePrice", "Базовая цена, ₽", "number")}
                 {input("hourlyRate", "Тариф часа, ₽", "number")}
@@ -386,6 +415,14 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                 {input("date", "Дата расхода", "date", true)}
                 {input("amount", "Сумма, ₽", "number", true)}
                 {input("category", "Категория")}
+                <Field label="Услуга">
+                  {props => <Select {...props} value={draft.serviceId ?? ""} onChange={event => change("serviceId", event.target.value)}>
+                    <option value="">Без распределения по услуге</option>
+                    {data.services.filter(service => service.propertyId === draft.propertyId && (service.active || service.id === draft.serviceId)).map(service => <option key={service.id} value={service.id}>{serviceLabel(service)}</option>)}
+                  </Select>}
+                </Field>
+                <label><span>Статья затрат</span><Input maxLength={300} value={draft.costArticle ?? ""} onChange={event => change("costArticle", event.target.value)} /></label>
+                {input("period", "Месяц учёта", "month")}
                 <p className="field-hint">
                   Расход попадёт в расчёт чистого операционного дохода на
                   дашборде. Вносите сюда все расходы, включая затраты по

@@ -15,6 +15,7 @@ export async function loadRows(
   {
     auditLimit = null,
     collections = Object.keys(tables),
+    floorplanRead,
     retainReadingPhotoHistory = false,
   } = {},
 ) {
@@ -23,6 +24,25 @@ export async function loadRows(
     if (!Object.hasOwn(tables, name))
       throw new Error(`Unknown collection: ${name}`);
   if (!names.length) return {};
+  if (floorplanRead && names.includes("floor_plans")) {
+    const related = await loadRows(client, {
+      auditLimit, retainReadingPhotoHistory,
+      collections: names.filter(name => name !== "floor_plans"),
+    });
+    const { id, propertyId, full } = floorplanRead;
+    // Keep embedded raster plans in PostgreSQL until a user opens a specific drawing.
+    const projection = full ? "*" : "id, property_id, name, building_id, floor_id, version, updated_at, is_default, markers, geometry, COALESCE(image <> '', false) AS has_image";
+    const result = await client.query(
+      `SELECT ${projection} FROM warehouse.floor_plans WHERE ${id ? "id" : "property_id"} = $1 ORDER BY _sequence`,
+      [id ?? propertyId],
+    );
+    related.floor_plans = result.rows.map(row => {
+      const plan = decodeRow("floor_plans", row);
+      if (!full) plan.hasImage = row.has_image;
+      return plan;
+    });
+    return related;
+  }
   // One round trip; REPEATABLE READ or the write lock gives one consistent view.
   const result = await client.query(
     names

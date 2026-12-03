@@ -820,6 +820,7 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
         ? applyStatements(db, source, body.items, statementChanges)
         : applyAccounts(db, source, body.items);
     row.status = "applied";
+    row.updatedAt = now();
     row.result = result;
     row.error = null;
     row.nextAttemptAt = null;
@@ -832,6 +833,7 @@ export function processExchange(db, sourceId, input, serverEnvironment) {
     statementChanges.length = 0;
     row = requiredRecord(db, "exchange_inbox", rowId);
     row.status = "failed";
+    row.updatedAt = now();
     row.error = error.message;
     row.nextAttemptAt = new Date(
       Date.now() + Math.min(3600, 30 * 2 ** Math.min(row.attempts, 7)) * 1000,

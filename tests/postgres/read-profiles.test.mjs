@@ -162,7 +162,7 @@ test(
         projection += sql;
         return original(sql, ...rest);
       };
-      const { exchangePage } =
+      const { exchangePage, exchangeExportRows } =
         await import("../../apps/api/src/persistence/exchange-page.js");
       await exchangePage(client, exchangePageQuery.parse({}));
       assert.equal(
@@ -170,6 +170,9 @@ test(
         false,
         "Queries do not fetch JSONB transport payloads",
       );
+      projection = "";
+      await exchangeExportRows(client, exchangePageQuery.parse({}), 100);
+      assert.doesNotMatch(projection, /payload|payload_hash|token_hash|correlation_id|\bresult\b/);
       await client.query("ROLLBACK");
     } finally {
       client.release();

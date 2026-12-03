@@ -1,7 +1,8 @@
 import { contextCan } from "../domain/context-access.js";
 import { parseJsonBody } from "../http/body.js";
 import { parseDto } from "../http/body.js";
-import { exchangePageQuery } from "../../../../packages/contracts/src/registry.ts";
+import { exchangeExportQuery, exchangePageQuery } from "../../../../packages/contracts/src/registry.ts";
+import { exchangeJournalReport } from "../services/exchange-journal-report.js";
 import { assertPermission } from "../services/permissions.js";
 import { applyNativeReadingResult } from "../domain/native-reading-result.js";
 import { applyNativeServiceActResult } from "../domain/native-service-act-result.js";
@@ -216,9 +217,21 @@ export function createAccountingRoutes({
         if (!admin) throw businessError('Проверка доступна администратору', 403);
         ok(response, createAccountingBootstrapReport(db,bootstrap[1],await parseJsonBody(request),{actorId:actor.id})); return true;
       }
-      if (path === "/api/accounting/exchange" && method === "GET") {
+      if (["/api/accounting/exchange", "/api/accounting/exchange.xlsx"].includes(path) && method === "GET") {
         assertPermission(actor, "exchange.manage");
         if (!admin) throw businessError("Журнал доступен администратору", 403);
+        if (path.endsWith(".xlsx")) {
+          const query = parseDto(exchangeExportQuery, Object.fromEntries(url.searchParams));
+          const file = await exchangeJournalReport(db, query);
+          response.writeHead(200, {
+            "Content-Type": file.mimeType,
+            "Content-Disposition": `attachment; filename="exchange-journal.xlsx"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+          });
+          response.end(file.content);
+          return true;
+        }
         const query = parseDto(
           exchangePageQuery,
           Object.fromEntries(url.searchParams),
@@ -342,6 +355,10 @@ export function createAccountingRoutes({
       }
       throw businessError("Маршрут не найден", 404);
     } catch (error) {
+      if (path === "/api/accounting/exchange.xlsx" && !error.status) {
+        json(response, 500, { error: "Не удалось сформировать журнал обмена", code: "REPORT_EXPORT_FAILED" });
+        return true;
+      }
       json(response, error.status ?? 400, {
         error: error.message,
         code: error.code ?? "INVALID_REQUEST",
