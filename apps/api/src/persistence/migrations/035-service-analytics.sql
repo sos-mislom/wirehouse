@@ -25,6 +25,11 @@ CREATE TRIGGER service_code_immutable BEFORE UPDATE OF code ON warehouse.service
 CREATE FUNCTION warehouse.validate_service_tree() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE current_row warehouse.service_catalog%ROWTYPE; cyclic boolean;
 BEGIN
+ -- Waiting on an advisory lock does not refresh a REPEATABLE READ snapshot.
+ -- Fail unsupported isolation explicitly rather than permit write skew.
+ IF current_setting('transaction_isolation') NOT IN ('read committed','read uncommitted') THEN
+  RAISE EXCEPTION 'Service hierarchy writes require READ COMMITTED isolation' USING ERRCODE='0A000';
+ END IF;
  SELECT * INTO current_row FROM warehouse.service_catalog WHERE id=NEW.id;
  IF NOT FOUND THEN RETURN NULL; END IF;
  -- Serialize tree checks within an object, including direct concurrent SQL.

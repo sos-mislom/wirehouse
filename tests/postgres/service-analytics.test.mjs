@@ -85,4 +85,14 @@ test('HTTP/SQL enforce service hierarchy and work-log provenance without changin
     assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
     assert.equal(results.filter(r => r.status === 'rejected' && r.reason.code === '23514').length, 1);
   } finally { await a.query('ROLLBACK'); await b.query('ROLLBACK'); a.release(); b.release(); }
+  // An old transaction snapshot cannot safely recheck a tree after waiting.
+  // Reject unsupported hierarchy-write isolation instead of accepting write skew.
+  const repeatable = await pg.pool.connect();
+  const treeBefore = (await pg.pool.query('SELECT id,parent_id FROM warehouse.service_catalog ORDER BY id')).rows;
+  try {
+    await repeatable.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await repeatable.query('UPDATE warehouse.service_catalog SET parent_id=NULL WHERE id=$1', [pricing.id]);
+    await assert.rejects(repeatable.query('COMMIT'), error => error.code === '0A000');
+  } finally { await repeatable.query('ROLLBACK'); repeatable.release(); }
+  assert.deepEqual((await pg.pool.query('SELECT id,parent_id FROM warehouse.service_catalog ORDER BY id')).rows, treeBefore);
 });

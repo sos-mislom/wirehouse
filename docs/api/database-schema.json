@@ -8910,7 +8910,7 @@
     },
     {
       "name": "035-service-analytics.sql",
-      "sha256": "fecf4e4a66da9aebb58c384b3011421392c6bb2a00d40f05079f34789e9b49ea"
+      "sha256": "45550e9c95af24c7e4c7cb62296ed6a1a721c781182e8ed64db471489cbfcd5a"
     },
     {
       "name": "036-handover.sql",

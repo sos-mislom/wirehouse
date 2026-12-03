@@ -56395,7 +56395,8 @@
                   "kwh",
                   "hour",
                   "piece",
-                  "fixed"
+                  "fixed",
+                  "шт"
                 ]
               },
               {
@@ -60824,7 +60825,8 @@
                   "kwh",
                   "hour",
                   "piece",
-                  "fixed"
+                  "fixed",
+                  "шт"
                 ]
               },
               {
@@ -64878,7 +64880,7 @@
       },
       {
         "file": "packages/contracts/src/service-analytics.ts",
-        "sha256": "f2d7544724cdf27c38f68cc7cb976df7353819eae19cecd80c9df0d7cff804fb"
+        "sha256": "5e60f9bea2045d12e84dc2c0c22937615586c6b8035afc856664e16bdc64f591"
       },
       {
         "file": "packages/contracts/src/ticket-catalog.ts",

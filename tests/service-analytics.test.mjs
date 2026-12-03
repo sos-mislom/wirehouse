@@ -13,6 +13,7 @@ const update = (f, row, patch) => saveOperation(f.db, f.manager, 'services', row
 test('Optional analytic DTOs preserve legacy payloads and reject invalid units, codes, periods and forged rate provenance', () => {
   const legacy = { propertyId: 'property', name: 'Уборка' };
   assert.equal(operationSchemas.services.safeParse(legacy).success, true);
+  assert.equal(operationSchemas.services.parse({ ...legacy, unit: 'шт' }).unit, 'piece');
   for (const unit of serviceUnits) assert.equal(operationSchemas.services.safeParse({ ...legacy, unit }).success, true);
   for (const value of [{ unit: 'м2' }, { code: 'bad code' }, { code: '' }, { parentId: '../other' }])
     assert.equal(operationSchemas.services.safeParse({ ...legacy, ...value }).success, false);
@@ -28,6 +29,7 @@ test('Optional analytic DTOs preserve legacy payloads and reject invalid units, 
 test('Services retain explicit stable codes and nullable legacy units, reject cycles and keep object-local uniqueness', t => {
   const f = fixture(); t.after(f.cleanup);
   const old = service(f, 'Старая услуга', { hourlyRate: 150 });
+  assert.equal(service(f, 'Поштучная услуга', { unit: 'шт' }).unit, 'piece');
   assert.equal(old.code, null); assert.equal(old.unit, null); assert.equal(old.parentId, null);
   const root = service(f, 'Эксплуатация', { code: 'OPS', unit: 'fixed' });
   const child = service(f, 'Обход', { code: 'ROUTE', parentId: root.id, unit: 'hour' });

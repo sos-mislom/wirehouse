@@ -1503,7 +1503,7 @@ erDiagram
 | 032-background-jobs.sql | e0c1e50330164b831f19a30d4c295635798c2fb9fce62504a3309a69eccad5fb |
 | 033-indexed-search.sql | d014a3db4a469b6fbcc1a43c94c51742975cd84d18803ba3aaade478c02cadd3 |
 | 034-integration-operations.sql | fc2de7c37303b150e94ca5830a71300655b605fd74dece13a0d055e7b2a87a5f |
-| 035-service-analytics.sql | fecf4e4a66da9aebb58c384b3011421392c6bb2a00d40f05079f34789e9b49ea |
+| 035-service-analytics.sql | 45550e9c95af24c7e4c7cb62296ed6a1a721c781182e8ed64db471489cbfcd5a |
 | 036-handover.sql | 69b313385b6b6cba12afb26d3081ff106a7e99ce8b30eeea5c9046835f1448f4 |
 
 Текущие типы бизнес-колонок: `apps/api/src/persistence/schema.js` и `business-schema.js`. Физические SQL-only колонки и связи: зарегистрированные файлы из `migrate.js`. Артефакт полного машинного описания: [database-schema.json](api/database-schema.json).
