@@ -8,6 +8,7 @@ import { decodeAttachmentUpload } from '../apps/api/src/services/attachment-uplo
 import { createDocumentsRegistryRoutes } from '../apps/api/src/routes/documents-registry.js';
 import { createTicketsRoutes } from '../apps/api/src/routes/tickets.js';
 import { createLeasesRoutes } from '../apps/api/src/routes/leases.js';
+import { createAccessService } from '../apps/api/src/services/access.js';
 import { createTenantsRoutes } from '../apps/api/src/routes/tenants.js';
 import { config } from '../apps/api/src/config.js';
 import { fixture } from './fixtures.mjs';
@@ -82,11 +83,12 @@ test('All document, ticket, lease and tenant-note upload handlers reject restric
   };
   const ticket = f.db.createTicket({ unitId: f.unit.id, tenantId: f.tenant.id, leaseId: f.lease.id, assignedTo: f.worker.id, createdBy: f.manager.id, category: 'electrical', priority: 'medium', title: 'Upload', description: 'Policy' });
   const note = f.db.createTenantNote({ tenantId: f.tenant.id, title: 'Upload', content: 'Policy', authorId: f.manager.id });
+  const { requireTenantScope } = createAccessService({ db: f.db, buildScopedCollections: () => ({ tenants: [f.tenant] }) });
   const handlers = [
     { path: '/api/documents', route: createDocumentsRegistryRoutes({ ...common, json: (res, code, body) => status(code)(res, body) }), catches: true },
     { path: `/api/tickets/${ticket.id}/attachments`, route: createTicketsRoutes({ ...common, getTicketForUser: (_, id) => f.db.getTicket(id), ticketAttachmentPathFor: x => x, ensureTicketAttachmentWithinStorage: () => true }) },
     { path: `/api/leases/${f.lease.id}/documents`, route: createLeasesRoutes({ ...common, requireLeaseDocumentAccess: () => ({ user: f.manager, lease: f.lease }) }) },
-    { path: `/api/tenant-notes/${note.id}/attachments`, route: createTenantsRoutes({ ...common, getTenantForUser: () => f.tenant }) },
+    { path: `/api/tenant-notes/${note.id}/attachments`, route: createTenantsRoutes({ ...common, requireTenantScope, getTenantForUser: () => f.tenant }) },
   ];
   const before = JSON.stringify(f.db.data);
   for (const handler of handlers) {
