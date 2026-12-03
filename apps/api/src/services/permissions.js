@@ -17,6 +17,7 @@ export function routePermission(method, path) {
     return "readings.review";
   if (/^\/api\/readings\/submissions/.test(path)) return "readings.submit";
   if (/^\/api\/access\//.test(path)) return "permissions.manage";
+  if (/^\/api\/handovers(?:\/|$)/.test(path)) return "portfolio.write";
   if (/^\/api\/accounting\/(sources|links|circuits)/.test(path))
     return "accounting.manage";
   if (/^\/api\/accounting\/(inbox|outbox)/.test(path)) return "exchange.manage";

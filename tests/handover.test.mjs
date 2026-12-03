@@ -9,6 +9,21 @@ import { canReadDocument, removeExistingDocument } from '../apps/api/src/domain/
 import { contextCan, saveAssignment } from '../apps/api/src/domain/context-access.js';
 import { createLeasesRoutes } from '../apps/api/src/routes/leases.js';
 import { readCollectionsFor } from '../apps/api/src/persistence/read-profiles.js';
+import { routePermission } from '../apps/api/src/services/permissions.js';
+import { hasPermission } from '../packages/contracts/src/permissions.ts';
+
+test('HTTP handover mutations use the existing portfolio permission with the manager role ceiling', t => {
+  const f = handoverFixture(t);
+  for (const [method,path] of [['POST','/api/handovers'],['PUT','/api/handovers/id'],['PUT','/api/handovers/id/checklist'],['POST','/api/handovers/id/transitions'],['POST','/api/handovers/id/defects'],['PUT','/api/handovers/id/defects/id'],['POST','/api/handovers/id/defects/id/transitions']]) {
+    const permission = routePermission(method,path);
+    assert.equal(permission,'portfolio.write');
+    assert.equal(hasPermission(f.manager,permission),true);
+    assert.equal(hasPermission(f.worker,permission),false);
+    assert.equal(hasPermission(f.tenantUser,permission),false);
+  }
+  assert.equal(routePermission('GET','/api/handovers'),'workspace.read');
+  assert.equal(routePermission('POST','/api/handovers-other'),'permissions.manage');
+});
 
 test('Changing the checklist after readiness requires correction again before signing', t => {
   const f = handoverFixture(t); let item = f.plan().item;
