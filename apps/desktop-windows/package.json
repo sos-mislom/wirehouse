@@ -11,7 +11,7 @@
     "desktop:release:win": "node ../../scripts/check-release-env.mjs windows && npm run build:web && electron-builder --win nsis portable --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "44.11.6",
+    "electron": "45.5.0",
     "electron-builder": "^26.0.12"
   },
   "build": {
