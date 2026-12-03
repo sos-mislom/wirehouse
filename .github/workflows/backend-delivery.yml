@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build API from clean source and locked dependencies
         run: docker build -f infra/deploy/Dockerfile -t wirehouse-api:fresh-${{ github.sha }} .
       - name: Get isolated database image
