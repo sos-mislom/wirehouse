@@ -43,7 +43,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 36, 37]
+        include:
+          - {api: 35, image_version: "35"}
+          - {api: 36, image_version: "36"}
+          - {api: 37, image_version: "37.0"}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -51,10 +54,11 @@ jobs:
       - name: Boot the selected Android runtime and open the installed application
         env:
           LEVEL: ${{ matrix.api }}
+          IMAGE_VERSION: ${{ matrix.image_version }}
         run: |
           set -euo pipefail
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image="system-images;android-${LEVEL};google_apis;x86_64"
+          image="system-images;android-${IMAGE_VERSION};google_apis;x86_64"
           "$sdk/sdkmanager" "emulator" "$image"
           echo no | "$sdk/avdmanager" create avd --name bytrix --package "$image"
           sudo chmod 666 /dev/kvm
