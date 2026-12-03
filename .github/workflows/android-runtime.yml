@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "release/mandatory-*"]
-    paths: ['apps/mobile/**', 'apps/web/**', 'packages/contracts/**', '.github/workflows/android-runtime.yml']
+    paths: ['apps/mobile/**', 'tests/android-native-storage.mjs', 'apps/web/**', 'packages/contracts/**', '.github/workflows/android-runtime.yml']
   pull_request:
-    paths: ['apps/mobile/**', 'apps/web/**', 'packages/contracts/**', '.github/workflows/android-runtime.yml']
+    paths: ['apps/mobile/**', 'tests/android-native-storage.mjs', 'apps/web/**', 'packages/contracts/**', '.github/workflows/android-runtime.yml']
 permissions:
   contents: read
 jobs:
@@ -48,6 +48,12 @@ jobs:
           - {api: 36, image_version: "36"}
           - {api: 37, image_version: "37.0"}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: compatibility-apk
@@ -90,6 +96,7 @@ jobs:
           adb shell cat /sdcard/bytrix-ui.xml >ui.xml
           grep -Eq 'По паролю|По телефону|Войти|Вход в личный кабинет' ui.xml
           adb exec-out screencap -p >login.png
+          node tests/android-native-storage.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -97,6 +104,7 @@ jobs:
           path: |
             startup.txt
             login.png
+            android-keystore.json
             ui.xml
             emulator.log
           retention-days: 14
