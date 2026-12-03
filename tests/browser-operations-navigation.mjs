@@ -6,6 +6,11 @@ import path from "node:path";
 import { once } from "node:events";
 import { chromium } from "playwright";
 import { fixture } from "./fixtures.mjs";
+import { createFixtureAccessToken, fixtureSessionId } from "./session-fixtures.mjs";
+import { createTicketOversightRoutes } from "../apps/api/src/routes/ticket-oversight.js";
+import { createBusinessWorkflowRoutes } from "../apps/api/src/routes/business-workflows.js";
+import { createTicketCatalogRoutes } from "../apps/api/src/routes/ticket-catalog.js";
+import { presentTicket } from "../apps/api/src/domain/ticket-view.js";
 import { getAgenda } from "../apps/api/src/agenda.js";
 import {
   getOperations,
@@ -18,6 +23,12 @@ import { createNormalizersService } from "../apps/api/src/services/normalizers.j
 // The actual built UI runs against controlled HTTP/WS fixtures, never a deployed API.
 const f = fixture();
 const n = createNormalizersService({});
+const readServices = {
+  db: f.db, requireAuth: () => f.admin,
+  ok: (response, body) => Object.assign(response, { status: 200, body }),
+  json: (response, status, body) => Object.assign(response, { status, body }),
+};
+const readRoutes = [createTicketOversightRoutes(readServices), createBusinessWorkflowRoutes(readServices), createTicketCatalogRoutes(readServices)];
 const equipment = saveOperation(f.db, f.admin, "equipment", null, {
   propertyId: f.property.id,
   unitId: f.unit.id,
@@ -117,10 +128,13 @@ try {
     viewport: { width: 1440, height: 1000 },
   });
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() =>
-    localStorage.setItem("warehouse-platform-token", "browser-only-fixture"),
-  );
-  await page.routeWebSocket("**/api/realtime", (ws) => {
+  page.on("console", message => {
+    if (message.type() === "error" && message.text().startsWith("Page render failed"))
+      errors.push(message.text());
+  });
+  const session = { userId: f.admin.id, sessionId: fixtureSessionId(f.admin.id), csrfToken: "operations-csrf" };
+  const cors = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true" };
+  await page.routeWebSocket(url => url.pathname === "/api/realtime", (ws) => {
     socket = ws;
     ws.onMessage((message) => {
       if (JSON.parse(message).type === "authenticate")
@@ -137,20 +151,34 @@ try {
       return route.fulfill({
         status: 204,
         headers: {
-          "access-control-allow-origin": "*",
-          "access-control-allow-headers": "authorization,content-type",
+          ...cors,
+          "access-control-allow-headers": "authorization,content-type,x-csrf-token,x-trace-id",
+          "access-control-allow-methods": "GET,POST,OPTIONS",
         },
       });
+    if (url.pathname === "/api/auth/csrf")
+      return route.fulfill({ json: session, headers: cors });
+    if (url.pathname === "/api/auth/refresh" && req.method() === "POST")
+      return route.fulfill({ headers: cors, json: {
+        ...session, user: publicUser(f.admin),
+        token: createFixtureAccessToken({ sub: f.admin.id, role: f.admin.role }, "operations-browser-fixture"),
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      } });
     if (req.method() !== "GET") {
       writes.push(url.pathname);
       return route.abort();
+    }
+    for (const handle of readRoutes) {
+      const response = {};
+      if (await handle({ method: req.method() }, response, url))
+        return route.fulfill({ status: response.status, json: response.body, headers: cors });
     }
     let data = { items: [] };
     if (url.pathname === "/api/auth/me") data = { user: publicUser(f.admin) };
     if (url.pathname === "/api/dashboard/overview") data = overview;
     if (url.pathname === "/api/operations") data = getOperations(f.db, f.admin);
     if (url.pathname === "/api/tickets")
-      data = { items: f.db.data.tickets.map(n.normalizeTicket) };
+      data = { items: f.db.listTickets().map(n.normalizeTicket).map(ticket => presentTicket(f.db, f.admin, ticket)) };
     if (url.pathname === "/api/agenda") {
       data = getAgenda(f.db, f.admin, {
         days: Number(url.searchParams.get("days") || 30),
@@ -171,27 +199,11 @@ try {
         estimateTicketIds: [],
         acts: [],
       };
-    if (url.pathname === "/api/maintenance/progress")
-      data = {
-        items: [],
-        summary: { planned: 0, completed: 0, overdue: 0, rescheduled: 0 },
-      };
-    if (url.pathname.endsWith("/workflow"))
-      data = {
-        item: null,
-        decisions: [],
-        capabilities: {
-          approve: false,
-          accept: false,
-          execute: false,
-          terms: false,
-        },
-      };
     if (url.pathname === "/api/accounting")
       data = { sources: [], accounts: [], statements: [], links: [] };
     return route.fulfill({
       json: data,
-      headers: { "access-control-allow-origin": "*" },
+      headers: cors,
     });
   });
   await page.goto(origin + "/#screen=agenda");
@@ -319,7 +331,7 @@ try {
     .filter({ has: page.getByRole("tab", { name: "Регламенты", exact: true }) })
     .getByRole("tab", { name: "Регламенты", exact: true })
     .click();
-  await page.getByLabel("Поиск: Регламенты", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Регламенты", exact: true }).waitFor();
   route = new URLSearchParams(new URL(page.url()).hash.slice(1));
   assert.equal(route.get("operationsTab"), "templates");
   assert.equal(route.get("operation"), "");
@@ -511,21 +523,21 @@ try {
     await dashboard.getByLabel("Объект", { exact: true }).inputValue(),
     f.property.id,
   );
+  // A reload starts a fresh navigation depth. Closing this record replaces
+  // the current entry. Opening it from the dashboard creates a traversable one.
+  assert.equal(await page.evaluate(() => history.state.wirehouseDepth), 0);
+  await dashboard.locator(".dashboard-ticket-list > button").first().click();
+  await page.getByRole("heading", { name: task.title, exact: true }).first().waitFor();
   await page.goBack();
-  await page
-    .getByRole("heading", { name: task.title, exact: true })
-    .first()
-    .waitFor();
-  assert.equal(
-    new URLSearchParams(new URL(page.url()).hash.slice(1)).get("ticketFrom"),
-    "dashboard",
-  );
-  await page.goForward();
   await dashboard.waitFor();
-  assert.equal(
-    await dashboard.getByLabel("Поиск", { exact: true }).inputValue(),
-    task.title,
-  );
+  assert.equal(await dashboard.getByLabel("Поиск", { exact: true }).inputValue(), task.title);
+  assert.equal(await dashboard.getByLabel("Объект", { exact: true }).inputValue(), f.property.id);
+  await page.goForward();
+  await page.getByRole("heading", { name: task.title, exact: true }).first().waitFor();
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("ticketFrom"), "dashboard");
+  await page.locator(".ticket-record-header").getByRole("button", { name: "Назад", exact: true }).click();
+  await dashboard.waitFor();
+  assert.equal(await dashboard.getByLabel("Поиск", { exact: true }).inputValue(), task.title);
   checks.push(
     "Ticket UI-back, reload and browser Back/Forward retain the dashboard origin and its filters",
   );
