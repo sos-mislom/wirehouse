@@ -19,7 +19,7 @@ jobs:
     env:
       TEST_POSTGRES_URL: postgresql://postgres:wirehouse-ci@127.0.0.1:5432/wirehouse_ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "24.11.0"
@@ -33,7 +33,7 @@ jobs:
           fi
           python3 tests/nginx_access_log_test.py -v
       - name: Check out the baseline for the populated database upgrade
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: 67ad373a4b335d25dd7b56918187183ecf2eeed5
           path: .local/upgrade-schema-034
