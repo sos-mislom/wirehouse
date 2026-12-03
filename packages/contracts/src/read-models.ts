@@ -543,3 +543,17 @@ export type TenantOnboardingChannel = {
 export type TenantOnboarding = {
   channels: TenantOnboardingChannel[];
 };
+export type FloorplanPreview = {
+  id: string;
+  name: string;
+  version: number;
+  updatedAt?: string;
+  kind: "site" | "building" | "floor";
+  buildingId: string | null;
+  floorId: string | null;
+  hasImage: boolean;
+  geometryCounts: { shapes: number; points: number };
+  thumbnailAvailable: boolean;
+  truncated: boolean;
+  thumbnail: { width: 320; height: 240; format: "image/svg+xml"; geometryOnly: true };
+};

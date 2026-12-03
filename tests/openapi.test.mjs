@@ -313,6 +313,8 @@ test("Handler inventory rejects invented routes and unsupported regex grammar; e
 test("Relational inventory includes SQL-only session/device repositories, composite ownership FKs and every business column", () => {
   const inventory = relationalInventory(),
     byName = new Map(inventory.tables.map((t) => [t.name, t]));
+  assert.ok(inventory.foreignKeys.some(fk => fk.from === 'handover_documents' && fk.to === 'entity_documents' && fk.columns.join(',') === 'document_id,document_version' && fk.targetColumns.join(',') === 'id,version'), 'Table-level composite document pins must be inventoried');
+  assert.ok(inventory.foreignKeys.some(fk => fk.from === 'handover_events' && fk.to === 'handover_inspections' && fk.columns.join(',') === 'inspection_id'), 'Unnamed table-level FKs must be inventoried');
   for (const name of [
     "auth_sessions",
     "auth_refresh_tokens",

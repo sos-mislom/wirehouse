@@ -1,6 +1,6 @@
 # HTTP routes and DTO inventory
 
-Generated with [OpenAPI](openapi.json): 487 operations, 427 paths, 244 canonical operations and 125 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
+Generated with [OpenAPI](openapi.json): 491 operations, 431 paths, 246 canonical operations and 125 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
 
 Versioned `/api/v1/...` and preserved `/api/...` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).
 
@@ -132,6 +132,10 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/equipment-hierarchy` | UserAccessBearer | без DTO тела | открытый JSON | [equipment-hierarchy.js](../../apps/api/src/routes/equipment-hierarchy.js) |
 | GET | `/api/exports/{id}` | UserAccessBearer | без DTO тела | файл | [exports.js](../../apps/api/src/routes/exports.js) |
 | GET | `/api/v1/exports/{id}` | UserAccessBearer | без DTO тела | файл | [exports.js](../../apps/api/src/routes/exports.js) |
+| GET | `/api/floorplans/{id}` | UserAccessBearer | без DTO тела | TS/handler-проекция | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
+| GET | `/api/v1/floorplans/{id}` | UserAccessBearer | без DTO тела | TS/handler-проекция | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
+| GET | `/api/floorplans/{id}/thumbnail.svg` | UserAccessBearer | без DTO тела | файл | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
+| GET | `/api/v1/floorplans/{id}/thumbnail.svg` | UserAccessBearer | без DTO тела | файл | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
 | GET | `/api/handovers` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | POST | `/api/handovers` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | GET | `/api/v1/handovers` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |

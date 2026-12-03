@@ -57,7 +57,7 @@ test('HTTP/SQL enforce service hierarchy and work-log provenance without changin
   assert.deepEqual(await pg.readState(), before);
   const expense = await call('/api/operations/expenses', f.manager, 'POST', { propertyId: f.property.id, name: 'Подряд', amount: 300, date: '2026-12-03', period: '2026-11', costArticle: 'Подрядчик', serviceId: analytic.id });
   assert.equal(expense.status, 201, JSON.stringify(expense.body));
-  const logged = await call(`/api/tickets/${ticket.id}/work-logs`, f.worker, 'POST', { description: 'Осмотр', hours: 2, materialCost: 5, serviceId: analytic.id });
+  const logged = await call(`/api/operations/tickets/${ticket.id}/work`, f.worker, 'POST', { description: 'Осмотр', hours: 2, materialCost: 5, serviceId: analytic.id });
   assert.equal(logged.status, 201, JSON.stringify(logged.body));
   const stored = (await pg.readState()).tickets.find(row => row.id === ticket.id).work_logs;
   assert.deepEqual(stored[0], legacy);

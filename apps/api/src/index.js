@@ -25,6 +25,7 @@ import { createAnnouncementRoutes } from './routes/announcements.js';
 import { createEquipmentHierarchyRoutes } from './routes/equipment-hierarchy.js';
 import { createPlatformRoutes } from "./routes/platform.js";
 import { createHandoverRoutes } from "./routes/handover.js";
+import { createFloorplanPreviewRoutes } from "./routes/floorplan-preview.js";
 import { createPropertiesRoutes } from "./routes/properties.js";
 import { createSystemRoutes } from "./routes/system.js";
 import { createObservabilityRoutes } from "./routes/observability.js";
@@ -459,6 +460,7 @@ const routes = [
   createAgendaRoutes({ requirePortfolioWriteAccess, db, ok }),
   createContextAccessRoutes({ db, requireAuth, ok, json }),
   createHandoverRoutes({ db, requireAuth, ok, json, dispatchNotification }),
+  createFloorplanPreviewRoutes({ db, requireAuth, ok, json }),
   createTicketCatalogRoutes({db,requireAuth,ok,json}),
   createTicketOversightRoutes({db,requireAuth,ok,json}),
   createBusinessWorkflowRoutes({

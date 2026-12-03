@@ -7595,6 +7595,232 @@
       ]
     },
     {
+      "from": "handover_defects",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_defects",
+      "columns": [
+        "inspection_id"
+      ],
+      "to": "handover_inspections",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_defects",
+      "columns": [
+        "resolved_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_defects",
+      "columns": [
+        "responsible_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_defects",
+      "columns": [
+        "ticket_id"
+      ],
+      "to": "tickets",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_defects",
+      "columns": [
+        "verified_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_documents",
+      "columns": [
+        "defect_id"
+      ],
+      "to": "handover_defects",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_documents",
+      "columns": [
+        "document_id",
+        "document_version"
+      ],
+      "to": "entity_documents",
+      "targetColumns": [
+        "id",
+        "version"
+      ]
+    },
+    {
+      "from": "handover_documents",
+      "columns": [
+        "document_id"
+      ],
+      "to": "entity_documents",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_documents",
+      "columns": [
+        "inspection_id"
+      ],
+      "to": "handover_inspections",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_documents",
+      "columns": [
+        "linked_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_events",
+      "columns": [
+        "actor_id"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_events",
+      "columns": [
+        "defect_id"
+      ],
+      "to": "handover_defects",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_events",
+      "columns": [
+        "inspection_id"
+      ],
+      "to": "handover_inspections",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "created_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "keys_transferred_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "lease_id",
+        "unit_id"
+      ],
+      "to": "leases",
+      "targetColumns": [
+        "id",
+        "unit_id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "lease_id"
+      ],
+      "to": "leases",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "property_id"
+      ],
+      "to": "properties",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "signed_by"
+      ],
+      "to": "users",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "unit_id",
+        "property_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id",
+        "property_id"
+      ]
+    },
+    {
+      "from": "handover_inspections",
+      "columns": [
+        "unit_id"
+      ],
+      "to": "units",
+      "targetColumns": [
+        "id"
+      ]
+    },
+    {
       "from": "import_approvals",
       "columns": [
         "batch_id"

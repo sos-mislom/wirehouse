@@ -2,7 +2,7 @@
 
 Сгенерировано `node scripts/generate-openapi.mjs` из **зарегистрированных** SQL-миграций и текущего отображения бизнес-таблиц. Это схема исходников данного выпуска, а не утверждение о применённых миграциях production. Данные, контакты, хеши паролей и значения секретов не читаются.
 
-86 таблиц; 71 входят в бизнес-проекцию; 179 внешних ключей; 36 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
+86 таблиц; 71 входят в бизнес-проекцию; 201 внешних ключей; 36 зарегистрированных миграций. Составные FK сохранены отдельными связями. Полиморфные `entity_type/entity_id`, `external_links.local_id` и JSONB не изображаются как физические FK: их целостность проверяется доменной логикой. Индексы, CHECK, exclusion constraints и триггеры остаются в SQL, диаграммы их не заменяют.
 
 SQL-only таблицы сессий, refresh-хешей, устройств push и командных квитанций не входят в общий business snapshot. Приватные authentication receipts содержат ciphertext; refresh-токены — только хеши.
 
@@ -1095,42 +1095,42 @@ erDiagram
   }
   handover_defects {
     text id PK
-    text inspection_id
+    text inspection_id FK
     text title
     text description
     text checklist_item_id
     text status
-    text responsible_id
-    text ticket_id
-    text created_by
+    text responsible_id FK
+    text ticket_id FK
+    text created_by FK
     text request_id
     text request_hash
     timestamptz due_at
     timestamptz resolved_at
-    text resolved_by
+    text resolved_by FK
     timestamptz verified_at
-    text verified_by
+    text verified_by FK
     timestamptz created_at
     timestamptz updated_at
     bigint _sequence
   }
   handover_documents {
     text id PK
-    text inspection_id
-    text defect_id
-    text document_id
-    integer document_version
+    text inspection_id FK
+    text defect_id FK
+    text document_id FK
+    integer document_version FK
     text purpose
     jsonb snapshot
-    text linked_by
+    text linked_by FK
     timestamptz created_at
     bigint _sequence
   }
   handover_events {
     text id PK
-    text inspection_id
-    text defect_id
-    text actor_id
+    text inspection_id FK
+    text defect_id FK
+    text actor_id FK
     text actor_name
     text type
     text reason
@@ -1142,12 +1142,12 @@ erDiagram
   }
   handover_inspections {
     text id PK
-    text property_id
-    text unit_id
-    text lease_id
+    text property_id FK
+    text unit_id FK
+    text lease_id FK
     text title
     text status
-    text created_by
+    text created_by FK
     text request_id
     text request_hash
     integer revision
@@ -1158,9 +1158,9 @@ erDiagram
     timestamptz inspected_at
     timestamptz corrected_at
     timestamptz signed_at
-    text signed_by
+    text signed_by FK
     timestamptz keys_transferred_at
-    text keys_transferred_by
+    text keys_transferred_by FK
     text keys_comment
     timestamptz created_at
     timestamptz updated_at
@@ -1406,6 +1406,9 @@ erDiagram
   equipment_zones {
     text id PK
   }
+  leases {
+    text id PK
+  }
   properties {
     text id PK
   }
@@ -1413,6 +1416,9 @@ erDiagram
     text id PK
   }
   ticket_comments {
+    text id PK
+  }
+  tickets {
     text id PK
   }
   units {
@@ -1436,6 +1442,28 @@ erDiagram
   properties ||--o{ entity_documents : "property_id"
   accounting_sources |o--o{ entity_documents : "source_id"
   users |o--o{ entity_documents : "uploaded_by"
+  users ||--o{ handover_defects : "created_by"
+  handover_inspections ||--o{ handover_defects : "inspection_id"
+  users |o--o{ handover_defects : "resolved_by"
+  users |o--o{ handover_defects : "responsible_id"
+  tickets |o--o{ handover_defects : "ticket_id"
+  users |o--o{ handover_defects : "verified_by"
+  handover_defects |o--o{ handover_documents : "defect_id"
+  entity_documents ||--o{ handover_documents : "document_id + document_version"
+  entity_documents ||--o{ handover_documents : "document_id"
+  handover_inspections ||--o{ handover_documents : "inspection_id"
+  users ||--o{ handover_documents : "linked_by"
+  users ||--o{ handover_events : "actor_id"
+  handover_defects |o--o{ handover_events : "defect_id"
+  handover_inspections ||--o{ handover_events : "inspection_id"
+  users ||--o{ handover_inspections : "created_by"
+  users |o--o{ handover_inspections : "keys_transferred_by"
+  leases ||--o{ handover_inspections : "lease_id + unit_id"
+  leases ||--o{ handover_inspections : "lease_id"
+  properties ||--o{ handover_inspections : "property_id"
+  users |o--o{ handover_inspections : "signed_by"
+  units ||--o{ handover_inspections : "unit_id + property_id"
+  units ||--o{ handover_inspections : "unit_id"
   import_batches |o--o{ import_approvals : "batch_id"
   users |o--o{ import_approvals : "decided_by"
   users |o--o{ import_approvals : "requested_by"

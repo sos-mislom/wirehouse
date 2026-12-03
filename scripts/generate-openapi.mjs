@@ -83,6 +83,7 @@ const knownResponses = {
   "GET /api/system/readiness": ref("SystemReadiness"),
   "GET /api/dashboard/overview": ref("Overview"),
   "GET /api/notifications": items("NotificationItem"),
+  "GET /api/floorplans/{id}": object({ item: ref("FloorplanPreview") }),
   "GET /api/properties": items("Property"),
   "GET /api/units": items("Unit"),
   "GET /api/tenants": items("Tenant"),
@@ -102,6 +103,7 @@ const knownResponses = {
 };
 const contentTypeFor = (route) => {
   const [, p] = route.split(" ");
+  if (/\/thumbnail\.svg$/.test(p)) return "image/svg+xml";
   if (/\/export\.ics$/.test(p)) return "text/calendar";
   if (/\/(export|closing-pack)$|\.xlsx$|maintenance-import\/template$/.test(p))
     return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -761,6 +763,12 @@ export function relationalInventory(root = projectRoot) {
     foreignKeys = [];
   const unquote = (s) => s.trim().replaceAll('"', ""),
     names = (s) => s.split(",").map(unquote);
+  function tableForeignKey(table, definition) {
+    const match = definition.match(/^(?:CONSTRAINT\s+"?\w+"?\s+)?FOREIGN KEY\s*\(([^)]+)\)\s+REFERENCES warehouse\."?(\w+)"?\s*\(([^)]+)\)/i);
+    if (!match) return false;
+    foreignKeys.push({ from: table.name, columns: names(match[1]), to: match[2], targetColumns: names(match[3]) });
+    return true;
+  }
   function column(table, definition) {
     const match = definition.match(
       /^"?(\w+)"?\s+(text|numeric(?:\([^)]*\))?|integer|bigint|bigserial|serial|boolean|timestamptz|timestamp|date|uuid|jsonb)\b/i,
@@ -814,7 +822,7 @@ export function relationalInventory(root = projectRoot) {
       for (const entry of splitSql(body)) {
         const pk = entry.match(/^PRIMARY KEY\s*\(([^)]+)\)/i);
         if (pk) table.key = names(pk[1]);
-        else column(table, entry);
+        else if (!tableForeignKey(table, entry)) column(table, entry);
       }
       definitions.set(table.name, table);
     }

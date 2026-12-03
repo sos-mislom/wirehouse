@@ -7,7 +7,7 @@ import {startBusinessHttp} from './http-fixture.mjs';
 test('HTTP/SQL keep handover facts, document pins and in-app receipts scoped to the exact lease through completion', {timeout:180000}, async t=>{
  if(!process.env.TEST_POSTGRES_URL)return t.skip('TEST_POSTGRES_URL is required');
  const f=handoverFixture(t), photo=f.photo(), act=f.act();
- const otherTenant={...f.tenant,id:crypto.randomUUID(),name:'Other organisation'};
+ const otherTenant={...f.tenant,id:crypto.randomUUID(),name:'Other organisation',inn:'9876543210'};
  const otherLease={...f.lease,id:crypto.randomUUID(),tenant_id:otherTenant.id,contract_number:'OTHER-LEASE'};
  f.db.data.tenants.push(otherTenant);f.db.data.leases.push(otherLease);
  const {call,pg}=await startBusinessHttp(t,f);

@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { fixture } from "../fixtures.mjs";
+import { startBusinessHttp } from "./http-fixture.mjs";
+import { createFixtureAccessToken } from "../session-fixtures.mjs";
+
+test("Real floorplan HTTP metadata/SVG preserves staff scope, reflects revoked access, and leaves persisted plans unchanged", { timeout: 180000 }, async t => {
+  if (!process.env.TEST_POSTGRES_URL) return t.skip("TEST_POSTGRES_URL is required");
+  const f = fixture(); t.after(f.cleanup);
+  const plan = f.db.data.floor_plans.find(row => row.propertyId === f.property.id);
+  const foreign = f.db.data.floor_plans.find(row => row.propertyId === f.other.id);
+  plan.geometry = [{ id: "private-bound-shape", layer: "INTERNAL", type: "polygon", unitId: f.unit.id, label: '<script>alert(1)</script>', points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }] }];
+  const imageOnly = { ...structuredClone(plan), id: crypto.randomUUID(), geometry: [], isDefault: false, image: "https://not-fetched.invalid/plan.png" };
+  f.db.data.floor_plans.push(imageOnly);
+  const tenant = f.db.getTenantPortalUser(f.tenant.id), { call, pg, base, secret } = await startBusinessHttp(t, f);
+  const before = (await pg.pool.query("SELECT to_jsonb(p) AS value FROM warehouse.floor_plans p ORDER BY id")).rows;
+  assert.equal((await call(`/api/floorplans/${plan.id}`, null)).status, 401);
+  assert.equal((await call(`/api/floorplans/${plan.id}`, tenant)).status, 403);
+  assert.equal((await call(`/api/floorplans/${foreign.id}`, f.manager)).status, 403);
+  const metadata = await call(`/api/floorplans/${plan.id}`, f.worker);
+  assert.equal(metadata.status, 200, JSON.stringify(metadata.body));
+  assert.equal(metadata.body.item.thumbnailAvailable, true);
+  assert.equal("image" in metadata.body.item, false); assert.equal("geometry" in metadata.body.item, false);
+  const token = createFixtureAccessToken({ sub: f.worker.id, role: f.worker.role }, secret);
+  const svgResponse = await fetch(`${base}/api/floorplans/${plan.id}/thumbnail.svg`, { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(svgResponse.status, 200); const svg = await svgResponse.text();
+  assert.equal(svgResponse.headers.get("cache-control"), "private, no-store");
+  assert.match(svgResponse.headers.get("content-security-policy"), /default-src 'none'/);
+  assert.match(svgResponse.headers.get("content-type"), /^image\/svg\+xml/);
+  assert.ok(Buffer.byteLength(svg) <= 64 * 1024); assert.doesNotMatch(svg, /script|private-bound-shape|INTERNAL/);
+  const unavailable = await call(`/api/floorplans/${imageOnly.id}/thumbnail.svg`, f.worker);
+  assert.equal(unavailable.status, 404); assert.equal(unavailable.body.code, "THUMBNAIL_UNAVAILABLE");
+  await pg.pool.query("UPDATE warehouse.user_assignments SET revoked_at=$1 WHERE user_id=$2", [new Date().toISOString(), f.worker.id]);
+  assert.equal((await call(`/api/floorplans/${plan.id}`, f.worker)).status, 403);
+  assert.deepEqual((await pg.pool.query("SELECT to_jsonb(p) AS value FROM warehouse.floor_plans p ORDER BY id")).rows, before);
+});

@@ -12398,6 +12398,400 @@
         "x-alias-source": "apps/api/src/http/request-trace.js: canonicalizeApiUrl before DTO/auth/idempotency"
       }
     },
+    "/api/floorplans/{id}": {
+      "get": {
+        "operationId": "GET_api_floorplans_id",
+        "summary": "GET /api/floorplans/{id}",
+        "tags": [
+          "floorplan-preview"
+        ],
+        "security": [
+          {
+            "UserAccessBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0{32}$)[a-f0-9]{32}$"
+            },
+            "description": "Optional non-secret correlation for a logical operation. Invalid values are replaced; this is never an authentication credential. The server always creates a separate immutable X-Request-ID for each HTTP attempt."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/FloorplanPreview"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Trace-ID": {
+                "$ref": "#/components/headers/TraceId"
+              },
+              "API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "x-handler": {
+          "file": "apps/api/src/routes/floorplan-preview.js",
+          "sha256": "33997b9573fc5d8a4843f40b5a7a2ec42345a196909532a6eebb18d898cdd886",
+          "evidence": {
+            "kind": "regex",
+            "value": "^\\/api\\/floorplans\\/([a-zA-Z0-9-]+)(\\/thumbnail\\.svg)?$",
+            "line": 5
+          }
+        },
+        "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
+        "x-handler-permission-vocabulary": [],
+        "x-response-schema-status": "static TypeScript projection; response runtime validator not installed",
+        "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
+        "x-api-entry": "legacy"
+      }
+    },
+    "/api/v1/floorplans/{id}": {
+      "get": {
+        "operationId": "V1_GET_api_floorplans_id",
+        "summary": "GET /api/v1/floorplans/{id}",
+        "tags": [
+          "floorplan-preview"
+        ],
+        "security": [
+          {
+            "UserAccessBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0{32}$)[a-f0-9]{32}$"
+            },
+            "description": "Optional non-secret correlation for a logical operation. Invalid values are replaced; this is never an authentication credential. The server always creates a separate immutable X-Request-ID for each HTTP attempt."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/FloorplanPreview"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Trace-ID": {
+                "$ref": "#/components/headers/TraceId"
+              },
+              "API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "x-handler": {
+          "file": "apps/api/src/routes/floorplan-preview.js",
+          "sha256": "33997b9573fc5d8a4843f40b5a7a2ec42345a196909532a6eebb18d898cdd886",
+          "evidence": {
+            "kind": "regex",
+            "value": "^\\/api\\/floorplans\\/([a-zA-Z0-9-]+)(\\/thumbnail\\.svg)?$",
+            "line": 5
+          }
+        },
+        "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
+        "x-handler-permission-vocabulary": [],
+        "x-response-schema-status": "static TypeScript projection; response runtime validator not installed",
+        "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
+        "x-api-entry": "v1",
+        "x-canonical-path": "/api/floorplans/{id}",
+        "x-alias-source": "apps/api/src/http/request-trace.js: canonicalizeApiUrl before DTO/auth/idempotency"
+      }
+    },
+    "/api/floorplans/{id}/thumbnail.svg": {
+      "get": {
+        "operationId": "GET_api_floorplans_id_thumbnail_svg",
+        "summary": "GET /api/floorplans/{id}/thumbnail.svg",
+        "tags": [
+          "floorplan-preview"
+        ],
+        "security": [
+          {
+            "UserAccessBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0{32}$)[a-f0-9]{32}$"
+            },
+            "description": "Optional non-secret correlation for a logical operation. Invalid values are replaced; this is never an authentication credential. The server always creates a separate immutable X-Request-ID for each HTTP attempt."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Trace-ID": {
+                "$ref": "#/components/headers/TraceId"
+              },
+              "API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "x-handler": {
+          "file": "apps/api/src/routes/floorplan-preview.js",
+          "sha256": "33997b9573fc5d8a4843f40b5a7a2ec42345a196909532a6eebb18d898cdd886",
+          "evidence": {
+            "kind": "regex",
+            "value": "^\\/api\\/floorplans\\/([a-zA-Z0-9-]+)(\\/thumbnail\\.svg)?$",
+            "line": 5
+          }
+        },
+        "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
+        "x-handler-permission-vocabulary": [],
+        "x-response-schema-status": "binary download; actual content type comes from the file/template",
+        "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
+        "x-api-entry": "legacy"
+      }
+    },
+    "/api/v1/floorplans/{id}/thumbnail.svg": {
+      "get": {
+        "operationId": "V1_GET_api_floorplans_id_thumbnail_svg",
+        "summary": "GET /api/v1/floorplans/{id}/thumbnail.svg",
+        "tags": [
+          "floorplan-preview"
+        ],
+        "security": [
+          {
+            "UserAccessBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0{32}$)[a-f0-9]{32}$"
+            },
+            "description": "Optional non-secret correlation for a logical operation. Invalid values are replaced; this is never an authentication credential. The server always creates a separate immutable X-Request-ID for each HTTP attempt."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Trace-ID": {
+                "$ref": "#/components/headers/TraceId"
+              },
+              "API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "x-handler": {
+          "file": "apps/api/src/routes/floorplan-preview.js",
+          "sha256": "33997b9573fc5d8a4843f40b5a7a2ec42345a196909532a6eebb18d898cdd886",
+          "evidence": {
+            "kind": "regex",
+            "value": "^\\/api\\/floorplans\\/([a-zA-Z0-9-]+)(\\/thumbnail\\.svg)?$",
+            "line": 5
+          }
+        },
+        "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
+        "x-handler-permission-vocabulary": [],
+        "x-response-schema-status": "binary download; actual content type comes from the file/template",
+        "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
+        "x-api-entry": "v1",
+        "x-canonical-path": "/api/floorplans/{id}/thumbnail.svg",
+        "x-alias-source": "apps/api/src/http/request-trace.js: canonicalizeApiUrl before DTO/auth/idempotency"
+      }
+    },
     "/api/handovers": {
       "get": {
         "operationId": "GET_api_handovers",
@@ -18168,7 +18562,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/index.js",
-          "sha256": "4c58d570ad245fb351563e64f690ca1c06d29f08b2d922bc61281f2585d37d8f",
+          "sha256": "6749bb69785db0b899d7bb64a8c2a734337f8db21d54032fa475ccb6356971fb",
           "evidence": {
             "kind": "literal",
             "value": "/api/realtime/state"
@@ -18249,7 +18643,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/index.js",
-          "sha256": "4c58d570ad245fb351563e64f690ca1c06d29f08b2d922bc61281f2585d37d8f",
+          "sha256": "6749bb69785db0b899d7bb64a8c2a734337f8db21d54032fa475ccb6356971fb",
           "evidence": {
             "kind": "literal",
             "value": "/api/realtime/state"
@@ -51686,6 +52080,124 @@
         "x-type-source": "packages/contracts/src/read-models.ts",
         "x-validation": "static TypeScript shape; not a runtime response validator"
       },
+      "FloorplanPreview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "site",
+                "type": "string"
+              },
+              {
+                "const": "building",
+                "type": "string"
+              },
+              {
+                "const": "floor",
+                "type": "string"
+              }
+            ]
+          },
+          "buildingId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floorId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasImage": {
+            "type": "boolean"
+          },
+          "geometryCounts": {
+            "type": "object",
+            "properties": {
+              "shapes": {
+                "type": "number"
+              },
+              "points": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "shapes",
+              "points"
+            ]
+          },
+          "thumbnailAvailable": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "thumbnail": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "const": 320,
+                "type": "number"
+              },
+              "height": {
+                "const": 240,
+                "type": "number"
+              },
+              "format": {
+                "const": "image/svg+xml",
+                "type": "string"
+              },
+              "geometryOnly": {
+                "x-typescript-unrepresented": "true"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "format",
+              "geometryOnly"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "kind",
+          "buildingId",
+          "floorId",
+          "hasImage",
+          "geometryCounts",
+          "thumbnailAvailable",
+          "truncated",
+          "thumbnail"
+        ],
+        "x-type-source": "packages/contracts/src/read-models.ts",
+        "x-validation": "static TypeScript shape; not a runtime response validator"
+      },
       "ImportApproval": {
         "type": "object",
         "properties": {
@@ -64065,12 +64577,12 @@
   },
   "x-inventory": {
     "requestContractPatterns": 125,
-    "operations": 487,
-    "canonicalOperations": 244,
-    "compatibilityAliases": 243,
-    "paths": 427,
-    "responseTypeSchemas": 48,
-    "handlerFiles": 34,
+    "operations": 491,
+    "canonicalOperations": 246,
+    "compatibilityAliases": 245,
+    "paths": 431,
+    "responseTypeSchemas": 49,
+    "handlerFiles": 35,
     "exactHandlerOperations": [
       {
         "method": "GET",
@@ -64579,37 +65091,37 @@
       {
         "method": "GET",
         "path": "/health",
-        "line": 701,
+        "line": 703,
         "file": "apps/api/src/index.js"
       },
       {
         "method": "GET",
         "path": "/api/realtime/state",
-        "line": 705,
+        "line": 707,
         "file": "apps/api/src/index.js"
       },
       {
         "method": "POST",
         "path": "/api/diagnostics",
-        "line": 715,
+        "line": 717,
         "file": "apps/api/src/index.js"
       },
       {
         "method": "GET",
         "path": "/api/system/observability",
-        "line": 715,
+        "line": 717,
         "file": "apps/api/src/index.js"
       },
       {
         "method": "GET",
         "path": "/api/background-jobs",
-        "line": 715,
+        "line": 717,
         "file": "apps/api/src/index.js"
       },
       {
         "method": "GET",
         "path": "/api/search",
-        "line": 715,
+        "line": 717,
         "file": "apps/api/src/index.js"
       }
     ],
@@ -64665,6 +65177,10 @@
       {
         "file": "apps/api/src/routes/exports.js",
         "sha256": "741b0784c8a97a76cdc0cf9da28db6efffd27f131e5d1dce0d2ab1e1adb95494"
+      },
+      {
+        "file": "apps/api/src/routes/floorplan-preview.js",
+        "sha256": "33997b9573fc5d8a4843f40b5a7a2ec42345a196909532a6eebb18d898cdd886"
       },
       {
         "file": "apps/api/src/routes/handover.js",
@@ -64748,7 +65264,7 @@
       },
       {
         "file": "apps/api/src/index.js",
-        "sha256": "4c58d570ad245fb351563e64f690ca1c06d29f08b2d922bc61281f2585d37d8f"
+        "sha256": "6749bb69785db0b899d7bb64a8c2a734337f8db21d54032fa475ccb6356971fb"
       },
       {
         "file": "packages/contracts/src/access.ts",
@@ -64856,7 +65372,7 @@
       },
       {
         "file": "packages/contracts/src/read-models.ts",
-        "sha256": "ccb9ceff2ec9258c6fe993d734a72943ab10a583d0839766e68cca8efb62aab6"
+        "sha256": "aa60d602f9aa29ea187eff2abd52edd56ed50e17156214fa9bf0c10ae24d8682"
       },
       {
         "file": "packages/contracts/src/realtime-schema.ts",
