@@ -1,6 +1,7 @@
 import { parseJsonBody } from "../http/body.js";
 import { publicUser } from "../operations.js";
 import { hasPermission } from "../../../../packages/contracts/src/permissions.ts";
+import { contextCan } from "../domain/context-access.js";
 export function createUsersRoutes({
   requirePortfolioWriteAccess,
   validateRequired,
@@ -51,7 +52,7 @@ export function createUsersRoutes({
 
       if (
         user.role === "manager" &&
-        (!user.property_id || body.propertyId !== user.property_id)
+        !contextCan(db, user, "users.manage", "properties", body.propertyId)
       ) {
         forbidden(response);
         return true;

@@ -1,12 +1,7 @@
-import { hasPermission } from "../../../../packages/contracts/src/permissions.ts";
-import { assignmentAllows, contextCan } from "./context-access.js";
+import { contextCan, hasAssignedPermission } from "./context-access.js";
 
 export function canImport(db, actor) {
-  if (!actor || actor.is_active === 0 || !hasPermission(actor, "imports.write")) return false;
-  if (actor.role === "admin") return true;
-  const today = new Date().toISOString().slice(0, 10);
-  return actor.role === "manager" && db.data.user_assignments.some(a =>
-    a.userId === actor.id && assignmentAllows(db, a, "imports.write", today));
+  return hasAssignedPermission(db, actor, "imports.write");
 }
 
 export function importTargetAllowed(db, actor, type, id) {

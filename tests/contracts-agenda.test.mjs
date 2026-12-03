@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fixture} from './fixtures.mjs';
 import {getAgenda,updateRenewal,agendaIcs} from '../apps/api/src/agenda.js';
+import {revokeAssignment,saveAssignment} from '../apps/api/src/domain/context-access.js';
 import {parseDto,parseJsonBody} from '../apps/api/src/http/body.js';
 import {propertyCreate,operationSchemas,renewalUpdate} from '../packages/contracts/src/requests.ts';
 import {RedisTtlStore} from '../apps/api/src/infrastructure/ttl-store.js';
@@ -23,7 +24,8 @@ test('Agenda uses real outstanding sums and scoped dates; renewal decisions pers
  f.db.createBillingPayment({invoiceId:invoice.id,amount:250,paidAt:now.toISOString().slice(0,7)+'-02',method:'bank_transfer'});
  let agenda=getAgenda(f.db,f.manager,{days:30},now);assert.ok(agenda.items.every(x=>x.propertyId===f.property.id));assert.equal(agenda.items.find(x=>x.kind==='payment').amount,750);assert.equal(agenda.items.find(x=>x.kind==='payment').overdue,true);assert.equal(agenda.counts.lease,1);
  assert.throws(()=>getAgenda(f.db,f.worker,{},now),e=>e.status===403);assert.throws(()=>getAgenda(f.db,f.manager,{propertyId:f.other.id},now),e=>e.status===403);
- assert.equal(getAgenda(f.db,{...f.manager,property_id:null},{},now).items.length,0);
+ const unaffiliated=f.db.createUser({fullName:'Без назначения',email:'unassigned@example.test',role:'manager',password:'test-password-123'});
+ assert.equal(getAgenda(f.db,unaffiliated,{},now).items.length,0);
  const dto={status:'contacted',note:'Обсудить новый срок',version:0};const result=updateRenewal(f.db,f.manager,f.lease.id,dto);assert.equal(result.version,1);assert.throws(()=>updateRenewal(f.db,f.manager,f.lease.id,dto),e=>e.status===409);assert.throws(()=>updateRenewal(f.db,f.manager,f.otherLease.id,dto),e=>e.status===403);
  assert.equal(getAgenda(f.db,f.manager,{days:30},now).items.find(x=>x.kind==='lease').renewal.note,dto.note);assert.ok(f.db.data.audit_log.some(x=>x.action==='lease_renewal_updated'));
  const reloaded=new WarehouseDatabase(f.db.data);assert.equal(reloaded.data.lease_followups[0].version,1);
@@ -35,4 +37,29 @@ test('Agenda uses real outstanding sums and scoped dates; renewal decisions pers
 test('Configured Redis must be reachable',()=>{
  assert.throws(()=>new RedisTtlStore('test','redis://invalid','/does-not-exist'));
  assert.throws(()=>new RedisTtlStore('test','','redis-cli'),/required/);
+});
+
+test('Agenda, finance, calendar export and renewals follow the current assignment of the same signed-in manager', t => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const today = new Date();
+  const day = today.toISOString().slice(0, 10);
+  const options = {days: 366};
+  const invoice = f.db.createBillingInvoice({leaseId:f.otherLease.id,period:day.slice(0,7),rentAmount:800,variableAmount:0,dueDate:day});
+  const original = f.db.data.user_assignments.find(a => a.userId === f.manager.id);
+  revokeAssignment(f.db, f.admin, original.id, 'Закончено управление первым объектом');
+  assert.equal(getAgenda(f.db, f.manager, options).items.length, 0);
+  const renewal = {status:'contacted',note:'Сверены даты',version:0};
+  assert.throws(() => updateRenewal(f.db, f.manager, f.lease.id, renewal), {status:403});
+  const right = {userId:f.manager.id,businessRole:'manager',scopeType:'lease',scopeId:f.otherLease.id,
+    permissions:['workspace.read','leases.write'],validFrom:day,validTo:null,retainHistory:false,reason:'Второй договор'};
+  saveAssignment(f.db, f.admin, null, right);
+  const agenda = getAgenda(f.db, f.manager, options);
+  assert.ok(agenda.items.some(i => i.entityId === f.otherLease.id));
+  assert.ok(agenda.items.every(i => i.propertyId === f.other.id && i.entityId !== invoice.id));
+  assert.ok(agendaIcs(agenda).includes(f.otherLease.contract_number));
+  assert.ok(!agendaIcs(agenda).includes(f.lease.contract_number));
+  assert.throws(() => getAgenda(f.db, f.manager, {propertyId:f.property.id}), {status:403});
+  assert.equal(updateRenewal(f.db, f.manager, f.otherLease.id, renewal).version, 1);
+  assert.ok(getAgenda(f.db, f.admin, options).items.some(i => i.entityId === invoice.id));
 });

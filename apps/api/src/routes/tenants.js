@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseJsonBody } from "../http/body.js";
 import { decodeAttachmentUpload } from "../services/attachment-upload.js";
 import { config } from "../config.js";
+import { hasAssignedPermission } from "../domain/context-access.js";
 export function createTenantsRoutes({
   requireAuth,
   buildScopedCollections,
@@ -45,6 +46,10 @@ export function createTenantsRoutes({
     if (method === "POST" && pathname === "/api/tenants") {
       const user = requirePortfolioWriteAccess(request, response);
       if (!user) {
+        return true;
+      }
+      if (!hasAssignedPermission(db, user, "portfolio.write")) {
+        forbidden(response);
         return true;
       }
 
@@ -114,6 +119,7 @@ export function createTenantsRoutes({
       }
 
       if (method === "POST") {
+        if (!requireTenantScope(user, response, tenantId, "portfolio.write")) return true;
         const body = await parseJsonBody(request);
         const missing = validateRequired(body, ["title", "content"]);
         if (missing) {
@@ -169,6 +175,7 @@ export function createTenantsRoutes({
           forbidden(response);
           return true;
         }
+        if (!requireTenantScope(user, response, note.tenant_id, "portfolio.write")) return true;
 
         const body = await parseJsonBody(request);
         const missing = validateRequired(body, [
@@ -272,6 +279,7 @@ export function createTenantsRoutes({
       }
 
       if (method === "DELETE") {
+        if (!requireTenantScope(user, response, note.tenant_id, "portfolio.write")) return true;
         const canDeleteAttachment =
           ["admin", "manager"].includes(user.role) ||
           attachmentRecord.uploaded_by === user.id;

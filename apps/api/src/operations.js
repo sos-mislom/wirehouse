@@ -267,6 +267,8 @@ export function updateUser(db, actor, userId, body) {
       ? null
       : (body.propertyId ?? user.property_id);
   if (propertyId) checkProperty(db, actor, propertyId);
+  if (propertyId && actor.role === "manager" && !contextCan(db, actor, "users.manage", "properties", propertyId))
+    throw Object.assign(new Error("Нет права управлять пользователями объекта"), { status: 403 });
   if (role !== "admin" && role !== "tenant" && !propertyId)
     throw new Error("Выберите объект");
   const active =

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { hasPermission } from '../../../packages/contracts/src/permissions.ts';
+import { contextCan } from './domain/context-access.js';
 
 const key = phone => String(phone || '').replace(/\D/g, '').replace(/^8(?=\d{10}$)/, '7');
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -40,7 +41,8 @@ export function issueBotLink(db, actor, userId, channel, now = Date.now()) {
   if (!['telegram', 'vk'].includes(channel)) throw fail('Выберите Telegram или VK');
   const user = db.getUserById(userId || actor.id);
   if (!user?.is_active || !key(user.phone)) throw fail('У пользователя должен быть указан телефон');
-  const canInviteOther=hasPermission(actor,'users.manage')&&(actor.role==='admin'||(actor.role==='manager'&&user.role==='worker'&&actor.property_id&&actor.property_id===user.property_id));
+  const canInviteOther = hasPermission(actor, 'users.manage') && (actor.role === 'admin' ||
+    (actor.role === 'manager' && user.role === 'worker' && contextCan(db, actor, 'users.manage', 'properties', user.property_id)));
   if (actor.id !== user.id && !canInviteOther) throw fail('Нет доступа к пользователю', 403);
   const code = crypto.randomBytes(12).toString('hex').toUpperCase();
   const expiresAt = new Date(now + 15 * 60 * 1000).toISOString();

@@ -1,14 +1,12 @@
 import { isOpenTicket } from "../../../packages/contracts/src/domain.js";
 import { RequestError } from "./http/body.js";
+import { canSeeProperty, contextCan } from "./domain/context-access.js";
 const dayMs = 86400000;
 const iso = (date) => date.toISOString().slice(0, 10);
 const requireStaff = (user) => {
   if (!["admin", "manager"].includes(user.role))
     throw new RequestError("Нет доступа к срокам портфеля", 403, "FORBIDDEN");
 };
-const inScope = (user, propertyId) =>
-  user.role === "admin" ||
-  Boolean(user.property_id && user.property_id === propertyId);
 const renewal = (db, leaseId) => {
   const record = db.data.lease_followups.find((r) => r.leaseId === leaseId);
   return record
@@ -35,13 +33,12 @@ export function getAgenda(
   now = new Date(),
 ) {
   requireStaff(user);
-  if (propertyId && !inScope(user, propertyId))
+  if (propertyId && !canSeeProperty(db, user, propertyId))
     throw new RequestError("Нет доступа к объекту", 403, "FORBIDDEN");
   const asOf = iso(now);
   const start = Date.parse(asOf);
   const until = iso(new Date(start + days * dayMs));
   const items = [];
-  const visible = (p) => inScope(user, p) && (!propertyId || p === propertyId);
   function add(kind, recordId, title, date, unitId, extra = {}) {
     if (!date || date.slice(0, 10) > until) return;
     const unit = db.getById("units", unitId);
@@ -49,7 +46,7 @@ export function getAgenda(
       "properties",
       unit?.property_id ?? extra.propertyId,
     );
-    if (!property || !visible(property.id)) return;
+    if (!property || (propertyId && property.id !== propertyId)) return;
     const due = date.slice(0, 10);
     const daysLeft = Math.round((Date.parse(due) - start) / dayMs);
     items.push({
@@ -72,13 +69,14 @@ export function getAgenda(
   }
   const liveStages = new Set(["signed", "active", "prolongation"]);
   for (const lease of db.data.leases) {
-    if (!liveStages.has(lease.stage)) continue;
+    if (!liveStages.has(lease.stage) || !contextCan(db, user, "workspace.read", "leases", lease.id, undefined, lease.end_date)) continue;
     const hasSuccessor = db.data.leases.some(
       (next) =>
         next.id !== lease.id &&
         next.unit_id === lease.unit_id &&
         liveStages.has(next.stage) &&
-        next.start_date > lease.end_date,
+        next.start_date > lease.end_date &&
+        contextCan(db, user, "workspace.read", "leases", next.id, undefined, next.start_date),
     );
     if (!hasSuccessor)
       add(
@@ -95,7 +93,7 @@ export function getAgenda(
   }
   for (const invoice of db.data.billing_invoices) {
     const lease = db.getById("leases", invoice.lease_id);
-    if (!lease) continue;
+    if (!lease || !contextCan(db, user, "finance.read", "leases", lease.id, undefined, invoice.due_date)) continue;
     const paid = db.data.billing_payments
       .filter((p) => p.invoice_id === invoice.id)
       .reduce((sum, p) => sum + Number(p.amount), 0);
@@ -112,16 +110,17 @@ export function getAgenda(
       );
   }
   for (const plan of db.data.maintenance_plans)
-    if (plan.active)
+    if (plan.active && contextCan(db, user, "workspace.read", "maintenance_plans", plan.id, undefined, plan.nextDate))
       add("maintenance", plan.id, plan.name, plan.nextDate, plan.unitId);
   for (const ticket of db.data.tickets)
-    if (isOpenTicket(ticket.status))
+    if (isOpenTicket(ticket.status) && contextCan(db, user, "workspace.read", "tickets", ticket.id, undefined, ticket.sla_due_at?.slice(0, 10)))
       add("ticket", ticket.id, ticket.title, ticket.sla_due_at, ticket.unit_id);
   for (const asset of db.data.equipment)
     if (
       asset.status !== "retired" &&
       asset.warrantyUntil &&
-      asset.warrantyUntil >= asOf
+      asset.warrantyUntil >= asOf &&
+      contextCan(db, user, "workspace.read", "equipment", asset.id, undefined, asset.warrantyUntil)
     )
       add(
         "warranty",
@@ -152,8 +151,7 @@ export function updateRenewal(db, user, leaseId, body) {
   requireStaff(user);
   const lease = db.getById("leases", leaseId);
   if (!lease) throw new RequestError("Договор не найден", 404, "NOT_FOUND");
-  const propertyId = db.getUnitById(lease.unit_id)?.property_id;
-  if (!inScope(user, propertyId))
+  if (!contextCan(db, user, "leases.write", "leases", leaseId))
     throw new RequestError("Нет доступа к договору", 403, "FORBIDDEN");
   if (!["signed", "active", "prolongation"].includes(lease.stage))
     throw new RequestError(

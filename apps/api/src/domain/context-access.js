@@ -208,6 +208,12 @@ export function canSeeProperty(db, actor, propertyId) {
         propertyId,
   );
 }
+export function hasAssignedPermission(db, actor, permission) {
+  if (!actor || actor.is_active === 0 || !hasPermission(actor, permission)) return false;
+  if (actor.role === "admin") return true;
+  const at = day();
+  return db.data.user_assignments.some(a => a.userId === actor.id && assignmentAllows(db, a, permission, at));
+}
 export function requireContext(db, actor, permission, type, id) {
   if (!contextCan(db, actor, permission, type, id))
     throw businessError(
