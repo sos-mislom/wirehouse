@@ -42,11 +42,12 @@ test("Floorplan preview preserves staff/property access and filters current unit
   for (const assignment of f.db.data.user_assignments.filter(row => row.userId === f.worker.id)) {
     assignment.scopeType = "unit"; assignment.scopeId = f.unit.id;
   }
-  plan.geometry = [square({ unitId: f.unit.id }), square({ unitId: second.id }), square({ unitId: f.otherUnit.id }), square({ equipmentId: "missing-equipment" })];
+  plan.geometry = [square({ unitId: f.unit.id }), square({ unitId: second.id, layer: "restricted" }), square({ unitId: f.otherUnit.id }), square({ equipmentId: "missing-equipment" })];
   assert.deepEqual(floorplanPreview(f.db, f.worker, plan.id).metadata.geometryCounts, { shapes: 1, points: 4 });
   plan.markers = [{ unitId: second.id, x: 10, y: 10 }, { unitId: f.unit.id, x: 20, y: 20 }];
   const full = fullFloorplan(f.db, f.worker, plan.id);
   assert.deepEqual(full.geometry.map(shape => shape.unitId), [f.unit.id]);
+  assert.deepEqual(full.layers, ["internal"]);
   assert.deepEqual(full.markers.map(marker => marker.unitId), [f.unit.id]);
   assert.equal(listFloorplans(f.db, f.worker, f.property.id, null, f.unit.id)[0].id, plan.id);
   assert.throws(() => listFloorplans(f.db, f.worker, f.property.id, null, second.id), error => error.status === 403);

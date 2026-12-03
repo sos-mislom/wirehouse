@@ -3,6 +3,8 @@ import type { z } from "zod";
 import type { initialTicketPhoto } from "../../../../packages/contracts/src/ticket-catalog";
 import { isMobileApp, mobileAllowsPhoneLogin } from "../mobile-product";
 import { initialRoute } from "../navigation";
+import { ticketStatusOptions } from "../projectData";
+import { useWorkspaceViewState } from "../ui/useWorkspaceViewState";
 import { parseOperationsRoute } from "../shared/operations-route";
 import { parseAgendaRoute } from "../shared/agenda-route";
 import { parseTicketFrom } from "../shared/ticket-route";
@@ -109,7 +111,9 @@ export function useWorkspaceState() {
   const [tenantDetailTab, setTenantDetailTab] = useState<TenantDetailTab>(
     (initialRoute.tab as TenantDetailTab) || "info",
   );
-  const [ticketFilter, setTicketFilter] = useState<TicketFilter>("all");
+  const [ticketFilter, setTicketFilter] = useWorkspaceViewState<TicketFilter>(
+    `wirehouse.ticket-status:${session?.user.id ?? ""}`, "all", ["all", ...ticketStatusOptions], "local",
+  );
   const [ticketHistory, setTicketHistory] = useState<TicketHistoryEvent[]>([]);
   const [tenantSearch, setTenantSearch] = useState("");
   const [tenantRiskFilter, setTenantRiskFilter] = useState("all");
@@ -153,7 +157,9 @@ export function useWorkspaceState() {
     (initialRoute.returnScreen as ManagerScreen) || "dashboard",
   );
   const [operations, setOperations] = useState<OperationsData | null>(null);
-  const [ticketView, setTicketView] = useState<"board" | "table">("board");
+  const [ticketView, setTicketView] = useWorkspaceViewState(
+    `wirehouse.ticket-view:${session?.user.id ?? ""}`, "board", ["board", "table", "schedule"] as const, "local",
+  );
   const hydratedEdit = useRef("");
   const [staffForm, setStaffForm] = useState({
     email: "",

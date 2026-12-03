@@ -69,9 +69,16 @@ export function listFloorplans(db, actor, propertyId, buildingId, unitId) {
 
 export function fullFloorplan(db, actor, id) {
   const plan = readablePlan(db, actor, id);
-  return { ...plan, buildingId: buildingFor(db, plan), kind: plan.floorId ? "floor" : plan.buildingId ? "building" : "site", isDefault: plan.isDefault === true,
-    geometry: (plan.geometry ?? []).filter(shape => shape && visibleShape(db, actor, plan, shape)),
-    markers: (plan.markers ?? []).filter(marker => marker?.unitId && visibleShape(db, actor, plan, marker)) };
+  const geometry = (plan.geometry ?? []).filter(shape => shape && visibleShape(db, actor, plan, shape));
+  return {
+    id: plan.id, propertyId: plan.propertyId, name: plan.name,
+    buildingId: buildingFor(db, plan), floorId: plan.floorId ?? null,
+    kind: plan.floorId ? "floor" : plan.buildingId ? "building" : "site",
+    isDefault: plan.isDefault === true, image: plan.image ?? "",
+    geometry, layers: [...new Set(geometry.map(shape => shape.layer))],
+    markers: (plan.markers ?? []).filter(marker => marker?.unitId && visibleShape(db, actor, plan, marker)),
+    version: plan.version ?? 1, updatedAt: plan.updatedAt, sourceName: plan.sourceName ?? "",
+  };
 }
 
 /** Fixed-size, geometry-only preview. Never embeds or retrieves a plan's image. */

@@ -459,7 +459,7 @@ const routes = [
   }),
   createAgendaRoutes({ requirePortfolioWriteAccess, db, ok }),
   createContextAccessRoutes({ db, requireAuth, ok, json }),
-  createHandoverRoutes({ db, requireAuth, ok, json, dispatchNotification }),
+  createHandoverRoutes({ db, requireAuth, ok, json, dispatchNotification, fileStorage }),
   createFloorplanPreviewRoutes({ db, requireAuth, ok, json }),
   createTicketCatalogRoutes({db,requireAuth,ok,json}),
   createTicketOversightRoutes({db,requireAuth,ok,json}),

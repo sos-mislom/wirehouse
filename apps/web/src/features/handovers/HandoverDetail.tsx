@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { apiRequest } from "../../api/client";
+import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { useLiveQuery } from "../../realtime/RealtimeContext";
 import { Button, Input, Select, Textarea } from "../../ui";
@@ -294,6 +295,10 @@ export function HandoverDetail({
                 <p>
                   Участники · {item.participants.map((p) => p.name).join(", ")}
                 </p>
+                {(item.documents ?? []).filter(pin => pin.purpose === "protocol").map(pin => <PinnedDocument key={pin.id} pin={pin.snapshot} />)}
+                {canWrite && hasPermission(session.user, "documents.write") && hasPermission(session.user, "documents.read") &&
+                  !(item.documents ?? []).some(pin => pin.purpose === "protocol" && pin.snapshot.inspectionRevision === item.revision) &&
+                  <Button busy={busy} onClick={() => void save("/protocol", "POST", {})}>Сформировать протокол</Button>}
                 {item.signedAt && (
                   <p>
                     Подписание акта · {displayTime(item.signedAt)}

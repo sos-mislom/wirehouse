@@ -1,0 +1,58 @@
+.ticket-schedule {
+  display: grid;
+  gap: 16px;
+}
+.ticket-schedule-toolbar {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+}
+.ticket-schedule-toolbar label {
+  display: grid;
+  gap: 4px;
+}
+.ticket-schedule-day h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.ticket-schedule-day h3:first-letter {
+  text-transform: uppercase;
+}
+.ticket-schedule-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(100px, 145px) 1fr;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--color-surface, white);
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.ticket-schedule-row:hover,
+.ticket-schedule-row:focus-visible {
+  background: var(--color-surface-hover, #eff4f2);
+}
+.ticket-schedule-row span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.ticket-schedule-row small {
+  color: var(--ui-muted);
+}
+.ticket-schedule-row > span:first-child strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .ticket-schedule-row {
+    grid-template-columns: 105px minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
+}

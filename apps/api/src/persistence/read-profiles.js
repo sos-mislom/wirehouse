@@ -22,6 +22,8 @@ export function floorplanReadFor(pathname, searchParams) {
   return match ? { id: match[1], full: match[2] === "/full" } : undefined;
 }
 export function readCollectionsFor(pathname, searchParams) {
+  if (pathname === "/api/handovers/candidates") return access;
+  if (pathname === "/api/handovers") return [...access, "handover_inspections", "handover_defects"];
   if (pathname === "/api/operations" && searchParams?.get("floorplans") === "omit")
     return [...workspace.filter(name => name !== "floor_plans"), "exchange_outbox"];
   if (/^\/api\/floorplans(?:\/[a-zA-Z0-9-]+(?:\/thumbnail\.svg|\/full)?)?$/.test(pathname))

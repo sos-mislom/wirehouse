@@ -1,0 +1,11 @@
+{
+  "font": "Onest",
+  "file": "Onest.ttf",
+  "sizeBytes": 193056,
+  "sha256": "966c5c29b4755da84b6854d5c21dd4eaa2420225d0e9874de602de176d4a9f31",
+  "source": "https://github.com/google/fonts/blob/main/ofl/onest/Onest%5Bwght%5D.ttf",
+  "upstream": "https://github.com/simpals/Onest",
+  "license": "OFL-1.1",
+  "licenseFile": "OFL-Onest.txt",
+  "usage": "Embedded Unicode font for internal inspection protocol PDFs"
+}

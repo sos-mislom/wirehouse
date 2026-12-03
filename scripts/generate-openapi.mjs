@@ -14,6 +14,7 @@ import {
 } from "../packages/contracts/src/registry.ts";
 import { tables } from "../apps/api/src/persistence/schema.js";
 import { indexedSearchQuery } from "../packages/contracts/src/indexed-search.ts";
+import { planGeometry } from "../packages/contracts/src/operations-platform.ts";
 import {
   HTTP_API_VERSION,
   versionedApiPath,
@@ -85,7 +86,9 @@ const knownResponses = {
   "GET /api/dashboard/overview": ref("Overview"),
   "GET /api/notifications": items("NotificationItem"),
   "GET /api/floorplans/{id}": object({ item: ref("FloorplanPreview") }),
+  "GET /api/floorplans/{id}/full": object({ item: ref("FloorPlan") }),
   "GET /api/floorplans": items("FloorplanPreview"),
+  "GET /api/handovers/candidates": object({ items: { type: "array", items: object({ id: string, name: string, participant: { type: "boolean" }, responsible: { type: "boolean" } }) } }),
   "GET /api/properties": items("Property"),
   "GET /api/units": items("Unit"),
   "GET /api/tenants": items("Tenant"),
@@ -182,6 +185,11 @@ export function generateOpenApi(root = projectRoot) {
     userId: string,
     expiresAt: { type: "string", format: "date-time" },
     user: ref("SessionUser"),
+  };
+  schemas.PlanGeometry = {
+    ...z.toJSONSchema(planGeometry, { target: "draft-2020-12", io: "output" }),
+    "x-type-source": "packages/contracts/src/operations-platform.ts",
+    description: "Visible geometric elements of the floor plan.",
   };
   schemas.WebAuthenticationResult = {
     ...object({ ...authFields, csrfToken: string }),

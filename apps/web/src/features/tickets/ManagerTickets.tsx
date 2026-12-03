@@ -1,5 +1,7 @@
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { useState } from "react";
+import { useTicketFilters } from "./useTicketFilters";
+import { scheduleEvents, TicketSchedule } from "./TicketSchedule";
 import { DispatchWorkspace } from "../business/DispatchWorkspace";
 import {TicketOversightWorkspace} from "./TicketOversightWorkspace";
 import {hasPermission} from "../../../../../packages/contracts/src/permissions";
@@ -24,21 +26,13 @@ import "./workspace.css";
 import {useIndexedSearch,IndexedSearchNotice} from '../../shared/useIndexedSearch';
 import {ticketSourceLabels,ticketSources} from '../../../../../packages/contracts/src/ticket-sources';
 export function ManagerTickets() {
-  const [query, setQuery] = useState(""),
-    [from, setFrom] = useState(""),
-    [to, setTo] = useState(""),
-    [category, setCategory] = useState(""),
-    [unitId, setUnitId] = useState(""),
-    [applicant, setApplicant] = useState(""),
-    [propertyId,setPropertyId]=useState(''),
-    [tenantId,setTenantId]=useState(''),
-    [serviceId,setServiceId]=useState(''),
-    [priority,setPriority]=useState(''),
-    [assignedTo,setAssignedTo]=useState(''),
-    [sourceChannel,setSourceChannel]=useState(''),
-    [overdue,setOverdue]=useState(false),
-    [archive, setArchive] = useState(false),
-    [filtersOpen, setFiltersOpen] = useState(false);
+  const { session } = useWorkspace();
+  return <ManagerTicketList key={session.user.id} userId={session.user.id} />;
+}
+function ManagerTicketList({ userId }: { userId: string }) {
+  const { filters, setField, reset } = useTicketFilters(userId);
+  const { query, from, to, category, unitId, applicant, propertyId, tenantId, serviceId, priority, assignedTo, sourceChannel, overdue, archive } = filters;
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const {
     managerUi,
     setTicketView,
@@ -76,22 +70,24 @@ export function ManagerTickets() {
       propertyId,tenantId,serviceId,priority,assignedTo,sourceChannel,overdue:String(overdue),
     }),
   );
+  const schedule = ticketView === "schedule" ? scheduleEvents(filteredTickets, filters.scheduleDate) : [];
+  const resultCount = ticketView === "schedule" ? new Set(schedule.map(event => event.ticket.id)).size : filteredTickets.length;
   const activeFilters = [
     ...[
-      {key:'property',value:propertyId,label:availableTickets.find(t=>t.propertyId===propertyId)?.propertyName??'Объект',clear:()=>setPropertyId('')},
-      {key:'tenant',value:tenantId,label:availableTickets.find(t=>t.tenantId===tenantId)?.tenantName??'Контрагент',clear:()=>setTenantId('')},
-      {key:'service',value:serviceId,label:operations?.services.find(s=>s.id===serviceId)?.name??'Услуга',clear:()=>setServiceId('')},
-      {key:'priority',value:priority,label:t.ticketPriorities[priority as keyof typeof t.ticketPriorities]??'Приоритет',clear:()=>setPriority('')},
-      {key:'assignee',value:assignedTo,label:assignedTo==='unassigned'?'Не назначен':availableTickets.find(t=>t.assignedTo===assignedTo)?.assignedToName??'Исполнитель',clear:()=>setAssignedTo('')},
-      {key:'source',value:sourceChannel,label:ticketSourceLabels[sourceChannel]??'Источник',clear:()=>setSourceChannel('')},
+      {key:'property',value:propertyId,label:availableTickets.find(t=>t.propertyId===propertyId)?.propertyName??'Объект',clear:()=>setField("propertyId", '')},
+      {key:'tenant',value:tenantId,label:availableTickets.find(t=>t.tenantId===tenantId)?.tenantName??'Контрагент',clear:()=>setField("tenantId", '')},
+      {key:'service',value:serviceId,label:operations?.services.find(s=>s.id===serviceId)?.name??'Услуга',clear:()=>setField("serviceId", '')},
+      {key:'priority',value:priority,label:t.ticketPriorities[priority as keyof typeof t.ticketPriorities]??'Приоритет',clear:()=>setField("priority", '')},
+      {key:'assignee',value:assignedTo,label:assignedTo==='unassigned'?'Не назначен':availableTickets.find(t=>t.assignedTo===assignedTo)?.assignedToName??'Исполнитель',clear:()=>setField("assignedTo", '')},
+      {key:'source',value:sourceChannel,label:ticketSourceLabels[sourceChannel]??'Источник',clear:()=>setField("sourceChannel", '')},
     ].filter(f=>f.value).map(f=>({key:f.key,label:f.label,onClear:f.clear})),
-    ...(overdue?[{key:'overdue',label:'Просроченные',onClear:()=>setOverdue(false)}]:[]),
+    ...(overdue?[{key:'overdue',label:'Просроченные',onClear:()=>setField("overdue", false)}]:[]),
     ...(from
       ? [
           {
             key: "from",
             label: `Создана с ${formatDate(from, locale)}`,
-            onClear: () => setFrom(""),
+            onClear: () => setField("from", ""),
           },
         ]
       : []),
@@ -100,7 +96,7 @@ export function ManagerTickets() {
           {
             key: "to",
             label: `Создана по ${formatDate(to, locale)}`,
-            onClear: () => setTo(""),
+            onClear: () => setField("to", ""),
           },
         ]
       : []),
@@ -110,7 +106,7 @@ export function ManagerTickets() {
             key: "category",
             label:
               t.ticketCategories[category as keyof typeof t.ticketCategories],
-            onClear: () => setCategory(""),
+            onClear: () => setField("category", ""),
           },
         ]
       : []),
@@ -119,7 +115,7 @@ export function ManagerTickets() {
           {
             key: "unit",
             label: `Помещение ${availableTickets.find((ticket) => ticket.unitId === unitId)?.unitNumber ?? "—"}`,
-            onClear: () => setUnitId(""),
+            onClear: () => setField("unitId", ""),
           },
         ]
       : []),
@@ -130,7 +126,7 @@ export function ManagerTickets() {
             label:
               availableTickets.find((ticket) => ticket.createdBy === applicant)
                 ?.createdByName ?? "Заявитель",
-            onClear: () => setApplicant(""),
+            onClear: () => setField("applicant", ""),
           },
         ]
       : []),
@@ -139,21 +135,14 @@ export function ManagerTickets() {
           {
             key: "archive",
             label: "Выполненные и архив",
-            onClear: () => setArchive(false),
+            onClear: () => setField("archive", false),
           },
         ]
       : []),
   ];
   const resetFilters = () => {
-    setQuery("");
+    reset();
     setTicketFilter("all");
-    setFrom("");
-    setTo("");
-    setCategory("");
-    setUnitId("");
-    setApplicant("");
-    setArchive(false);
-    setPropertyId('');setTenantId('');setServiceId('');setPriority('');setAssignedTo('');setSourceChannel('');setOverdue(false);
   };
   return (
     <section className="mvp-page ticket-list-page">
@@ -231,6 +220,13 @@ export function ManagerTickets() {
                 >
                   <ActionIcon name="board" />
                 </IconButton>
+                <IconButton
+                  label="Расписание"
+                  aria-pressed={ticketView === "schedule"}
+                  onClick={() => setTicketView("schedule")}
+                >
+                  <ActionIcon name="calendar" />
+                </IconButton>
               </div>
             </>
           }
@@ -241,7 +237,7 @@ export function ManagerTickets() {
                 role="status"
                 aria-live="polite"
               >
-                Найдено: <strong>{filteredTickets.length}</strong>
+                Найдено: <strong>{resultCount}</strong>
               </span>
               <ActiveFilters
                 items={activeFilters}
@@ -259,7 +255,7 @@ export function ManagerTickets() {
             ariaLabel="Поиск по номеру, тексту, помещению, заявителю"
             placeholder="Номер, текст, помещение, заявитель"
             value={query}
-            onChange={setQuery}
+            onChange={(value) => setField("query", value)}
             maxLength={300}
           />
           <label className="ticket-status-filter">
@@ -294,19 +290,19 @@ export function ManagerTickets() {
           }
         >
           <div className="form-grid ticket-advanced-filters">
-            <label>Объект<Select aria-label='Объект' value={propertyId} onChange={e=>setPropertyId(e.target.value)}><option value=''>Все объекты</option>{[...new Map(availableTickets.map(t=>[t.propertyId,{id:t.propertyId,name:t.propertyName}])).values()].map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</Select></label>
-            <label>Контрагент<Select aria-label='Контрагент' value={tenantId} onChange={e=>setTenantId(e.target.value)}><option value=''>Все контрагенты</option>{[...new Map(availableTickets.filter(t=>t.tenantId).map(t=>[t.tenantId,{id:t.tenantId!,name:t.tenantName}])).values()].map(p=><option key={p.id} value={p.id}>{p.name??'Контрагент'}</option>)}</Select></label>
-            <label>Услуга<Select aria-label='Услуга' value={serviceId} onChange={e=>setServiceId(e.target.value)}><option value=''>Все услуги</option>{(operations?.services??[]).filter(s=>availableTickets.some(t=>t.serviceId===s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select></label>
-            <label>Приоритет<Select aria-label='Приоритет' value={priority} onChange={e=>setPriority(e.target.value)}><option value=''>Все приоритеты</option>{Object.entries(t.ticketPriorities).map(([id,title])=><option key={id} value={id}>{title}</option>)}</Select></label>
-            <label>Исполнитель<Select aria-label='Исполнитель' value={assignedTo} onChange={e=>setAssignedTo(e.target.value)}><option value=''>Все исполнители</option><option value='unassigned'>Не назначен</option>{[...new Map(availableTickets.filter(t=>t.assignedTo).map(t=>[t.assignedTo,{id:t.assignedTo!,name:t.assignedToName}])).values()].map(u=><option key={u.id} value={u.id}>{u.name??'Исполнитель'}</option>)}</Select></label>
-            <label>Источник<Select aria-label='Источник' value={sourceChannel} onChange={e=>setSourceChannel(e.target.value)}><option value=''>Все источники</option>{ticketSources.map(source=><option key={source} value={source}>{ticketSourceLabels[source]}</option>)}</Select></label>
+            <label>Объект<Select aria-label='Объект' value={propertyId} onChange={e=>setField("propertyId", e.target.value)}><option value=''>Все объекты</option>{[...new Map(availableTickets.map(t=>[t.propertyId,{id:t.propertyId,name:t.propertyName}])).values()].map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</Select></label>
+            <label>Контрагент<Select aria-label='Контрагент' value={tenantId} onChange={e=>setField("tenantId", e.target.value)}><option value=''>Все контрагенты</option>{[...new Map(availableTickets.filter(t=>t.tenantId).map(t=>[t.tenantId,{id:t.tenantId!,name:t.tenantName}])).values()].map(p=><option key={p.id} value={p.id}>{p.name??'Контрагент'}</option>)}</Select></label>
+            <label>Услуга<Select aria-label='Услуга' value={serviceId} onChange={e=>setField("serviceId", e.target.value)}><option value=''>Все услуги</option>{(operations?.services??[]).filter(s=>availableTickets.some(t=>t.serviceId===s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select></label>
+            <label>Приоритет<Select aria-label='Приоритет' value={priority} onChange={e=>setField("priority", e.target.value)}><option value=''>Все приоритеты</option>{Object.entries(t.ticketPriorities).map(([id,title])=><option key={id} value={id}>{title}</option>)}</Select></label>
+            <label>Исполнитель<Select aria-label='Исполнитель' value={assignedTo} onChange={e=>setField("assignedTo", e.target.value)}><option value=''>Все исполнители</option><option value='unassigned'>Не назначен</option>{[...new Map(availableTickets.filter(t=>t.assignedTo).map(t=>[t.assignedTo,{id:t.assignedTo!,name:t.assignedToName}])).values()].map(u=><option key={u.id} value={u.id}>{u.name??'Исполнитель'}</option>)}</Select></label>
+            <label>Источник<Select aria-label='Источник' value={sourceChannel} onChange={e=>setField("sourceChannel", e.target.value)}><option value=''>Все источники</option>{ticketSources.map(source=><option key={source} value={source}>{ticketSourceLabels[source]}</option>)}</Select></label>
             <label>
               Создана с
               <Input
                 type="date"
                 value={from}
                 max={to || undefined}
-                onChange={(e) => setFrom(e.target.value)}
+                onChange={(e) => setField("from", e.target.value)}
               />
             </label>
             <label>
@@ -315,7 +311,7 @@ export function ManagerTickets() {
                 type="date"
                 value={to}
                 min={from || undefined}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={(e) => setField("to", e.target.value)}
               />
             </label>
             <label>
@@ -323,7 +319,7 @@ export function ManagerTickets() {
               <Select
                 aria-label="Категория"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => setField("category", e.target.value)}
               >
                 <option value="">Все категории</option>
                 {ticketCategoryOptions.map((c) => (
@@ -338,7 +334,7 @@ export function ManagerTickets() {
               <Select
                 aria-label="Помещение"
                 value={unitId}
-                onChange={(e) => setUnitId(e.target.value)}
+                onChange={(e) => setField("unitId", e.target.value)}
               >
                 <option value="">Все помещения</option>
                 {[
@@ -363,7 +359,7 @@ export function ManagerTickets() {
               <Select
                 aria-label="Заявитель"
                 value={applicant}
-                onChange={(e) => setApplicant(e.target.value)}
+                onChange={(e) => setField("applicant", e.target.value)}
               >
                 <option value="">Все заявители</option>
                 {[
@@ -382,17 +378,19 @@ export function ManagerTickets() {
             </label>
             <Checkbox
               checked={overdue}
-              onChange={e=>setOverdue(e.target.checked)}
+              onChange={e=>setField("overdue", e.target.checked)}
             >Только просроченные</Checkbox>
             <Checkbox
               checked={archive}
-              onChange={(e) => setArchive(e.target.checked)}
+              onChange={(e) => setField("archive", e.target.checked)}
             >
               Только выполненные и архив
             </Checkbox>
           </div>
         </SidePanel>
-        {ticketView === "board" ? (
+        {ticketView === "schedule" ? (
+          <TicketSchedule events={schedule} day={filters.scheduleDate} setDay={day => setField("scheduleDate", day)} onOpen={openTicketDetail} />
+        ) : ticketView === "board" ? (
           <div className="kanban-board">
             {[
               { id: "new", label: "Новые", statuses: ["new", "accepted"] },

@@ -492,6 +492,10 @@ try {
   ])
     await page.locator(".plan-canvas").click({ position });
   await page.getByRole("button", { name: "Замкнуть", exact: true }).click();
+  const drawingLayer = page.getByRole("combobox", { name: "Слой элемента" });
+  for (const layer of ["Проект и оси", "Технический план", "Кадастровое деление", "Пожарные зоны", "Номера помещений", "Функциональные помещения", "Walls"])
+    assert.equal(await drawingLayer.locator("option").filter({ hasText: layer }).count(), 1);
+  await drawingLayer.selectOption("Пожарные зоны");
   await page
     .getByLabel("Помещение на плане", { exact: true })
     .selectOption(f.unit.id);
@@ -509,6 +513,18 @@ try {
     .getByLabel("Выбор плана", { exact: true })
     .selectOption({ label: "Генплан · Новый план" });
   await page.locator(".plan-canvas polygon").waitFor();
+  await page.getByRole("tab", { name: /^Слои/ }).click();
+  const fire = page.getByRole("checkbox", { name: "Пожарные зоны", exact: true });
+  const walls = page.getByRole("checkbox", { name: "Walls", exact: true });
+  await fire.uncheck();
+  assert.equal(await page.locator(".plan-canvas polygon").count(), 0);
+  assert.ok(await page.locator(".plan-canvas polyline").count() > 0);
+  await walls.uncheck();
+  await fire.check();
+  assert.equal(await page.locator(".plan-canvas polyline").count(), 0);
+  await page.locator(".plan-canvas polygon").waitFor();
+  await capture(page, { path: ".deploy/plan-discipline-layers.png" });
+  await walls.check();
   await page.setViewportSize({ width: 320, height: 844 });
   assert.ok(
     await page.evaluate(

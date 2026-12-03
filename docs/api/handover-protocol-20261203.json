@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-03",
+  "criterion": "HND-005",
+  "implementation": "Allowed template-protocol option: site-generated internal PDF, separate from native 1C and signed handover acts",
+  "route": "POST /api/handovers/{id}/protocol",
+  "request": { "revision": "Current positive inspection revision" },
+  "response": "document pin with real registry ID/version/source/site/SHA-256 and inspectionRevision; duplicate=true on replay",
+  "template": {
+    "title": "Протокол осмотра помещения",
+    "subtitle": "Результаты осмотра помещения · Внутренний протокол",
+    "version": 1,
+    "fields": ["Object and address", "Lease contract number", "Room number", "Inspection ID and revision", "Site source and document version", "Planned/inspected UTC times", "Current stage", "Participant names", "Complete checklist/results/comments", "Complete defects/status/responsible/deadline"],
+    "rendering": "PDFKit 0.21.0, embedded Onest TTF, Unicode plain text with automatic multipage wrapping; no HTML engine, remote asset fetches or PDF actions",
+    "bounds": "Snapshot JSON <=600000 characters and resulting PDF <=10MiB; over-limit generation fails explicitly before metadata registration. No content truncation."
+  },
+  "registryAndReplay": {
+    "category": "other",
+    "links": "Only the exact inspection lease; handover_documents purpose=protocol pins every immutable document version",
+    "revision": "Unique inspectionId+inspectionRevision; a new inspection revision creates the next registry family version while old PDFs remain intact",
+    "state": "Generation does not increment inspection revision, sign an act, transfer keys, change checklist/defects or mutate financial/1C state",
+    "history": "One handover_protocol_generated audit entry per successfully stored protocol",
+    "rollback": "Metadata errors remove the new file; production storage wrapper also removes it on failed SQL commit. Existing files are retained."
+  },
+  "acl": {
+    "generate": "Admin/manager role plus existing portfolio.write unit context and documents.read/write lease context; current inspection revision required",
+    "read": "Existing document permission/context plus current exact-inspection ACL via documentId protocol pin. Lease/unit access alone does not grant participant lists or defects.",
+    "coveredPaths": ["Document lists and text search", "Metadata", "Version list", "Direct file", "Access-token issuance", "Previously issued access URL", "Inline PDF preview"],
+    "indexedSearch": "Current SQL indexed search has only tickets/properties/tenants kinds; document search uses listDocuments/canReadDocument",
+    "manualVersions": "Generated protocol versions cannot be replaced through generic document-upload version routes"
+  },
+  "migration": "038-handover-protocol.sql: extend purpose enum, validate protocol snapshot revision and enforce unique revision/document pins; no historical rewrites",
+  "tests": {
+    "domain": "tests/handover-protocol.test.mjs: real PDF extraction, Unicode/multipage tail, literal markup/no actions, replay/new family version, private ACL, metadata rollback/CAS cleanup, explicit length bounds",
+    "browser": "tests/browser-handover-protocol.mjs: actual manager button and inline PDF canvas at390/1440, invited worker preview, nonparticipant/direct-file and old-grant revocation",
+    "postgres": "tests/postgres/handover-protocol.test.mjs: migration preservation, HTTP/SQL/version uniqueness and file cleanup after failed SQL flush; parent CI executes PostgreSQL"
+  },
+  "boundaries": ["Internal template protocol, not a legal/standardized or electronically signed act", "No claim of native 1C act generation", "No production/physical phone test in this isolated change"]
+}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-03",
-  "scope": "Backend contracts, domain projection and isolated HTTP/PostgreSQL acceptance. No mobile, browser, production or real 1C execution.",
+  "scope": "Backend contracts, domain projection and isolated HTTP/PostgreSQL acceptance. Companion browser tests exercise the shared web client at desktop and phone widths.",
   "changes": [
     {
       "criteria": ["MTR-005", "MTR-009"],
@@ -25,7 +25,7 @@
     }
   ],
   "existingCoverageRetained": [
-    {"criteria": ["RPT-007"], "tests": ["tests/postgres/report-exports.test.mjs"], "coverage": "All 70 integration report issues export, selected columns and current session/ACL are enforced."},
+    {"criteria": ["RPT-007"], "tests": ["tests/postgres/report-exports.test.mjs", "tests/postgres/exchange-journal-report.test.mjs", "tests/browser-exchange-journal.mjs"], "coverage": "The reconciliation export includes all 70 seeded issues. The journal workbook follows the same source ID, direction, status and search filters as the screen. It includes queue age at export time and completed processing intervals and omits message payloads. A 31-row selection spans two UI pages."},
     {"criteria": ["NOT-001", "NOT-007"], "tests": ["tests/notifications.test.mjs", "tests/notification-controls.test.mjs", "tests/push-privacy.test.mjs"], "coverage": "Reading/ticket/document/statement recipients, deduplication, current authorization and fixed private provider copy already have dedicated tests. No real provider send was added or performed."}
   ],
   "localVerification": {
@@ -33,5 +33,5 @@
     "focusedAndAffectedAfterFix": {"tests": 11, "passed": 11, "failed": 0, "skipped": 0},
     "postgresScenario": "Added; execution delegated to the combined PostgreSQL CI, not run against production."
   },
-  "workbookModified": false
+  "companionBrowserTests": ["tests/browser-reading-delivery.mjs", "tests/browser-reading-review.mjs", "tests/browser-readings-toolbar.mjs"]
 }

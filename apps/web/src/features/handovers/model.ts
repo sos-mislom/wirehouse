@@ -59,6 +59,7 @@ export type Inspection = Summary & {
   checklist: ChecklistItem[];
   defects: Defect[];
   actSnapshot: DocumentPin | null;
+  documents?: { id: string; purpose: "photo" | "act" | "protocol"; snapshot: DocumentPin & { inspectionRevision?: number } }[];
   keysComment: string | null;
   signedAt: string | null;
   keysTransferredAt: string | null;

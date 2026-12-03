@@ -1,6 +1,6 @@
 # HTTP routes and DTO inventory
 
-Generated with [OpenAPI](openapi.json): 501 operations, 441 paths, 251 canonical operations and 126 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
+Generated with [OpenAPI](openapi.json): 503 operations, 443 paths, 252 canonical operations and 127 strict DTO patterns. Handler AST evidence proves route presence; full business/ACL acceptance is tested separately.
 
 Versioned `/api/v1/...` and preserved `/api/...` paths share DTOs, authorization and command receipts. Unsupported versions fail closed with 404/API_VERSION_UNSUPPORTED. Breaking changes require a new version. Legacy removal has no announced date; previous-APK compatibility remains a separate acceptance gate. See [versioning and tracing policy](../API_VERSIONING_AND_TRACING_RU.md).
 
@@ -138,8 +138,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | GET | `/api/v1/floorplans` | UserAccessBearer | без DTO тела | TS/handler-проекция | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
 | GET | `/api/floorplans/{id}` | UserAccessBearer | без DTO тела | TS/handler-проекция | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
 | GET | `/api/v1/floorplans/{id}` | UserAccessBearer | без DTO тела | TS/handler-проекция | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
-| GET | `/api/floorplans/{id}/full` | UserAccessBearer | без DTO тела | открытый JSON | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
-| GET | `/api/v1/floorplans/{id}/full` | UserAccessBearer | без DTO тела | открытый JSON | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
+| GET | `/api/floorplans/{id}/full` | UserAccessBearer | без DTO тела | TS/handler-проекция | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
+| GET | `/api/v1/floorplans/{id}/full` | UserAccessBearer | без DTO тела | TS/handler-проекция | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
 | GET | `/api/floorplans/{id}/thumbnail.svg` | UserAccessBearer | без DTO тела | файл | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
 | GET | `/api/v1/floorplans/{id}/thumbnail.svg` | UserAccessBearer | без DTO тела | файл | [floorplan-preview.js](../../apps/api/src/routes/floorplan-preview.js) |
 | GET | `/api/handovers` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
@@ -150,8 +150,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | PUT | `/api/handovers/{id}` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | GET | `/api/v1/handovers/{id}` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | PUT | `/api/v1/handovers/{id}` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
-| GET | `/api/handovers/candidates` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
-| GET | `/api/v1/handovers/candidates` | UserAccessBearer | без DTO тела | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| GET | `/api/handovers/candidates` | UserAccessBearer | без DTO тела | TS/handler-проекция | [handover.js](../../apps/api/src/routes/handover.js) |
+| GET | `/api/v1/handovers/candidates` | UserAccessBearer | без DTO тела | TS/handler-проекция | [handover.js](../../apps/api/src/routes/handover.js) |
 | GET | `/api/import-approvals` | UserAccessBearer | без DTO тела | TS/handler-проекция | [imports.js](../../apps/api/src/routes/imports.js) |
 | GET | `/api/v1/import-approvals` | UserAccessBearer | без DTO тела | TS/handler-проекция | [imports.js](../../apps/api/src/routes/imports.js) |
 | GET | `/api/import-batches` | UserAccessBearer | без DTO тела | TS/handler-проекция | [imports.js](../../apps/api/src/routes/imports.js) |
@@ -361,6 +361,8 @@ Request schemas are in `components.schemas.Input_*`; the exact source pattern is
 | POST | `/api/v1/handovers/{id}/defects/{id2}/ticket` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | POST | `/api/handovers/{id}/defects/{id2}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | POST | `/api/v1/handovers/{id}/defects/{id2}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/handovers/{id}/protocol` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
+| POST | `/api/v1/handovers/{id}/protocol` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | POST | `/api/handovers/{id}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | POST | `/api/v1/handovers/{id}/transitions` | UserAccessBearer | strict Zod | открытый JSON | [handover.js](../../apps/api/src/routes/handover.js) |
 | POST | `/api/import-approvals/{id}/approve` | UserAccessBearer | без DTO тела | открытый JSON | [imports.js](../../apps/api/src/routes/imports.js) |

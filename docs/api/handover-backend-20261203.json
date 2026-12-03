@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "date": "2026-12-03",
   "criteria": ["HND-001", "HND-002", "HND-003", "HND-004", "HND-005", "HND-006", "HND-007", "HND-008"],
-  "scope": "Server and browser workflow. A user records a signing fact and a document version.",
+  "scope": "Server and browser workflow for room inspection, defect repair and key transfer. Generate a site protocol for an inspection revision, or attach a source act. The manager separately records the signing fact and key transfer.",
   "api": "/api/handovers",
   "capabilities": ["Plan with existing unit and exact lease", "Participants and a versioned checklist snapshot", "Defects, photo references, responsible users and deadlines", "Link an already-authorized ordinary ticket for the same unit and lease", "Resolve, reopen and verify without removing the original defect", "Explicit workflow transitions with CAS and append-only history", "Pin an existing accessible act/document version with its source", "Record manager-entered signing and key-transfer facts", "In-app schedule/readiness receipts with current-access rechecks and no external push jobs"],
   "states": ["planned", "inspected", "defects", "corrected", "act_signed", "keys_transferred"],
   "authorization": "Write uses existing manager/admin portfolio.write. Read requires both unit and exact lease access; worker/tenant also require explicit participation. Document ACL remains independent.",
-  "storage": "Migration 036 adds separate operational tables. New inspection history and document pins are immutable; no legal primary document or accounting posting is generated.",
+  "storage": "Migration 036 adds operational tables and immutable inspection history. Migration 038 adds an immutable protocol pin per inspection revision. The PDF is stored in the existing document registry with a version, hash and source. Viewing also requires current inspection access.",
   "browser": ["Manager: leases and room handovers", "Tenant: lease inspections", "Worker: assigned inspections", "Create a linked repair ticket from an open defect", "Open an authorized inspection from its inbox receipt"],
-  "tests": ["tests/handover.test.mjs", "tests/postgres/handover.test.mjs", "tests/browser-handover.mjs"],
-  "remaining": ["Native/device demonstration", "Approved act template or a real document received from 1C", "Electronic signature provider and validation if required by the customer"]
+  "tests": ["tests/handover.test.mjs", "tests/postgres/handover.test.mjs", "tests/browser-handover.mjs", "tests/handover-protocol.test.mjs", "tests/browser-handover-protocol.mjs", "tests/postgres/handover-protocol.test.mjs"],
+  "remaining": ["Native/device demonstration", "Real generation of a primary act inside the customer’s 1C configuration", "Electronic signature provider and validation if required by the customer"]
 }

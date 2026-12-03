@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { contextCan, entityContext } from "./context-access.js";
 import { businessError, requiredRecord } from "./accounting.js";
+import { canReadHandover } from "./handover-access.js";
 const now = () => new Date().toISOString();
 const metadata = (row) => ({familyId:row.id, version:1, source:"site", accessLevel:"context", previousVersionId:null, versionReason:null, sha256:null, capturedAt:null, ...row});
 const publicDocument = ({ storedName, storageKind, externalKey, sourcePayloadHash, ...row }, links) => ({
@@ -11,12 +12,19 @@ const publicDocument = ({ storedName, storageKind, externalKey, sourcePayloadHas
 });
 export function canReadDocument(db, actor, documentId) {
   const document = db.getById("entity_documents", documentId);
+  if (document) {
+    const protocolPins = protocolDocumentPins(db, document.id);
+    if (protocolPins.length && !protocolPins.some(pin => canReadHandover(db, actor, db.getById("handover_inspections", pin.inspectionId)))) return false;
+  }
   return Boolean(
     document && !(document.accessLevel === "staff" && actor?.role === "tenant") &&
     db.data.document_links.some(
       (l) => l.documentId === documentId && canReadLink(db, actor, document, l),
     ),
   );
+}
+function protocolDocumentPins(db, documentId) {
+  return (db.data.handover_documents ?? []).filter(pin => pin.purpose === "protocol" && pin.documentId === documentId);
 }
 function canReadLink(db, actor, document, link) {
   const at = document.issuedOn ?? document.createdAt.slice(0, 10);
@@ -177,6 +185,7 @@ export function registerDocument(db, actor, body, storedName, sizeBytes, details
 export function registerDocumentVersion(db, actor, previousId, body, storedName, sizeBytes, details={}) {
   const previous=requiredRecord(db,"entity_documents",previousId);
   if(!canReadDocument(db,actor,previous.id))throw businessError("Нет доступа к документу",403);
+  if(protocolDocumentPins(db,previous.id).length)throw businessError("Протокол формируется из текущей версии осмотра",409,"HANDOVER_PROTOCOL_IMMUTABLE");
   if(previous.source==="one_c" || previous.url)throw businessError("Документ источника изменяют в исходной системе",409,"SOURCE_DOCUMENT_IMMUTABLE");
   if(previous.updatedAt!==body.updatedAt)throw businessError("Документ уже изменён. Обновите список",409,"VERSION_CONFLICT");
   const familyId=previous.familyId??previous.id;

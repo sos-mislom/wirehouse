@@ -13158,7 +13158,17 @@
             "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/FloorPlan"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ]
+                }
               }
             },
             "headers": {
@@ -13206,7 +13216,7 @@
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
         "x-handler-permission-vocabulary": [],
-        "x-response-schema-status": "open: handler response has no centrally registered runtime schema",
+        "x-response-schema-status": "static TypeScript projection; response runtime validator not installed",
         "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
         "x-api-entry": "legacy"
       }
@@ -13249,7 +13259,17 @@
             "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/FloorPlan"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ]
+                }
               }
             },
             "headers": {
@@ -13297,7 +13317,7 @@
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
         "x-handler-permission-vocabulary": [],
-        "x-response-schema-status": "open: handler response has no centrally registered runtime schema",
+        "x-response-schema-status": "static TypeScript projection; response runtime validator not installed",
         "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
         "x-api-entry": "v1",
         "x-canonical-path": "/api/floorplans/{id}/full",
@@ -13562,7 +13582,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "literal",
             "value": "/api/handovers"
@@ -13647,7 +13667,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "literal",
             "value": "/api/handovers"
@@ -13741,7 +13761,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "literal",
             "value": "/api/handovers"
@@ -13828,7 +13848,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "literal",
             "value": "/api/handovers"
@@ -13933,11 +13953,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -14028,11 +14048,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -14132,11 +14152,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -14229,11 +14249,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -14303,7 +14323,40 @@
             "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "participant": {
+                            "type": "boolean"
+                          },
+                          "responsible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "participant",
+                          "responsible"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
               }
             },
             "headers": {
@@ -14342,7 +14395,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "literal",
             "value": "/api/handovers/candidates"
@@ -14350,7 +14403,7 @@
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
         "x-handler-permission-vocabulary": [],
-        "x-response-schema-status": "open: handler response has no centrally registered runtime schema",
+        "x-response-schema-status": "static TypeScript projection; response runtime validator not installed",
         "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
         "x-api-entry": "legacy"
       }
@@ -14400,7 +14453,40 @@
             "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "participant": {
+                            "type": "boolean"
+                          },
+                          "responsible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "participant",
+                          "responsible"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
               }
             },
             "headers": {
@@ -14439,7 +14525,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "literal",
             "value": "/api/handovers/candidates"
@@ -14447,7 +14533,7 @@
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
         "x-handler-permission-vocabulary": [],
-        "x-response-schema-status": "open: handler response has no centrally registered runtime schema",
+        "x-response-schema-status": "static TypeScript projection; response runtime validator not installed",
         "x-request-schema-status": "no centrally registered JSON body DTO; bodyless route",
         "x-api-entry": "v1",
         "x-canonical-path": "/api/handovers/candidates",
@@ -19482,7 +19568,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/index.js",
-          "sha256": "4bf626dc65e12932ff725b1f415f68c1b96b5efda73939bf8b8b3e2ac50c2d26",
+          "sha256": "cbb75849333edb98b58efb68b696bf6fd3e4feb58a89884cef134e4489ee3d58",
           "evidence": {
             "kind": "literal",
             "value": "/api/realtime/state"
@@ -19563,7 +19649,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/index.js",
-          "sha256": "4bf626dc65e12932ff725b1f415f68c1b96b5efda73939bf8b8b3e2ac50c2d26",
+          "sha256": "cbb75849333edb98b58efb68b696bf6fd3e4feb58a89884cef134e4489ee3d58",
           "evidence": {
             "kind": "literal",
             "value": "/api/realtime/state"
@@ -35136,11 +35222,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -35246,11 +35332,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -35367,11 +35453,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -35486,11 +35572,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -35607,11 +35693,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -35726,11 +35812,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -35752,6 +35838,228 @@
         },
         "x-api-entry": "v1",
         "x-canonical-path": "/api/handovers/{id}/defects/{id2}/transitions",
+        "x-alias-source": "apps/api/src/http/request-trace.js: canonicalizeApiUrl before DTO/auth/idempotency"
+      }
+    },
+    "/api/handovers/{id}/protocol": {
+      "post": {
+        "operationId": "POST_api_handovers_id_protocol",
+        "summary": "POST /api/handovers/{id}/protocol",
+        "tags": [
+          "handover"
+        ],
+        "security": [
+          {
+            "UserAccessBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0{32}$)[a-f0-9]{32}$"
+            },
+            "description": "Optional non-secret correlation for a logical operation. Invalid values are replaced; this is never an authentication credential. The server always creates a separate immutable X-Request-ID for each HTTP attempt."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "2XX": {
+            "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Trace-ID": {
+                "$ref": "#/components/headers/TraceId"
+              },
+              "API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            }
+          }
+        },
+        "x-handler": {
+          "file": "apps/api/src/routes/handover.js",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
+          "evidence": {
+            "kind": "regex",
+            "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)\\/protocol$",
+            "line": 12
+          }
+        },
+        "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
+        "x-handler-permission-vocabulary": [],
+        "x-response-schema-status": "open: handler response has no centrally registered runtime schema",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input_POST_api_handovers_id_protocol"
+              }
+            }
+          }
+        },
+        "x-request-contract": {
+          "method": "POST",
+          "pattern": "^\\/api\\/handovers\\/[a-zA-Z0-9-]+\\/protocol$"
+        },
+        "x-api-entry": "legacy"
+      }
+    },
+    "/api/v1/handovers/{id}/protocol": {
+      "post": {
+        "operationId": "V1_POST_api_handovers_id_protocol",
+        "summary": "POST /api/v1/handovers/{id}/protocol",
+        "tags": [
+          "handover"
+        ],
+        "security": [
+          {
+            "UserAccessBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9-]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0{32}$)[a-f0-9]{32}$"
+            },
+            "description": "Optional non-secret correlation for a logical operation. Invalid values are replaced; this is never an authentication credential. The server always creates a separate immutable X-Request-ID for each HTTP attempt."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "2XX": {
+            "description": "Successful response. Entity/context permissions and current session are rechecked at runtime. Creation handlers can return 201; other commands return 200.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Trace-ID": {
+                "$ref": "#/components/headers/TraceId"
+              },
+              "API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            }
+          }
+        },
+        "x-handler": {
+          "file": "apps/api/src/routes/handover.js",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
+          "evidence": {
+            "kind": "regex",
+            "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)\\/protocol$",
+            "line": 12
+          }
+        },
+        "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
+        "x-handler-permission-vocabulary": [],
+        "x-response-schema-status": "open: handler response has no centrally registered runtime schema",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input_POST_api_handovers_id_protocol"
+              }
+            }
+          }
+        },
+        "x-request-contract": {
+          "method": "POST",
+          "pattern": "^\\/api\\/handovers\\/[a-zA-Z0-9-]+\\/protocol$"
+        },
+        "x-api-entry": "v1",
+        "x-canonical-path": "/api/handovers/{id}/protocol",
         "x-alias-source": "apps/api/src/http/request-trace.js: canonicalizeApiUrl before DTO/auth/idempotency"
       }
     },
@@ -35838,11 +36146,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -35948,11 +36256,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -48514,11 +48822,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -48624,11 +48932,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -48745,11 +49053,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -48864,11 +49172,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/handover.js",
-          "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a",
+          "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/handovers\\/([a-zA-Z0-9-]+)(?:\\/(checklist|transitions|defects)(?:\\/([a-zA-Z0-9-]+)(?:\\/(transitions|ticket))?)?)?$",
-            "line": 11
+            "line": 13
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -53280,6 +53588,118 @@
         "x-type-source": "packages/contracts/src/read-models.ts",
         "x-validation": "static TypeScript shape; not a runtime response validator"
       },
+      "FloorPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "propertyId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "buildingId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floorId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "site",
+                "type": "string"
+              },
+              {
+                "const": "building",
+                "type": "string"
+              },
+              {
+                "const": "floor",
+                "type": "string"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "image": {
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/PlanGeometry"
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "markers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unitId": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "unitId",
+                "x",
+                "y"
+              ]
+            }
+          },
+          "sourceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "propertyId",
+          "name",
+          "floorId",
+          "kind",
+          "image",
+          "geometry",
+          "layers",
+          "version",
+          "updatedAt",
+          "markers",
+          "sourceName"
+        ],
+        "x-type-source": "packages/contracts/src/operations-platform.ts",
+        "x-validation": "static TypeScript shape; not a runtime response validator"
+      },
       "FloorplanPreview": {
         "type": "object",
         "properties": {
@@ -56085,6 +56505,21 @@
           "reason",
           "occurredAt",
           "action"
+        ],
+        "additionalProperties": false,
+        "x-runtime-validation": "Actual strict Zod input DTO. Cross-field refinements, transforms, authorization and domain checks also execute on the server and are not fully expressible in JSON Schema."
+      },
+      "Input_POST_api_handovers_id_protocol": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "revision"
         ],
         "additionalProperties": false,
         "x-runtime-validation": "Actual strict Zod input DTO. Cross-field refinements, transforms, authorization and domain checks also execute on the server and are not fully expressible in JSON Schema."
@@ -63933,6 +64368,93 @@
         "x-type-source": "packages/contracts/src/read-models.ts",
         "x-validation": "static TypeScript shape; not a runtime response validator"
       },
+      "PlanGeometry": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "maxItems": 15000,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9-]{1,100}$"
+            },
+            "layer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "polyline",
+                "polygon",
+                "text"
+              ]
+            },
+            "points": {
+              "minItems": 1,
+              "maxItems": 2000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "unitId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9-]{1,100}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "equipmentId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9-]{1,100}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "layer",
+            "type",
+            "points"
+          ],
+          "additionalProperties": false
+        },
+        "x-type-source": "packages/contracts/src/operations-platform.ts",
+        "description": "Visible geometric elements of the floor plan."
+      },
       "Property": {
         "type": "object",
         "properties": {
@@ -65844,12 +66366,12 @@
     }
   },
   "x-inventory": {
-    "requestContractPatterns": 126,
-    "operations": 501,
-    "canonicalOperations": 251,
-    "compatibilityAliases": 250,
-    "paths": 441,
-    "responseTypeSchemas": 49,
+    "requestContractPatterns": 127,
+    "operations": 503,
+    "canonicalOperations": 252,
+    "compatibilityAliases": 251,
+    "paths": 443,
+    "responseTypeSchemas": 51,
     "handlerFiles": 35,
     "exactHandlerOperations": [
       {
@@ -66179,19 +66701,19 @@
       {
         "method": "GET",
         "path": "/api/handovers",
-        "line": 11,
+        "line": 13,
         "file": "apps/api/src/routes/handover.js"
       },
       {
         "method": "GET",
         "path": "/api/handovers/candidates",
-        "line": 13,
+        "line": 16,
         "file": "apps/api/src/routes/handover.js"
       },
       {
         "method": "POST",
         "path": "/api/handovers",
-        "line": 15,
+        "line": 18,
         "file": "apps/api/src/routes/handover.js"
       },
       {
@@ -66464,7 +66986,7 @@
       },
       {
         "file": "apps/api/src/routes/handover.js",
-        "sha256": "9d74b50a3a241861a225188f541c1ef9cf3c36ea0ecce3fd1ef0e7e3aae3d59a"
+        "sha256": "80b1326ae6d4087a97a13171c5651cb148bf4b81b820d3c7d5d5a33a8656342e"
       },
       {
         "file": "apps/api/src/routes/imports.js",
@@ -66544,7 +67066,7 @@
       },
       {
         "file": "apps/api/src/index.js",
-        "sha256": "4bf626dc65e12932ff725b1f415f68c1b96b5efda73939bf8b8b3e2ac50c2d26"
+        "sha256": "cbb75849333edb98b58efb68b696bf6fd3e4feb58a89884cef134e4489ee3d58"
       },
       {
         "file": "packages/contracts/src/access.ts",
@@ -66604,7 +67126,7 @@
       },
       {
         "file": "packages/contracts/src/handover.ts",
-        "sha256": "1f4b77cfd28de6d25e1341ff6cfba453ed50c44c9672746fbad0c8e416545cd5"
+        "sha256": "a83464da4a1c0a1fbeb65330e462c243a3ea8007e9dd3f1b42ad8d6153dab4ca"
       },
       {
         "file": "packages/contracts/src/index.ts",

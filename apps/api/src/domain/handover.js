@@ -3,6 +3,8 @@ import { parseDto } from "../http/body.js";
 import { contextCan, requireContext } from "./context-access.js";
 import { businessError, requiredRecord, stableJson } from "./accounting.js";
 import { canReadDocument } from "./documents.js";
+import { canReadHandover } from "./handover-access.js";
+export { canReadHandover } from "./handover-access.js";
 import { nextVersionTime } from "./version-time.js";
 import { validateTicketLinks } from "../operations.js";
 import { handoverDefectTicket } from "../../../../packages/contracts/src/handover.ts";
@@ -15,11 +17,6 @@ function initialize(db) {
   for (const name of ["handover_inspections", "handover_defects", "handover_documents", "handover_events"]) db.data[name] ??= [];
 }
 const deny = (message = "Нет доступа к осмотру") => { throw businessError(message, 403, "HANDOVER_FORBIDDEN"); };
-export function canReadHandover(db, actor, row) {
-  return Boolean(row && contextCan(db, actor, "workspace.read", "units", row.unitId) &&
-    contextCan(db, actor, "workspace.read", "leases", row.leaseId) &&
-    (["admin", "manager"].includes(actor.role) || row.participantIds.includes(actor.id)));
-}
 function requireWrite(db, actor, row) {
   if (!["admin", "manager"].includes(actor?.role)) deny("Осмотр ведёт управляющий");
   requireContext(db, actor, "portfolio.write", "units", row.unitId);
@@ -122,9 +119,15 @@ export function handoversWorkspace(db, actor, input = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0)
     throw businessError("Проверьте размер страницы", 400);
   const available = rows(db, "handover_inspections").filter(row => canReadHandover(db, actor, row) && (!input.unitId || row.unitId === input.unitId) && (!input.leaseId || row.leaseId === input.leaseId) && (!input.status || row.status === input.status)).sort((a, b) => a.plannedAt.localeCompare(b.plannedAt) || a.id.localeCompare(b.id));
-  return { total: available.length, offset, limit, items: available.slice(offset, offset + limit).map(row => {
+  const page = available.slice(offset, offset + limit);
+  const openDefects = new Map(page.map(row => [row.id, 0]));
+  for (const defect of rows(db, "handover_defects")) {
+    if (defect.status !== "verified" && openDefects.has(defect.inspectionId))
+      openDefects.set(defect.inspectionId, openDefects.get(defect.inspectionId) + 1);
+  }
+  return { total: available.length, offset, limit, items: page.map(row => {
     const { requestHash, requestId, actSnapshot, checklist, ...item } = row;
-    return { ...item, actRecorded: Boolean(actSnapshot), defectCount: rows(db, "handover_defects").filter(defect => defect.inspectionId === row.id && defect.status !== "verified").length };
+    return { ...item, actRecorded: Boolean(actSnapshot), defectCount: openDefects.get(row.id) };
   }) };
 }
 export function createHandover(db, actor, input) {

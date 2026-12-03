@@ -10,6 +10,8 @@ import { usePlanEditor, type PlanEditorProps } from "./usePlanEditor";
 import "./plan-editor.css";
 import { planContextLabel } from "./viewer/plan-label";
 
+const disciplineLayers = ["Проект и оси", "Технический план", "Кадастровое деление", "Пожарные зоны", "Номера помещений", "Функциональные помещения"];
+
 export function PlanEditor(props: PlanEditorProps) {
   const importInput = useRef<HTMLInputElement>(null);
   const inspectorId = useId();
@@ -49,6 +51,7 @@ export function PlanEditor(props: PlanEditorProps) {
     if (selected) setInspector("element");
   }, [selected]);
   const layers = [...new Set(draft?.geometry.map((item) => item.layer) ?? [])];
+  const layerOptions = [...new Set([...layers, ...disciplineLayers])];
   const chosenUnit = props.units.find((item) => item.id === unitId);
   const activeTickets = props.tickets.filter(
     (item) => item.unitId === unitId && isOpenTicket(item.status),
@@ -497,6 +500,20 @@ export function PlanEditor(props: PlanEditorProps) {
                 >
                   {shape ? (
                     <>
+                      <label>
+                        Слой элемента
+                        <Select
+                          disabled={!props.canWrite || busy}
+                          value={shape.layer}
+                          onChange={(event) => {
+                            const layer = event.target.value;
+                            patchShape({ layer });
+                            setHidden((items) => items.filter((item) => item !== layer));
+                          }}
+                        >
+                          {layerOptions.map((layer) => <option key={layer}>{layer}</option>)}
+                        </Select>
+                      </label>
                       <label>
                         Название элемента
                         <Input

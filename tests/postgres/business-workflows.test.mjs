@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fixture } from "../fixtures.mjs";
 import { postgresFixture } from "./helpers.mjs";
@@ -664,13 +664,15 @@ test("Business migration includes existing files and converts account bindings w
     "The fixture contains actual pre-business tables, not later columns with an old ledger",
   );
   const originalLegacy = await legacyDatabaseSnapshot(pg.pool);
+  const migrationFiles = await readdir(new URL("../../apps/api/src/persistence/migrations/", import.meta.url));
+  const finalMigration = migrationFiles.filter(name => /^\d{3}-.+\.sql$/.test(name)).sort().at(-1);
   let injectedLateFailure = false;
   const failedUpgradePool = {
     async connect() {
       const client = await pg.pool.connect();
       return {
         async query(sql, params) {
-          if (typeof sql === "string" && sql.startsWith("INSERT INTO warehouse.schema_migrations") && params?.[0] === "034-integration-operations.sql") {
+          if (typeof sql === "string" && sql.startsWith("INSERT INTO warehouse.schema_migrations") && params?.[0] === finalMigration) {
             injectedLateFailure = true;
             throw new Error("late migration receipt failure");
           }
@@ -697,7 +699,7 @@ test("Business migration includes existing files and converts account bindings w
   assert.deepEqual(
     (
       await pg.pool.query(
-        "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
+        "SELECT to_jsonb(p) - ARRAY['plan_year','quantity','responsible_team_id','norm_hours','materials','qualification','service_id'] AS value FROM warehouse.maintenance_plans p WHERE id=$1",
         [legacyPlan.id],
       )
     ).rows[0].value,
@@ -714,8 +716,9 @@ test("Business migration includes existing files and converts account bindings w
       migratedPlan.responsibleTeamId,
       migratedPlan.materials,
       migratedPlan.qualification,
+      migratedPlan.serviceId,
     ],
-    [2030, 1, 0, null, "", ""],
+    [2030, 1, 0, null, "", "", null],
   );
   assert.equal(
     rows.users.find((u) => u.id === f.worker.id).permissions,

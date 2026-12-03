@@ -120,10 +120,15 @@ test('Handover inbox uses valid lease links, never schedules external deliveries
   assert.equal(contextCan(f.db, f.worker, 'workspace.read', 'leases', f.lease.id), true);
   assert.equal(canReadNotification(f.db, f.worker, notification), false);
   assert.throws(() => handoverDetails(f.db, f.worker, item.id), error => error.status === 403);
-  for (const path of ['/api/notifications', '/api/handovers', '/api/documents']) {
+  for (const path of ['/api/notifications', '/api/handovers/example', '/api/documents']) {
     const collections = readCollectionsFor(path);
     for (const dependency of ['handover_inspections', 'handover_documents', 'users', 'leases', 'units', 'user_assignments']) assert.ok(collections.includes(dependency), `${path}: ${dependency}`);
   }
+  const listCollections = readCollectionsFor('/api/handovers');
+  for (const name of ['handover_inspections', 'handover_defects', 'users', 'leases', 'units', 'user_assignments'])
+    assert.ok(listCollections.includes(name));
+  for (const name of ['handover_documents', 'floor_plans', 'exchange_outbox'])
+    assert.equal(listCollections.includes(name), false);
 });
 
 test('A pinned lease photo is rejected before the existing DELETE route can remove its physical file', async t => {

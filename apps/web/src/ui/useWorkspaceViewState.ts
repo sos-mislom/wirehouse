@@ -4,10 +4,11 @@ export function useWorkspaceViewState<T extends string>(
   key: string,
   fallback: T,
   allowed: readonly T[],
+  scope: "session" | "local" = "session",
 ): [T, (value: T) => void] {
   const read = (): T => {
     try {
-      const value = sessionStorage.getItem(key);
+      const value = (scope === "local" ? localStorage : sessionStorage).getItem(key);
       return value && allowed.includes(value as T) ? (value as T) : fallback;
     } catch {
       return fallback;
@@ -19,12 +20,12 @@ export function useWorkspaceViewState<T extends string>(
   useEffect(() => {
     if (stored.key === key) {
       try {
-        sessionStorage.setItem(key, stored.value);
+        (scope === "local" ? localStorage : sessionStorage).setItem(key, stored.value);
       } catch {
         /* View state remains usable without storage. */
       }
     }
-  }, [key, stored]);
+  }, [key, scope, stored]);
   return [
     value,
     (next) => {

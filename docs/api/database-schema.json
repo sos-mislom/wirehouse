@@ -9181,6 +9181,10 @@
     {
       "name": "037-maintenance-service.sql",
       "sha256": "a1be4ab68c4810a2601a7f8c84645ed495e6a65e569c7310c577a83ed03775a8"
+    },
+    {
+      "name": "038-handover-protocol.sql",
+      "sha256": "4e02e7f52292117620500af408369deddfecf7e67145531bcefc81fb151a1eae"
     }
   ]
 }

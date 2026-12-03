@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "package-lock.json",
-  "lockSha256": "6dece8126353cc6e5042af29896dd83a461ce599cbffb2edd2856c82ab8b45b9",
+  "lockSha256": "909357dd40b866e07c8b90688d36b88b1198d4648c5eb1f28d180161956130ef",
   "scope": "All third-party npm package installations in the lockfile, including development and optional packages. Native Maven/CocoaPods/OS components and cloud service terms are documented separately in VENDOR_SDK_SERVICES_RU.md.",
   "declarations": [
     {
@@ -38,6 +38,12 @@
       "workspace": "apps/api",
       "name": "exceljs",
       "range": "4.4.0",
+      "kind": "dependencies"
+    },
+    {
+      "workspace": "apps/api",
+      "name": "pdfkit",
+      "range": "0.21.0",
       "kind": "dependencies"
     },
     {
@@ -209,7 +215,7 @@
       "kind": "dependencies"
     }
   ],
-  "packageCount": 526,
+  "packageCount": 537,
   "licenseCounts": {
     "(MIT AND Zlib)": 1,
     "(MIT OR CC0-1.0)": 1,
@@ -221,7 +227,7 @@
     "BSD-3-Clause": 11,
     "BlueOak-1.0.0": 15,
     "ISC": 42,
-    "MIT": 376,
+    "MIT": 387,
     "MPL-2.0": 12,
     "OFL-1.1": 1,
     "Python-2.0": 1,
@@ -991,11 +997,19 @@
       "optional": true
     },
     {
+      "location": "node_modules/@noble/ciphers",
+      "name": "@noble/ciphers",
+      "version": "2.4.0",
+      "license": "MIT",
+      "developmentOnly": false,
+      "optional": false
+    },
+    {
       "location": "node_modules/@noble/hashes",
       "name": "@noble/hashes",
       "version": "2.4.0",
       "license": "MIT",
-      "developmentOnly": true,
+      "developmentOnly": false,
       "optional": false
     },
     {
@@ -1703,6 +1717,14 @@
       "optional": false
     },
     {
+      "location": "node_modules/brotli",
+      "name": "brotli",
+      "version": "2.2.0",
+      "license": "MIT",
+      "developmentOnly": false,
+      "optional": false
+    },
+    {
       "location": "node_modules/buffer",
       "name": "buffer",
       "version": "5.7.1",
@@ -2021,6 +2043,14 @@
       "license": "MIT",
       "developmentOnly": true,
       "optional": true
+    },
+    {
+      "location": "node_modules/dfa",
+      "name": "dfa",
+      "version": "2.0.0",
+      "license": "MIT",
+      "developmentOnly": false,
+      "optional": false
     },
     {
       "location": "node_modules/dir-compare",
@@ -2391,6 +2421,14 @@
       "optional": false
     },
     {
+      "location": "node_modules/fflate",
+      "name": "fflate",
+      "version": "0.8.3",
+      "license": "MIT",
+      "developmentOnly": false,
+      "optional": false
+    },
+    {
       "location": "node_modules/filelist",
       "name": "filelist",
       "version": "1.0.6",
@@ -2420,6 +2458,14 @@
       "version": "5.1.9",
       "license": "ISC",
       "developmentOnly": true,
+      "optional": false
+    },
+    {
+      "location": "node_modules/fontkit",
+      "name": "fontkit",
+      "version": "3.0.0",
+      "license": "MIT",
+      "developmentOnly": false,
       "optional": false
     },
     {
@@ -2999,6 +3045,14 @@
       "optional": true
     },
     {
+      "location": "node_modules/linebreak",
+      "name": "linebreak",
+      "version": "2.1.0",
+      "license": "MIT",
+      "developmentOnly": false,
+      "optional": false
+    },
+    {
       "location": "node_modules/lodash",
       "name": "lodash",
       "version": "4.18.1",
@@ -3415,6 +3469,14 @@
       "optional": false
     },
     {
+      "location": "node_modules/pdfkit",
+      "name": "pdfkit",
+      "version": "0.21.0",
+      "license": "MIT",
+      "developmentOnly": false,
+      "optional": false
+    },
+    {
       "location": "node_modules/pe-library",
       "name": "pe-library",
       "version": "0.4.1",
@@ -3548,6 +3610,14 @@
       "version": "3.1.1",
       "license": "MIT",
       "developmentOnly": true,
+      "optional": false
+    },
+    {
+      "location": "node_modules/png-js",
+      "name": "png-js",
+      "version": "3.0.0",
+      "license": "MIT",
+      "developmentOnly": false,
       "optional": false
     },
     {
@@ -3804,6 +3874,14 @@
       "version": "2.0.1",
       "license": "MIT",
       "developmentOnly": true,
+      "optional": false
+    },
+    {
+      "location": "node_modules/restructure",
+      "name": "restructure",
+      "version": "3.0.2",
+      "license": "MIT",
+      "developmentOnly": false,
       "optional": false
     },
     {
@@ -4220,6 +4298,22 @@
       "version": "7.16.0",
       "license": "MIT",
       "developmentOnly": true,
+      "optional": false
+    },
+    {
+      "location": "node_modules/unicode-properties",
+      "name": "unicode-properties",
+      "version": "2.0.2",
+      "license": "MIT",
+      "developmentOnly": false,
+      "optional": false
+    },
+    {
+      "location": "node_modules/unicode-trie",
+      "name": "unicode-trie",
+      "version": "3.0.0",
+      "license": "MIT",
+      "developmentOnly": false,
       "optional": false
     },
     {

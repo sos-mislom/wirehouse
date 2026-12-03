@@ -31,5 +31,12 @@ jobs:
       - run: node --test --test-concurrency=1 tests/browser-upload-progress.mjs tests/browser-reading-offline.mjs tests/browser-operational-monitoring.mjs tests/browser-optimistic-chat.mjs tests/browser-chat-loading.mjs tests/browser-readings-toolbar.mjs
       - run: npm run test:mobile:back
       - run: npm run test:ui:components
-      - run: node --test --test-concurrency=1 tests/browser-floorplan-preview.mjs tests/browser-handover.mjs tests/browser-reading-delivery.mjs tests/browser-service-analytics.mjs tests/browser-notification-routing.mjs tests/browser-exchange-journal.mjs
+      - run: node --test --test-concurrency=1 tests/browser-floorplan-preview.mjs tests/browser-plan-unit-navigation.mjs tests/browser-handover.mjs tests/browser-handover-protocol.mjs tests/browser-reading-delivery.mjs tests/browser-service-analytics.mjs tests/browser-notification-routing.mjs tests/browser-exchange-journal.mjs tests/browser-ticket-views.mjs
       - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan-layer-acceptance
+          path: .deploy/plan-discipline-layers.png
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

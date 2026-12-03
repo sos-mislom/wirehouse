@@ -384,6 +384,7 @@ export const supplementaryOperations = [
 export function readModelSchemas(root = projectRoot) {
   const files = [
       "read-models.ts",
+      "operations-platform.ts",
       "lease-contract-type.ts",
       "auth-sessions.ts",
       "background-jobs.ts",
@@ -400,7 +401,8 @@ export function readModelSchemas(root = projectRoot) {
       true,
     );
     for (const node of source.statements)
-      if (ts.isTypeAliasDeclaration(node))
+      if (ts.isTypeAliasDeclaration(node) &&
+        (file !== "operations-platform.ts" || ["FloorPlan", "PlanGeometry"].includes(node.name.text)))
         declarations.set(node.name.text, { node: node.type, file });
   }
   const convert = (node) => {

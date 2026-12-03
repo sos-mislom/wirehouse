@@ -22,7 +22,7 @@ export const handoverTables = {
   }, {
     required: ["inspectionId", "documentId", "purpose", "linkedBy", "documentVersion", "snapshot", "createdAt"],
     references: { inspectionId: "handover_inspections", defectId: "handover_defects", documentId: "entity_documents", linkedBy: "users" },
-    checks: ["document_version > 0", "purpose IN ('photo','act')", "jsonb_typeof(snapshot)='object'"],
+    checks: ["document_version > 0", "purpose IN ('photo','act','protocol')", "jsonb_typeof(snapshot)='object'"],
   }),
   handover_events: table({
     text: "id inspectionId defectId actorId actorName type reason", integer: "revision", jsonb: "changes", timestamptz: "occurredAt createdAt",
