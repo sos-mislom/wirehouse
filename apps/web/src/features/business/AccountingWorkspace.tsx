@@ -286,7 +286,9 @@ export function AccountingWorkspace({
       {view === "accounts" && (
         <Register
           title="Лицевые счета"
-          groupBy={(a) => ({ key: a.unitId ?? a.leaseId, label: accountLocation(a) })}
+          groupBy={groupedAccounts.some(account => account.unitNumber || account.propertyName)
+            ? (a) => ({ key: a.unitId ?? a.leaseId, label: accountLocation(a) })
+            : undefined}
           rows={groupedAccounts.filter(
             (a) =>
               (!sourceFilter || a.sourceId === sourceFilter) &&
