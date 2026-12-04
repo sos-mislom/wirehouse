@@ -17,7 +17,7 @@
     "@capacitor/ios": "7.6.9",
     "@capacitor/preferences": "7.0.4",
     "@capacitor/push-notifications": "7.0.7",
-    "@capacitor/share": "7.0.4"
+    "@capacitor/share": "9.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.9"
