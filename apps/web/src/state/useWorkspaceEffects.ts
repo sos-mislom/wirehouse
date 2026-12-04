@@ -162,6 +162,10 @@ export function useWorkspaceEffects(model: WorkspaceModel) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [managerScreen, selectedSection]);
 
+  useEffect(() => {
+    setError("");
+  }, [managerScreen, selectedSection, selectedTicketId, setError]);
+
   useBrowserNavigation(
     {
       screen: managerScreen,

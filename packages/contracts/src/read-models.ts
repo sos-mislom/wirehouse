@@ -411,6 +411,7 @@ export type ImportDraft = {
 };
 
 export type ImportBatch = {
+  canAccessOperations?: boolean;
   id: string;
   templateId: string;
   fileName: string;
@@ -506,6 +507,7 @@ export type TenantDetail = {
 };
 
 export type Overview = {
+  canImport?: boolean;
   totals: {
     property_count: number;
     total_rentable_area: number;

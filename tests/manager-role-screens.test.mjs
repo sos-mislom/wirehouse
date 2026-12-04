@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canAccessManagerScreen,canAccessStaffTab,canManageLeaseDocuments} from '../apps/web/src/shared/manager-screen-access.ts';
+import {roomFixture} from './room-context-fixture.mjs';
+import {canAccessManagerScreen,canAccessStaffTab,canManageLeaseDocuments,canUseImport} from '../apps/web/src/shared/manager-screen-access.ts';
 
 test('Engineer persona retains operations and chat without exposing finance or administration',()=>{
  const engineer={role:'manager',permissions:['workspace.read','readings.review','meters.write','documents.read','tickets.accept']};
@@ -21,4 +22,26 @@ test('Lease document actions use documents.write independently from editing the 
  assert.equal(canManageLeaseDocuments({role:'manager',permissions:['workspace.read','leases.write']}),false);
  assert.equal(canManageLeaseDocuments({role:'admin'}),true);
  for(const role of ['worker','tenant'])assert.equal(canManageLeaseDocuments({role,permissions:['documents.write']}),false);
+});
+
+test('The import workspace follows current assigned rights while scoped exports remain available', t => {
+  const f = roomFixture();
+  t.after(f.cleanup);
+  const grant = f.db.data.user_assignments.find(row => row.userId === f.manager.id);
+  const overview = () => f.queries.buildDashboardResponse(f.manager);
+  assert.equal(canUseImport(f.manager, overview()), true);
+  assert.equal(canUseImport(f.manager, null), false);
+
+  grant.permissions = grant.permissions.filter(permission => permission !== 'imports.write');
+  const restricted = overview();
+  assert.equal(restricted.canImport, false);
+  assert.equal(canUseImport(f.manager, restricted), false);
+  assert.ok(restricted.exports.length);
+  assert.equal(canAccessManagerScreen(f.manager, 'import', restricted), true);
+  assert.equal(canAccessManagerScreen(f.manager, 'import', {...restricted, exports: []}), false);
+
+  grant.permissions.push('imports.write');
+  grant.validTo = '2000-01-01';
+  assert.equal(canUseImport(f.manager, overview()), false);
+  assert.equal(canUseImport(f.admin, f.queries.buildDashboardResponse(f.admin)), true);
 });

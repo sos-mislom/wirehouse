@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import {useState} from 'react';
 import type {AuditEvent} from '../../../../../packages/contracts/src/registry';
 import {IconButton} from '../../ui';
@@ -12,6 +13,6 @@ export function AuditEventDetails({event,onClose}:{event:AuditEvent;onClose?:()=
   <div className='audit-detail-heading'><strong>{auditActionLabel(event.action)} · {auditEntityLabel(event.entityType)}</strong><div className='mvp-actions'><IconButton label='Скачать подробности' onClick={()=>void save()}><ActionIcon name='download'/></IconButton>{onClose&&<IconButton label='Закрыть подробности' onClick={onClose}><ActionIcon name='close'/></IconButton>}</div></div>
   <p>{event.actorName||'Система'} · {new Date(event.createdAt).toLocaleString('ru-RU')}</p>
   {items.length?<dl className='audit-changes'>{items.map(item=><div className='audit-change' key={item.key}><dt>{item.label}</dt>{paired&&<dd><small>Было</small>{auditDisplayValue(item.before,item.key)}</dd>}<dd><small>{paired?'Стало':'Значение'}</small>{auditDisplayValue(item.after,item.key)}</dd></div>)}</dl>:<p>Событие сохранено в истории.</p>}
-  {error&&<p role='alert' className='notice notice--error'>{error}</p>}
+  {error&&<DismissibleMessage message={error} className="notice notice--error" role="alert" />}
  </section>;
 }

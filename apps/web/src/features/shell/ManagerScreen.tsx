@@ -118,7 +118,7 @@ export function ManagerScreen() {
     openUnitDetail,
   } = useWorkspace();
 
-  const accessible = canAccessManagerScreen(session.user, managerScreen);
+  const accessible = canAccessManagerScreen(session.user, managerScreen, overview);
   useEffect(() => {
     if (!accessible) setManagerScreen("dashboard");
   }, [accessible, setManagerScreen]);

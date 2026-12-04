@@ -5,9 +5,11 @@ import { type Ticket } from "../../shared/types";
 import { Checkbox } from "../../ui";
 export function TicketOperationsBlock({
   ticket,
+  workflow,
   includeContext = true,
 }: {
   ticket: Ticket;
+  workflow: { item: { state: string } | null; capabilities: { execute: boolean } };
   includeContext?: boolean;
 }) {
   const {
@@ -27,6 +29,8 @@ export function TicketOperationsBlock({
     pendingChecklistItems,
   } = useWorkspace();
 
+  const canEditChecklist = canUpdateTickets && workflow.capabilities.execute &&
+    workflow.item && !["awaiting_acceptance", "accepted", "closed"].includes(workflow.item.state);
   const slaState = getSlaState(ticket, locale);
   const completedCount = ticket.checklistItems.filter(
     (item) => pendingChecklistItems[`${ticket.id}/${item.id}`] ?? item.completed,
@@ -61,26 +65,39 @@ export function TicketOperationsBlock({
           {locale === "ru" ? "пунктов" : "items"}
         </small>
       </div>
-      <div className="checklist">
-        {ticket.checklistItems.map((item) => (
-          <Checkbox
-            className={
-              (pendingChecklistItems[`${ticket.id}/${item.id}`] ?? item.completed)
-                ? "checklist-item checklist-item--done"
-                : "checklist-item"
-            }
-            key={item.id}
-            checked={pendingChecklistItems[`${ticket.id}/${item.id}`] ?? item.completed}
-            description={item.completedByName || undefined}
-            disabled={
-              !canUpdateTickets || `${ticket.id}/${item.id}` in pendingChecklistItems || busyAction === `ticket-checklist-${item.id}`
-            }
-            onChange={() => void toggleChecklistItem(ticket.id, item)}
-          >
-            {item.label}
-          </Checkbox>
-        ))}
-      </div>
+      <ul className="checklist">
+        {ticket.checklistItems.map((item) => {
+          const itemKey = `${ticket.id}/${item.id}`;
+          const completed = pendingChecklistItems[itemKey] ?? item.completed;
+          return (
+            <li key={item.id}>
+              {canEditChecklist ? (
+                <Checkbox
+                  className={completed ? "checklist-item checklist-item--done" : "checklist-item"}
+                  checked={completed}
+                  description={item.completedByName || undefined}
+                  disabled={itemKey in pendingChecklistItems || busyAction === `ticket-checklist-${item.id}`}
+                  onChange={() => void toggleChecklistItem(ticket.id, item)}
+                >
+                  {item.label}
+                </Checkbox>
+              ) : (
+                <span className="checklist-result">
+                  <span role="img" aria-label={completed
+                    ? (locale === "ru" ? "Выполнено" : "Completed")
+                    : (locale === "ru" ? "Ожидает выполнения" : "Pending")}>
+                    {completed ? "✓" : "·"}
+                  </span>
+                  <span>
+                    {item.label}
+                    {item.completedByName && <small>{item.completedByName}</small>}
+                  </span>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

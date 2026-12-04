@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useEffect, useState, type FormEvent } from "react";
 import type { TicketRoutingOptions } from "../../../../../packages/contracts/src/ticket-routing";
 import type { TicketWorkflow } from "../../../../../packages/contracts/src/business-workflows";
@@ -328,9 +329,7 @@ export function TicketRoutingEditor({
         </>
       )}
       {error && (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       )}
       {notice && (
         <p className="field-hint" role="status">

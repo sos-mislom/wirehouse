@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { SidePanel } from "../../ui/SidePanel";
 import { ActionIcon } from "../business/ActionIcon";
 import { useState } from "react";
@@ -189,14 +190,10 @@ export function MaintenanceImport({
           )}
         </div>
         {error && (
-          <p role="alert" className="notice notice--error">
-            {error}
-          </p>
+          <DismissibleMessage message={error} className="notice notice--error" role="alert" />
         )}
         {notice && (
-          <p role="status" className="notice">
-            {notice}
-          </p>
+          <DismissibleMessage message={notice} className="notice" role="status" />
         )}
         {checked && (
           <>

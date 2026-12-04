@@ -601,6 +601,7 @@ export function createImportsService({
               createdBy: user?.id ?? null,
               createdByName: user?.fullName ?? user?.full_name ?? null,
             }),
+            user,
           )
         : null;
 

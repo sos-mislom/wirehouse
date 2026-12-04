@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../api/client";
 import { SidePanel } from "../../ui/SidePanel";
@@ -37,9 +38,7 @@ export function AnnouncementDetail({
   return (
     <SidePanel title={item?.name ?? "Объявление"} onClose={onClose}>
       {error ? (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       ) : item ? (
         <>
           <p className="field-hint">

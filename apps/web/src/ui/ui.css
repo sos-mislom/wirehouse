@@ -296,6 +296,26 @@ a:focus-visible {
   color: var(--ui-danger);
   font-size: 12px;
 }
+.ui-message:is(.banner, .notice, .ui-alert) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ui-message > span {
+  align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ui-message .ui-message__close {
+  pointer-events: auto;
+  flex: none;
+  color: inherit;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin-block: -3px;
+}
 .ui-alert {
   padding: 12px 16px;
   border: 1px solid;

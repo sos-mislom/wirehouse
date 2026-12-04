@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { localDay } from "../../shared/calendar";
 import { useEffect, useId, useState } from "react";
 import { AccountingWorkspace } from "../business/AccountingWorkspace";
@@ -258,14 +259,10 @@ export function Leases() {
             }
           >
             {error && (
-              <p className="notice notice--error" role="alert">
-                {error}
-              </p>
+              <DismissibleMessage message={error} className="notice notice--error" role="alert" />
             )}
             {notice && (
-              <p className="notice" role="status">
-                {notice}
-              </p>
+              <DismissibleMessage message={notice} className="notice" role="status" />
             )}
             <form
               id={proofId}

@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { ActionIcon } from "./ActionIcon";
 import { useState, type FormEvent } from "react";
 import type { EntityDocument } from "../../../../../packages/contracts/src/business-workflows";
@@ -280,7 +281,7 @@ export function DocumentRegistry({
           dirty={dirty}
         >
           <Feedback {...resource} />
-          {resource.notice===QUEUED_MESSAGE&&<p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
+          {resource.notice===QUEUED_MESSAGE&&<DismissibleMessage message="Сохранено на телефоне. Отправится при подключении." className="notice" role="status" />}
           <form
             className="form-grid"
             onSubmit={submit}

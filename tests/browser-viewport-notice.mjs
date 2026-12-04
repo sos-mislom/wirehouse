@@ -24,7 +24,7 @@ test(
  import React,{useRef,useState}from'react';import{createRoot}from'react-dom/client';
  import{useViewportSpace}from'../../../apps/web/src/ui/useViewportSpace.ts';import{WorkspaceTabs}from'../../../apps/web/src/ui/WorkspaceTabs.tsx';
  import{CommentAudience}from'../../../apps/web/src/ui/CommentAudience.tsx';
- import{Textarea,IconButton}from'../../../apps/web/src/ui/index.tsx';
+ import{Textarea,IconButton,DismissibleMessage}from'../../../apps/web/src/ui/index.tsx';
  import{OfflineBanner}from'../../../apps/web/src/features/shell/OfflineBanner.tsx';import{ServerConnectionIndicator}from'../../../apps/web/src/features/shell/ServerConnectionIndicator.tsx';
  import{serverConnection}from'../../../apps/web/src/platform/server-connection.ts';
  const fixtureToken='x.'+btoa(JSON.stringify({sub:'fixture',sid:'one'}))+'.x',connection=serverConnection.bind(fixtureToken);
@@ -34,7 +34,7 @@ test(
   <header className="mobile-app-bar"><h1>Задание</h1><IconButton label="Уведомления">♧</IconButton><ServerConnectionIndicator/><IconButton label="Профиль">◯</IconButton></header>
   <main className="workspace-main">
    <OfflineBanner/>
-   {notice&&<div className={notice==='inline'?'banner banner--error':'banner banner--notice'} role="status">Комментарий добавлен. Ответственный получил сообщение.</div>}
+   {notice&&<DismissibleMessage className={notice==='inline'?'banner banner--error':'banner banner--notice'} role={notice==='inline'?'alert':'status'} message="Комментарий добавлен. Ответственный получил сообщение." onDismiss={()=>setNotice(false)}/>}
    <div className="service-workspace"><section ref={ref} className="ticket-record viewport-workspace" data-record-view="discussion">
     <header className="workspace-record-header ticket-record-header"><div className="ticket-record-heading">
      <IconButton label="Назад">←</IconButton><div className="ticket-record-title">
@@ -99,7 +99,7 @@ test(
         fs.rmSync(directory, { recursive: true, force: true });
       }
     }, { timeout: 15000 });
-    browser = await chromium.launch();
+    browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : undefined });
     const page = await browser.newPage({
         viewport: { width: 320, height: 800 },
       }),
@@ -336,7 +336,13 @@ test(
           .top -
           10,
     );
-    await page.evaluate(() => window.setNotice(false));
+    const dismiss = page.getByRole("button", { name: "Закрыть сообщение" });
+    await dismiss.focus();
+    await dismiss.press("Enter");
+    await page.locator(".banner--error").waitFor({ state: "detached" });
+    await page.evaluate(() => window.setNotice(true));
+    await dismiss.click();
+    await page.locator(".banner--notice").waitFor({ state: "detached" });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.evaluate(() => window.setServerState("connecting"));
     assert.equal(

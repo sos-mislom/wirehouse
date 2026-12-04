@@ -16,14 +16,22 @@ export function canAccessStaffTab(user: Subject, tab: string) {
       : tab === "audit" && hasPermission(user, "audit.read");
 }
 
-export function canAccessManagerScreen(user: Subject, screen: ManagerScreen) {
+type ImportAccess = { canImport?: boolean; exports?: readonly unknown[] };
+
+export function canUseImport(user: Subject, overview?: ImportAccess | null) {
+  return ["admin", "manager"].includes(user.role) && hasPermission(user, "imports.write") &&
+    (user.role === "admin" || overview?.canImport === true);
+}
+
+export function canAccessManagerScreen(user: Subject, screen: ManagerScreen, overview?: ImportAccess | null) {
   if (!["admin", "manager"].includes(user.role) || !hasPermission(user, "workspace.read"))
     return false;
   switch (screen) {
     case "billing": return hasPermission(user, "finance.read");
     case "staff": return ["users", "access", "audit"].some((tab) => canAccessStaffTab(user, tab));
     case "staff-add": return hasPermission(user, "users.manage");
-    case "import": return hasPermission(user, "imports.write");
+    case "import": return canUseImport(user, overview) ||
+      (hasPermission(user, "imports.write") && Boolean(overview?.exports?.length));
     case "property-add":
     case "unit-add":
     case "tenant-add": return hasPermission(user, "portfolio.write");

@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useId, useState } from "react";
 import { apiRequest } from "../../api/client";
 import {
@@ -234,9 +235,7 @@ export function EquipmentHierarchy({
           }
         >
           {resource.error && (
-            <p className="notice notice--error" role="alert">
-              {resource.error}
-            </p>
+            <DismissibleMessage message={resource.error} className="notice notice--error" role="alert" />
           )}
           <form id={formId} className="form-grid" onSubmit={save}>
             <label className="form-wide">

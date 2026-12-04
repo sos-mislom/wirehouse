@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useEffect, useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { ActionIcon, Register } from "../business/shared";
@@ -148,9 +149,7 @@ export function Operations(props: Props) {
         <div className="mvp-page-header">
           <h2>Эксплуатация</h2>
         </div>
-        <p className="notice notice--error" role="alert">
-          {routeError}
-        </p>
+        <DismissibleMessage message={routeError} className="notice notice--error" role="alert" />
         <Button
           onClick={() =>
             props.onRouteChange?.((current) => ({
@@ -230,14 +229,10 @@ export function Operations(props: Props) {
         )}
         {tab==='equipment'&&<WorkspaceTabs label='Оборудование: представление' value={equipmentView} onChange={(id)=>{setEquipmentView(id);setSelectedRow('');}} items={[{id:'registry',label:'Реестр'},{id:'hierarchy',label:'Системы и зоны'}]}/>}
         {error && (
-          <div className="notice notice--error" role="alert">
-            {error}
-          </div>
+          <DismissibleMessage message={error} className="notice notice--error" role="alert" />
         )}
         {notice && (
-          <div className="notice" role="status">
-            {notice}
-          </div>
+          <DismissibleMessage message={notice} className="notice" role="status" />
         )}
         {tab === "meters" && (
           <WorkspaceTabs

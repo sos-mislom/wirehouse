@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { PageBoundary } from "../../app/PageBoundary";
@@ -14,7 +15,7 @@ import { ManagerScreen } from "./ManagerScreen";
 import { AccountMenu } from "./AccountMenu";
 import { RoleAvatar } from "../../ui/RoleAvatar";
 import { OfflineBanner } from "./OfflineBanner";
-import { canAccessManagerScreen } from "../../shared/manager-screen-access";
+import { canAccessManagerScreen, canUseImport } from "../../shared/manager-screen-access";
 import "./manager-mobile-composition.css";
 export function ManagerShell({
   accountCloseRequest = 0,
@@ -32,6 +33,7 @@ export function ManagerShell({
     managerScreen,
     setManagerScreen,
     managerUi,
+    locale,
     openTicketCount,
     chatThreads,
     overview,
@@ -39,8 +41,14 @@ export function ManagerShell({
     t,
     handleLogout,
     error,
+    setError,
     notice,
+    setNotice,
   } = useWorkspace();
+  const screenLabel = (screen: keyof typeof managerUi.nav) =>
+    screen === "import" && !canUseImport(session.user, overview)
+      ? locale === "ru" ? "Экспорт" : "Export"
+      : managerUi.nav[screen];
   const mobileTitleInBar = [
     "dashboard",
     "tickets",
@@ -85,7 +93,7 @@ export function ManagerShell({
         }}
       >
         <NavigationIcon name={screen} />
-        <span className="mvp-nav-button__label">{managerUi.nav[screen]}</span>
+        <span className="mvp-nav-button__label">{screenLabel(screen)}</span>
         {count > 0 && <small>{count}</small>}
       </Button>
     );
@@ -94,7 +102,7 @@ export function ManagerShell({
     <WorkspaceHeaderActionHost.Provider value={mobileActionTarget}>
       <main className="mvp-shell">
         <header className="mobile-app-bar">
-          <h1>{managerUi.nav[activeManagerNav]}</h1>
+          <h1>{screenLabel(activeManagerNav)}</h1>
           <IconButton
             label={mobileNavOpen ? "Закрыть меню" : "Меню"}
             ref={mobileMenuButton}
@@ -129,7 +137,7 @@ export function ManagerShell({
             className="workspace-navigation-groups"
           >
             <div className="mvp-nav-group" aria-label="Основные разделы">
-              {managerMainNav.filter((screen) => canAccessManagerScreen(session.user, screen)).map(navItem)}
+              {managerMainNav.filter((screen) => canAccessManagerScreen(session.user, screen, overview)).map(navItem)}
             </div>
             <div className="workspace-extra-nav">
               <div
@@ -137,7 +145,7 @@ export function ManagerShell({
                 className="workspace-extra-groups"
               >
                 {managerExtraNavGroups.map((group) => ({ ...group,
-                  screens: group.screens.filter((screen) => canAccessManagerScreen(session.user, screen)),
+                  screens: group.screens.filter((screen) => canAccessManagerScreen(session.user, screen, overview)),
                 })).filter((group) => group.screens.length > 0).map((group) => (
                   <div className="mvp-nav-group" key={group.label}>
                     <h2 className="navigation-group-label">{group.label}</h2>
@@ -185,14 +193,10 @@ export function ManagerShell({
           />
           <OfflineBanner />
           {error ? (
-            <div className="banner banner--error" role="alert">
-              {error}
-            </div>
+            <DismissibleMessage message={error} className="banner banner--error" role="alert" onDismiss={() => setError("")} />
           ) : null}
           {notice ? (
-            <div className="banner banner--notice" role="status">
-              {notice}
-            </div>
+            <DismissibleMessage message={notice} className="banner banner--notice" role="status" onDismiss={() => setNotice("")} />
           ) : null}
           {<DocumentPanel />}
 
@@ -205,7 +209,7 @@ export function ManagerShell({
           aria-label="Быстрые переходы"
           inert={mobileNavOpen || undefined}
         >
-          {managerMobileNav.filter((screen) => canAccessManagerScreen(session.user, screen)).map((screen) => (
+          {managerMobileNav.filter((screen) => canAccessManagerScreen(session.user, screen, overview)).map((screen) => (
             <Button
               variant="plain"
               type="button"
@@ -217,7 +221,7 @@ export function ManagerShell({
               }}
             >
               <NavigationIcon name={screen} />
-              <span>{managerUi.nav[screen]}</span>
+              <span>{screenLabel(screen)}</span>
             </Button>
           ))}
         </nav>
