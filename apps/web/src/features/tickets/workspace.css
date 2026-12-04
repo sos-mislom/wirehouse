@@ -169,6 +169,7 @@
   line-height: 1.5;
 }
 .ticket-list-page .kanban-ticket {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 10px;
   padding: 16px;
@@ -224,8 +225,12 @@
 .ticket-list-page .kanban-ticket .status-pill {
   justify-self: start;
   max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ticket-list-page .kanban-ticket .ui-select {
+  min-width: 0;
+  max-width: 100%;
   margin-top: 2px;
   font-size: 13px;
 }
