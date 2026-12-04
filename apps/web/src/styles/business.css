@@ -790,8 +790,7 @@ button.active-filter:focus-visible {
   cursor: default;
 }
 
-.ticket-work-payment,
-.ticket-work-contacts {
+.ticket-work-payment {
   margin-block-start: 20px;
   padding-block-start: 16px;
   border-block-start: 1px solid var(--ui-border);

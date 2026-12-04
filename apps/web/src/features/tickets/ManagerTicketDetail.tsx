@@ -43,6 +43,7 @@ const views = [
   { id: "history", label: "История" },
   { id: "context", label: "Связи" },
   { id: "costs", label: "Затраты" },
+  { id: "contacts", label: "Контакты" },
 ] as const;
 type View = (typeof views)[number]["id"];
 function readView(key: string): View {
@@ -223,6 +224,7 @@ export function TicketRecord({
         views[0],
         views[3],
         views[2],
+        views[8],
         views[4],
         views[5],
         views[6],
@@ -234,6 +236,7 @@ export function TicketRecord({
           views[0],
           views[2],
           views[3],
+          views[8],
           views[4],
           views[1],
           views[5],
@@ -448,6 +451,10 @@ export function TicketRecord({
         className="workspace-surface ticket-conditions-panel"
       >
         <TicketWorkflowView model={model} section="conditions" />
+      </section>
+
+      <section {...panel("contacts")} className="workspace-surface">
+        {view === "contacts" && <TicketWorkflowView model={model} section="contacts" />}
       </section>
 
       <section {...panel("discussion")} className="ticket-discussion-panel">

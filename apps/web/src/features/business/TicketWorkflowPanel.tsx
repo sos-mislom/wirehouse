@@ -56,7 +56,7 @@ const actions: Record<string, string> = {
   revoke_payment: "Подтверждение оплаты отменено",
 };
 export type TicketWorkflowSection =
-  "all" | "work" | "conditions" | "photos" | "history";
+  "all" | "work" | "conditions" | "photos" | "history" | "contacts";
 
 export function useTicketWorkflowModel(ticketId: string) {
   const { session, tickets, refreshWorkspace } = useWorkspace(),
@@ -281,6 +281,9 @@ export function TicketWorkflowView({
       <Feedback error={resource.error} notice={resource.notice} />
       {resource.loading && <div className="ticket-work-skeleton" aria-label="Загрузка условий заявки" role="status"><span /><span /><span /></div>}
       {shows("work") && workDescription}
+      {section === "contacts" && !resource.loading && !resource.error && !resource.data.contacts?.length && (
+        <p className="field-hint">Контакты по заявке пока не указаны.</p>
+      )}
       {w && (
         <>
           {shows("work") && (
@@ -560,9 +563,9 @@ export function TicketWorkflowView({
             </>
           )}
           {shows("work") && workFooter}
-          {shows("work") && Boolean(resource.data.contacts?.length) && (
+          {shows("contacts") && Boolean(resource.data.contacts?.length) && (
             <section className="ticket-work-contacts">
-              <h3>Контакты</h3>
+              {section === "all" && <h3>Контакты</h3>}
               <dl className="business-stats">
                 {resource.data.contacts.map((contact) => (
                   <div key={contact.role}>
