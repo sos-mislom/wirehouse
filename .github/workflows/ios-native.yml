@@ -36,7 +36,7 @@ jobs:
         with:
           name: bytrix-iphone-simulator
           path: |
-            ${{ runner.temp }}/bytrix-iphone/bytrix-manager-iphone-simulator.mp4
+            ${{ runner.temp }}/bytrix-iphone/native-frames.zip
             ${{ runner.temp }}/bytrix-iphone/device.json
             ${{ runner.temp }}/bytrix-iphone/steps
             ${{ runner.temp }}/bytrix-iphone/last-screen.png

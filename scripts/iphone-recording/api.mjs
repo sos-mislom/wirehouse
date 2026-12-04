@@ -37,6 +37,7 @@ const server=https.createServer({key:fs.readFileSync(sandbox+'/tls.key'),cert:fs
  if(req.url.startsWith(prefix)){
   res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Cache-Control','no-store');
   const step = req.url.slice(prefix.length);
+  if(/^ack-(dashboard|record|discussion|notifications)$/.test(step)){res.end(fs.existsSync(sandbox+'/'+step)?'ack':'wait');return}
   if(step==='session'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(session));return}
   if(/^(ready|go|dashboard|record|discussion|notifications|done|failed-[a-z-]+)$/.test(step)){
    if(step==='go') res.end(fs.existsSync(sandbox+'/go')?'go':'wait');
