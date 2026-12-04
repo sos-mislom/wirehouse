@@ -98,7 +98,6 @@
   flex: 1;
   min-height: 0;
   max-height: none;
-  padding: 4px 0;
   gap: 12px;
   overscroll-behavior: contain;
 }
