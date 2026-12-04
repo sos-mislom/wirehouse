@@ -18,10 +18,10 @@ def wait(step, seconds):
     raise RuntimeError('Timed out waiting for '+step+', steps '+repr(steps()))
 stages=('dashboard','record','discussion','notifications')
 try:
-    sim('bootstatus',udid,'-b',timeout=300)
-    sim('keychain',udid,'add-root-cert',out/'ca.crt')
+    sim('bootstatus',udid,'-b',timeout=480)
+    sim('keychain',udid,'add-root-cert',out/'ca.crt',timeout=420)
     sim('status_bar',udid,'override','--time','9:41','--batteryState','discharging','--batteryLevel','100')
-    sim('install',udid,'.local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app')
+    sim('install',udid,'.local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app',timeout=180)
     sim('launch',udid,bundle)
     wait('ready',110)
     frames=[]; stage_digests={}

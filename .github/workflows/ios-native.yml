@@ -13,6 +13,16 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@v4
+      - name: Warm up the same iPhone while installing and compiling
+        run: |
+          python3 - <<'PY'
+          import json,subprocess
+          devices=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
+          choices=[(tuple(map(int,rt.split('.iOS-')[-1].split('-'))),p['name'],p['udid']) for rt,phones in devices.items() if '.iOS-' in rt for p in phones if p['name'].startswith('iPhone') and p.get('isAvailable')]
+          version,model,udid=max(choices,key=lambda x:(x[0],x[1] in ('iPhone 17','iPhone 16','iPhone 16 Pro'),x[1]))
+          print('Prebooting',model,version,flush=True)
+          subprocess.run(['xcrun','simctl','boot',udid],timeout=180,check=True)
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: "24.21.0"
