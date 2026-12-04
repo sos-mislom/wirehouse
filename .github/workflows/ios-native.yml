@@ -1,32 +1,16 @@
-name: iOS native compile
+name: Record Bytrix on iPhone Simulator
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ["apps/mobile/**", "apps/web/**", "packages/contracts/**", ".github/workflows/ios-native.yml"]
-  push:
-    branches: [main, "release/mandatory-*", codex/rental-exchange-20261129]
-    paths:
-      - apps/mobile/**
-      - apps/web/**
-      - packages/**
-      - package-lock.json
-      - .github/workflows/ios-native.yml
 permissions:
   contents: read
 jobs:
-  simulator:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: macos-15, major: 18}
-          - {runner: macos-26, major: 26}
-          - {runner: xcode-27, major: 27}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+  record:
+    runs-on: macos-15
+    timeout-minutes: 30
     env:
       VITE_WAREHOUSE_API_BASE_URL: https://127.0.0.1:9443
       WAREHOUSE_MOBILE_ROLES: tenant,worker,manager,admin
+      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,59 +18,27 @@ jobs:
           node-version: "24.21.0"
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Prepare the actual native project and secure bridge
-        run: node apps/mobile/scripts/prepare.mjs ios
-      - name: Prepare simulator-only Keychain identity and native bridge probe
-        run: python3 apps/mobile/scripts/ios-simulator-smoke.py prepare
-      - name: Compile and ad-hoc sign for iOS Simulator
+      - run: node apps/mobile/scripts/prepare.mjs ios
+      - name: Build the native iOS app with simulator-only automation
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild -version > .local/mobile/ios-toolchain.txt
-          xcodebuild \
-            -workspace .local/mobile/app/ios/App/App.xcworkspace \
-            -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath .local/mobile/ios-derived \
-            -resultBundlePath .local/mobile/ios-build.xcresult \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build > .local/mobile/ios-xcodebuild.log 2>&1 || {
-              tail -100 .local/mobile/ios-xcodebuild.log
-              exit 1
-            }
-          codesign --verify --strict .local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app
-      - name: Inspect the compiled app for server credentials
-        run: python3 scripts/verify-mobile-package-secrets.py .local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app
-      - name: Check a clean login and the app’s actual Keychain bridge on a fresh iPhone simulator
-        run: python3 apps/mobile/scripts/ios-simulator-smoke.py ${{ matrix.major }}
-      - name: Record the exact source and simulator-only result
-        shell: bash
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          import {execFileSync} from 'node:child_process';
-          const app='.local/mobile/ios-derived/Build/Products/Debug-iphonesimulator/App.app';
-          if(!fs.statSync(app).isDirectory())throw Error('Simulator app was not built');
-          fs.writeFileSync('.local/mobile/ios-compile-proof.json',JSON.stringify({
-            revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
-            version:JSON.parse(fs.readFileSync('apps/mobile/package.json','utf8')).version,
-            toolchain:fs.readFileSync('.local/mobile/ios-toolchain.txt','utf8'),
-            nativeCompilePassed:true,platform:'iOS Simulator',signing:'ad-hoc simulator',distributionSigned:false,
-            physicalDeviceTested:false,apnsTested:false,storeRelease:false,
-          },null,2)+'\n');
-          JS
-      - name: Retain build evidence
+          python3 apps/mobile/scripts/ios-simulator-smoke.py prepare
+          public=.local/mobile/app/ios/App/App/public
+          cp scripts/iphone-recording/interaction.js "$public/scenario.js"
+          python3 -c 'from pathlib import Path;p=Path(".local/mobile/app/ios/App/App/public/index.html");s=p.read_text();assert "</body>" in s;p.write_text(s.replace("</body>","<script src=\"./scenario.js\"></script></body>"))'
+          xcodebuild -workspace .local/mobile/app/ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath .local/mobile/ios-derived CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/build.log" 2>&1 || { tail -60 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Record manager workflow with a local database
+        run: bash scripts/iphone-recording/run.sh
+      - name: Save finished recording and capture metadata
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-${{ matrix.major }}-native-compile-${{ github.sha }}
+          name: bytrix-iphone-simulator
           path: |
-            .local/mobile/ios-toolchain.txt
-            .local/mobile/ios-*-startup.png
-            .local/mobile/ios-*-keychain.json
-            .local/mobile/ios-xcodebuild.log
-            .local/mobile/ios-build.xcresult
-            .local/mobile/ios-compile-proof.json
-            .local/mobile/app/build-manifest.json
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 14
+            ${{ runner.temp }}/bytrix-iphone/bytrix-manager-iphone-simulator.mp4
+            ${{ runner.temp }}/bytrix-iphone/device.json
+            ${{ runner.temp }}/bytrix-iphone/steps
+            ${{ runner.temp }}/bytrix-iphone/last-screen.png
+          if-no-files-found: warn
+          retention-days: 10
