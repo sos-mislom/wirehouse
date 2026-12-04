@@ -111,14 +111,14 @@ export function TicketAttachmentBlock({
                 <small>{item.uploadedByName ?? "—"}</small>
               </div>
               <div className="ticket-file-actions">
-                <IconButton
+                {item.mediaType !== "image" && <IconButton
                   label={`${locale === "ru" ? "Открыть файл" : "Open file"} ${item.fileName}`}
                   className="attachment-preview"
                   onClick={() => void openTicketAttachment(ticket.id, item)}
                   type="button"
                 >
                   <ActionIcon name="document" />
-                </IconButton>
+                </IconButton>}
                 {session &&
                 (["admin", "manager"].includes(session.user.role) ||
                   item.uploadedBy === session.user.id) ? (

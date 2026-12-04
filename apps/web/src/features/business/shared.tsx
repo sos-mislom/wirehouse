@@ -111,9 +111,10 @@ export async function downloadDocument(
   const blob = await fetchDocumentBlob(token, id);
   await deliverFile(blob, name, { preferPreview: true });
 }
-export async function fetchDocumentBlob(token: string, id: string) {
-  const grant=await apiRequest<{url:string}>(`/api/documents/${id}/access`,{token,method:"POST",body:{}});
-  const res = await fetch(`${runtimeApiBase}${grant.url}`,{signal:AbortSignal.timeout(30000),referrerPolicy:"no-referrer"});
+export async function fetchDocumentBlob(token: string, id: string, signal?: AbortSignal) {
+  const grant=await apiRequest<{url:string}>(`/api/documents/${id}/access`,{token,method:"POST",body:{},signal});
+  const timeout = AbortSignal.timeout(30000);
+  const res = await fetch(`${runtimeApiBase}${grant.url}`,{signal:signal ? AbortSignal.any([signal,timeout]) : timeout,referrerPolicy:"no-referrer"});
   if (!res.ok)
     throw new Error("Не удалось получить файл. Обновите список документов.");
   return res.blob();

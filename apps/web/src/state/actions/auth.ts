@@ -3,7 +3,7 @@ import { apiRequest } from "../../api/client";
 import { clearSessionToken } from "../../platform/native";
 import {
   acceptAuthentication,
-  authClientDescriptor,
+  signInDevice,
   signOutAuthentication,
   waitForAuthenticationIdle,
   type AuthEnvelope,
@@ -122,7 +122,7 @@ export function useAuthActions(
           }
       >("/api/auth/staff/login", {
         method: "POST",
-        body: { ...staffForm, client: authClientDescriptor() },
+        body: { ...staffForm, client: await signInDevice() },
       });
       setStaffForm((current) => ({ ...current, password: "" }));
       if ("mfaSetupRequired" in result) {
@@ -250,7 +250,7 @@ export function useAuthActions(
         method: "POST",
         body: {
           phone: tenantForm.phone,
-          client: authClientDescriptor(),
+          client: await signInDevice(),
         },
       });
       setTenantOtpRequested(true);
@@ -277,7 +277,7 @@ export function useAuthActions(
         "/api/auth/tenant/verify-otp",
         {
           method: "POST",
-          body: { ...tenantForm, client: authClientDescriptor() },
+          body: { ...tenantForm, client: await signInDevice() },
         },
       );
       await acceptAuthentication(result);

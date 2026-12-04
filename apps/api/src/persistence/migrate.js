@@ -44,6 +44,7 @@ const migrations = [
   '037-maintenance-service.sql',
   '038-handover-protocol.sql',
   '039-audit-snapshot-indexes.sql',
+  '040-auth-session-device-details.sql',
 ];
 
 export async function readMigrationSources(

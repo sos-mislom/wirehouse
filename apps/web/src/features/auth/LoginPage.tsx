@@ -15,7 +15,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "../../api/client";
 import {
   acceptAuthentication,
-  authClientDescriptor,
+  signInDevice,
   waitForAuthenticationIdle,
   type AuthEnvelope,
 } from "../../api/session";
@@ -92,7 +92,7 @@ export function LoginPage() {
             body: {
               phone: tenantForm.phone,
               password: tenantPassword,
-              client: authClientDescriptor(),
+              client: await signInDevice(),
             },
           });
       setTenantPassword("");

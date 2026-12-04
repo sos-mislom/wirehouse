@@ -1,6 +1,6 @@
 import { DismissibleMessage } from "../../ui";
 import { ActionIcon } from "./ActionIcon";
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent } from "react";
 import type { EntityDocument } from "../../../../../packages/contracts/src/business-workflows";
 import type { AccountingWorkspace } from "../../../../../packages/contracts/src/accounting";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
@@ -17,7 +17,6 @@ import {
   Feedback,
   Register,
   date,
-  openDocument,
   uploadDocument,
   useResource,
 } from "./shared";
@@ -27,6 +26,8 @@ import {
   documentUploadCategories as categories,
   documentCategoryLabels as categoryLabels,
 } from "../../../../../packages/contracts/src/document-labels";
+
+const DocumentPreview = lazy(() => import("./DocumentPreview").then(module => ({ default: module.DocumentPreview })));
 export function DocumentRegistry({
   entityType,
   entityId,
@@ -154,14 +155,9 @@ export function DocumentRegistry({
         {date(doc.createdAt)}{doc.authorName ? " · " + doc.authorName : ""}
       </p>
       {(doc.capturedAt||doc.captureLocalTime)&&<p className="field-hint">Снято: {doc.capturedAt?new Date(doc.capturedAt).toLocaleString("ru-RU"):doc.captureLocalTime?.replace("T"," ")}</p>}
-      <div className="mvp-actions">
-        {(
-          <IconButton label="Открыть файл" busy={resource.busy}
-            onClick={() => void resource.run(() => openDocument(token, doc.id), "")}>
-            <ActionIcon name="document" />
-          </IconButton>
-        )}
-      </div>
+      <Suspense fallback={<p role="status">Загрузка файла…</p>}>
+        <DocumentPreview key={`${sessionIdentity(token)}/${doc.id}/${doc.version}`} token={token} document={doc} />
+      </Suspense>
       <DocumentVersions token={token} document={doc} canWrite={hasPermission(user,"documents.write")} onUpdated={async(document)=>{await resource.load();setSelected(document.id);if(targetOnly)onTargetClose?.();}} />
     </SidePanel>
   ) : targetOnly ? (

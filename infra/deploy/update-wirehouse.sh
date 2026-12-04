@@ -50,7 +50,7 @@ docker compose "${compose_args[@]}" run --rm --no-deps api node apps/api/src/per
 if [[ -f compose.runtime.yml ]]; then
   docker compose "${compose_args[@]}" exec -T db psql -X -U wirehouse -d wirehouse -v runtime_role=wirehouse_runtime < "$release/infra/deploy/runtime-grants.sql"
 fi
-docker compose "${runtime_args[@]}" up -d api </dev/null
+docker compose "${runtime_args[@]}" up -d --no-deps api </dev/null
 healthy=false
 health_args=(http://127.0.0.1:18044/health)
 if [[ -f compose.tls.yml ]]; then health_args=(--cacert /opt/wirehouse/tls/api/ca.crt https://127.0.0.1:18044/health); fi
@@ -74,8 +74,8 @@ ln -s "$web" "/var/www/wirehouse/next-link-$release_tag"
 mv -Tf "/var/www/wirehouse/next-link-$release_tag" /var/www/wirehouse/current
 # Application updates preserve the existing vhost and certificate configuration.
 nginx -t
-curl --connect-timeout 5 --max-time 30 -fsS --resolve sklad-kontur.92.118.115.96.nip.io:443:127.0.0.1 \
-  https://sklad-kontur.92.118.115.96.nip.io/health > "$release/public-health.json"
+curl --noproxy '*' --connect-timeout 5 --max-time 30 -fsS --resolve bytrix.ru:443:127.0.0.1 \
+  https://bytrix.ru/health > "$release/public-health.json"
 cp "$release/infra/deploy/backup-wirehouse.sh" backup.sh
 cp "$release/infra/deploy/seal-backup.sh" seal-backup.sh
 chmod 700 seal-backup.sh

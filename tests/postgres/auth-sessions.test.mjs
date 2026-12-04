@@ -271,7 +271,10 @@ test(
         .getByRole("button", { name: "Устройства и сессии", exact: true })
         .click();
       const panel = page.getByRole("dialog", { name: "Устройства и сессии" });
-      await panel.getByRole("heading", { name: /Это устройство/ }).waitFor();
+      const ownCard = panel.locator(".auth-session-card").filter({hasText:"Это устройство"});
+      await ownCard.getByRole("heading", { name: /Chrome.*Это устройство/ }).waitFor();
+      await ownCard.getByText(/Отпечаток [0-9a-f]{4}/).waitFor();
+      await ownCard.getByText(/IP 127\.0\.0\.1/).waitFor();
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth > innerWidth,
@@ -724,3 +727,34 @@ test(
     );
   },
 );
+
+test("Session details persist the observed device for its owner and reject cross-account reads", async (t) => {
+  const { f, client, request, login } = await start(t);
+
+  const descriptor = { ...client("native"), fingerprint: "a".repeat(64) };
+  const result = await request("/api/auth/staff/login", {
+    method: "POST", body: {email: f.worker.email, password: "test-password-123", client: descriptor},
+    headers: {"User-Agent": "Mozilla/5.0 (Linux; Android 15) Mobile", "X-Real-IP": "8.8.8.8"},
+  });
+  assert.equal(result.status, 200);
+  const own = async () => (await request("/api/auth/sessions",{token:result.body.token})).body.items.find(s => s.current);
+  let session = await own();
+  assert.equal(session.ip,"8.8.8.8");
+  assert.equal(session.countryCode,"US");
+  assert.equal(session.deviceKind,"phone");
+  assert.equal(session.deviceLabel,"bytrix · Android");
+  assert.match(session.fingerprint,/^[a-f0-9]{24}$/);
+  const originalFingerprint = session.fingerprint;
+  const rotation = await request("/api/auth/refresh", {
+    method:"POST", body:{refreshToken:result.body.refreshToken,rotationId:crypto.randomUUID()},
+    headers:{"X-Real-IP":"2001:db8::123"},
+  });
+  assert.equal(rotation.status, 200);
+  session = await own();
+  assert.equal(session.ip,"2001:db8::123");
+  assert.equal(session.countryCode,null);
+  assert.equal(session.fingerprint,originalFingerprint);
+  const manager = await login(f.manager,descriptor);
+  assert.equal((await request(`/api/auth/sessions?userId=${f.worker.id}`,{token:manager.body.token})).status,403);
+  assert.notEqual((await request("/api/auth/sessions",{token:manager.body.token})).body.items[0].fingerprint,originalFingerprint);
+});

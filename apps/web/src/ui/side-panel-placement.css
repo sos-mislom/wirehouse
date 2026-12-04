@@ -22,7 +22,7 @@
 }
 .ui-side-panel-layer[data-panel-placement="bottom"] .ui-side-panel__header {
   align-items: center;
-  padding: 16px 20px;
+  padding: 6px 16px;
 }
 .ui-side-panel-layer[data-panel-placement="bottom"] .ui-side-panel__header h2 {
   font-size: 16px;

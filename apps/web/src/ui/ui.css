@@ -178,6 +178,12 @@ a:focus-visible {
 .ui-icon-button__icon svg {
   display: block;
 }
+.ui-icon-button__icon:has(> svg:only-child) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
 .ui-control {
   display: block;
   width: 100%;

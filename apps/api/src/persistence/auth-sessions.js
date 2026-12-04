@@ -21,8 +21,8 @@ export function createAuthRepository({ readClient, writeClient, onChange }) {
     },
     async authCreateSession(row) {
       await mutate(
-        `INSERT INTO warehouse.auth_sessions(id,user_id,transport,device_hash,device_label,created_at,last_seen_at,expires_at,mfa_verified_at)
-        VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8)`,
+        `INSERT INTO warehouse.auth_sessions(id,user_id,transport,device_hash,device_label,created_at,last_seen_at,expires_at,mfa_verified_at,last_ip,device_kind,browser_signature)
+        VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11)`,
         [
           row.id,
           row.userId,
@@ -32,6 +32,9 @@ export function createAuthRepository({ readClient, writeClient, onChange }) {
           row.createdAt,
           row.expiresAt,
           row.mfaVerifiedAt,
+          row.ip,
+          row.deviceKind,
+          row.fingerprint,
         ],
         true,
       );
@@ -56,10 +59,12 @@ export function createAuthRepository({ readClient, writeClient, onChange }) {
       );
       return result.rowCount === 1;
     },
-    async authTouchSession(id, at) {
+    async authTouchSession(id, at, details) {
       await mutate(
-        `UPDATE warehouse.auth_sessions SET last_seen_at=$2 WHERE id=$1`,
-        [id, at],
+        `UPDATE warehouse.auth_sessions SET last_seen_at=$2, last_ip=COALESCE($3,last_ip),
+         device_kind=COALESCE($4,device_kind), device_label=COALESCE($5,device_label),
+         browser_signature=COALESCE($6,browser_signature) WHERE id=$1`,
+        [id, at, details.ip, details.deviceKind, details.label, details.fingerprint],
       );
     },
     async authFindRefreshReceipt(sessionId, rotationId) {

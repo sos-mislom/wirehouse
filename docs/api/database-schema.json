@@ -641,6 +641,24 @@
           "sql": "revoke_reason",
           "type": "text",
           "required": false
+        },
+        {
+          "name": "last_ip",
+          "sql": "last_ip",
+          "type": "inet",
+          "required": false
+        },
+        {
+          "name": "device_kind",
+          "sql": "device_kind",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "browser_signature",
+          "sql": "browser_signature",
+          "type": "text",
+          "required": false
         }
       ],
       "key": [
@@ -9189,6 +9207,10 @@
     {
       "name": "039-audit-snapshot-indexes.sql",
       "sha256": "4c01cfa91edf9c8b0946e38ce86b7019aa78f46ba4d7da1f86d22b6bea870220"
+    },
+    {
+      "name": "040-auth-session-device-details.sql",
+      "sha256": "116cd1294c5975c3fe34b340ed5d2da3d88bba0998addcae516253b9e80e6f63"
     }
   ]
 }

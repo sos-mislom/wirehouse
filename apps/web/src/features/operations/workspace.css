@@ -9,6 +9,18 @@
   flex: 0 1 320px;
   width: auto;
 }
+.operations-page .filter-bar--primary-action .filter-bar-controls {
+  grid-template-columns: minmax(0, 440px) auto;
+  grid-auto-flow: row;
+  gap: 8px;
+}
+.operations-page .filter-bar--primary-action .filter-bar-main {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.operations-page .filter-bar--primary-action .filter-bar-actions {
+  margin-inline-start: 0;
+}
 
 .maintenance-plan-facts {
   display: grid;
@@ -28,16 +40,15 @@
   overflow-wrap: anywhere;
 }
 
-.operations-page .workspace-toolbar-row > span {
-  margin-right: auto;
-  color: var(--ui-muted);
-  font-size: 13px;
-}
-
 .operation-card {
   display: grid;
   gap: 16px;
   min-width: 0;
+}
+.operation-account-details {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .operation-card .mvp-card-head {

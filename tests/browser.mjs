@@ -1634,13 +1634,12 @@ try {
   );
   assert.equal(issuedDocuments.length, 1);
   const issuedDocument = issuedDocuments[0];
-  await documentRegister.getByRole("row")
-    .filter({ has: page.getByText(issuedDocument.name, { exact: true }) }).click();
   const documentGrant = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/documents/" + issuedDocument.id + "/access" &&
     response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Открыть файл", exact: true }).click();
+  await documentRegister.getByRole("row")
+    .filter({ has: page.getByText(issuedDocument.name, { exact: true }) }).click();
   const grantResponse = await documentGrant;
   assert.equal(grantResponse.status(), 200, "Signed document access must succeed before downloading");
   const grant = await grantResponse.json();
@@ -1655,12 +1654,10 @@ try {
   assert.equal(new Date(claim.expiresAt).toISOString(), grant.expiresAt);
   const documentPreview = page.getByRole("dialog", {name: issuedDocument.name, exact: true})
     .filter({has: page.locator(".file-preview-content")});
-  await documentPreview.locator(".file-preview-text").waitFor();
-  const previewedHtml = await documentPreview.locator(".file-preview-text").textContent();
-  assert.ok(previewedHtml.startsWith("<!doctype html>"));
-  assert.ok(previewedHtml.includes("Проверка оборудования"));
+  await documentPreview.getByRole("heading", {name: "Акт выполненных работ " + issuedDocument.name.slice(0, -5)}).waitFor();
+  await documentPreview.getByRole("cell", {name: "Проверка оборудования"}).first().waitFor();
   const download = page.waitForEvent("download");
-  await documentPreview.getByRole("button", {name: "Сохранить файл", exact: true}).click();
+  await documentPreview.getByRole("button", {name: "Скачать версию 1", exact: true}).click();
   const downloaded = await download;
   assert.equal(downloaded.suggestedFilename(), issuedDocument.name);
   const downloadedPath = await downloaded.path();
@@ -1669,9 +1666,6 @@ try {
   assert.ok(downloadedHtml.startsWith("<!doctype html>"));
   assert.ok(downloadedHtml.includes("Акт выполненных работ " + issuedDocument.name.slice(0, -5)));
   assert.ok(downloadedHtml.includes("Проверка оборудования"));
-  assert.equal(downloadedHtml, previewedHtml, "Explicit download preserves the previewed document bytes");
-  await documentPreview.getByRole("button", {name: "Закрыть панель", exact: true}).click();
-  await documentPreview.waitFor({state: "hidden"});
   await capture(page, {
     path: ".deploy/business-desktop-documents.png",
     fullPage: true,

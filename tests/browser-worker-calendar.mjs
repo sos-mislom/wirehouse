@@ -161,19 +161,10 @@ test(
         .getByText(name, { exact: true })
         .first()
         .click();
-      await page
-        .getByRole("button", { name: "Открыть файл", exact: true })
-        .click();
       await page.getByText(instruction, { exact: true }).waitFor();
       await page.screenshot({
         path: path.join(dir, "04-worker-technical-document.png"),
       });
-      await page
-        .getByRole("dialog")
-        .last()
-        .getByRole("button", { name: /Закрыть/ })
-        .first()
-        .click();
       await page
         .getByRole("dialog")
         .last()

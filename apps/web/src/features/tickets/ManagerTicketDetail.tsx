@@ -23,7 +23,7 @@ import { Button, IconButton, Textarea } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { TicketAttachmentBlock } from "./TicketAttachmentBlock";
 import { TicketOperationsBlock } from "./TicketOperationsBlock";
-import { TicketPath } from "./TicketPath";
+import { TicketPath, ticketProgress } from "./TicketPath";
 import {TicketControl} from "./TicketControl";
 import { TicketRoutingEditor } from "./TicketRoutingEditor";
 import "./workspace.css";
@@ -109,6 +109,7 @@ export function TicketRecord({
     setTicketNotification,
   } = useWorkspace();
   const model = useTicketWorkflowModel(ticket.id);
+  const progress = ticketProgress(ticket, model.w, ticketHistory, locale);
   const canEditTicket = canUpdateTickets && model.resource.data.capabilities.execute;
   const discussionComments = mergePendingComments(ticketComments, pendingComments, ticket.id);
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
@@ -296,10 +297,8 @@ export function TicketRecord({
           <div className="ticket-record-title">
             <div className="ticket-record-meta">
               <span className="record-number">{ticket.number}</span>
-              <span className={`status-pill status-pill--${ticket.status}`}>
-                {model.w?.state === "awaiting_acceptance"
-                  ? (locale === "ru" ? "На приёмке" : "Awaiting review")
-                  : getTicketStatusLabel(ticket.status, locale)}
+              <span className={`status-pill status-pill--${progress.status}`}>
+                {progress.label}
               </span>
             </div>
             <h2 title={ticket.title}>{ticket.title}</h2>
@@ -316,7 +315,7 @@ export function TicketRecord({
         <TicketPath
           key={ticket.id}
           ticket={ticket}
-          history={ticketHistory}
+          progress={progress}
           locale={locale}
         />
         <WorkspaceTabs

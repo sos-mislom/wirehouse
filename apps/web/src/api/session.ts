@@ -1,3 +1,4 @@
+import { sessionFingerprint } from "./session-fingerprint";
 import { runtimeApiBase } from "./base";
 import { ApiError } from "./read-errors";
 import { errorCorrelation, newRequestTrace, wireApiPath } from "./request-trace";
@@ -122,6 +123,10 @@ export function authClientDescriptor() {
     deviceId,
     deviceLabel: native() ? "Мобильное приложение" : "Браузер",
   };
+}
+export async function signInDevice() {
+  const client = authClientDescriptor();
+  return { ...client, fingerprint: await sessionFingerprint(client.deviceId) };
 }
 async function authFetch<T>(
   path: string,
@@ -287,8 +292,10 @@ export function refreshAuthentication(): Promise<string> {
       );
     const request = {
       rotationId: rotationId(reference.sessionId),
+      fingerprint: await sessionFingerprint(authClientDescriptor().deviceId),
       ...(native() ? { refreshToken: nativeRefresh } : {}),
     };
+    if (started !== authEpoch) throw superseded();
     const result = await authFetch<Envelope>("/api/auth/refresh", {
       body: request,
     });

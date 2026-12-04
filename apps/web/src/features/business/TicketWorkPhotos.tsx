@@ -65,13 +65,6 @@ export function TicketWorkPhotos({
           <ProtectedFileThumbnail identity={`${session.user.id}/${d.id}/${d.version}`} name={d.name}
             load={() => fetchDocumentBlob(session.token, d.id)} onOpen={() => onDownload(d)} />
           <span>{d.name}</span>
-          <IconButton
-            label={`Открыть ${d.name}`}
-            disabled={busy}
-            onClick={() => onDownload(d)}
-          >
-            <ActionIcon name="document" />
-          </IconButton>
         </div>
       ))}
     </div>

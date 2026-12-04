@@ -793,7 +793,7 @@ export function relationalInventory(root = projectRoot) {
   }
   function column(table, definition) {
     const match = definition.match(
-      /^"?(\w+)"?\s+(text|numeric(?:\([^)]*\))?|integer|bigint|bigserial|serial|boolean|timestamptz|timestamp|date|uuid|jsonb)\b/i,
+      /^"?(\w+)"?\s+(text|numeric(?:\([^)]*\))?|integer|bigint|bigserial|serial|boolean|timestamptz|timestamp|date|uuid|inet|jsonb)\b/i,
     );
     if (!match) return;
     const [, name, type] = match,

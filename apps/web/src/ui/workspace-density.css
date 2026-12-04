@@ -47,6 +47,11 @@
   > :is(.ui-button, .mvp-actions, .ui-actions) {
   flex-shrink: 0;
 }
+@media (min-width: 761px) {
+  :is(.mvp-page-header, .ui-page-header, .surface-head):has(> :is(.ui-button, .mvp-actions, .ui-actions)) {
+    justify-content: flex-start;
+  }
+}
 
 .mvp-page:has(> :is(.mvp-page-header, .ui-page-header, .mvp-detail-head)) {
   row-gap: 12px;

@@ -336,6 +336,20 @@
   gap: 8px;
   margin-block: 16px;
 }
+.ticket-record .ticket-workflow > .ticket-execute-actions:has(> .ui-icon-button) {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+}
+.ticket-record .ticket-execute-actions > .ui-icon-button {
+  flex: none;
+}
+@media (max-width: 1080px) {
+  .ticket-record .ticket-execute-actions > .ui-button--primary {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
 .ticket-record .ticket-workspace-form,
 .ticket-record .ticket-maintenance-remark {
   margin-top: 24px;

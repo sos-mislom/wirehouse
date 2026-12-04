@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { sessionDeviceDetails } from "./session-device.js";
 import { createToken, verifyToken } from "../auth.js";
 import { AuthPolicyError, createAuthTransport } from "./auth-transport.js";
 import { hasPermission } from "../../../../packages/contracts/src/permissions.ts";
@@ -115,7 +116,7 @@ export function createAuthSessionsService({ db, config, sanitizeUser }) {
       user: sanitizeUser(user),
     };
   };
-  const issueSession = async ({ user, client, mfaVerified = false }) => {
+  const issueSession = async ({ user, client, request = undefined, mfaVerified = false }) => {
     if (requiresMfa(user) && !mfaVerified)
       throw new AuthPolicyError(
         "Подтвердите двухфакторный вход",
@@ -137,12 +138,14 @@ export function createAuthSessionsService({ db, config, sanitizeUser }) {
     const id = crypto.randomUUID(),
       createdAt = new Date().toISOString(),
       expiresAt = new Date(Date.now() + FAMILY_MS).toISOString();
+    const details = sessionDeviceDetails(request, transport, descriptor.transport, descriptor.fingerprint, user.id, config.jwtSecret);
     await db.authCreateSession({
+      ...details,
       id,
       userId: user.id,
       transport: descriptor.transport,
       deviceHash: binding,
-      deviceLabel: descriptor.deviceLabel,
+      deviceLabel: details.label ?? descriptor.deviceLabel,
       createdAt,
       expiresAt,
       mfaVerifiedAt: mfaVerified ? createdAt : null,
@@ -266,7 +269,9 @@ export function createAuthSessionsService({ db, config, sanitizeUser }) {
         Math.min(Date.now() + REFRESH_MS, Date.parse(session.expires_at)),
       ).toISOString(),
     });
-    await db.authTouchSession(session.id, stamp);
+    await db.authTouchSession(session.id, stamp, sessionDeviceDetails(
+      request, transport, session.transport, input.fingerprint, user.id, config.jwtSecret,
+    ));
     const result = {
       ...accessEnvelope(user, session.id),
       refreshToken: replacement,

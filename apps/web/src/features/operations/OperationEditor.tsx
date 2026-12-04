@@ -1,6 +1,7 @@
 import { DismissibleMessage } from "../../ui";
 import { Button, Checkbox, Field, Input, Select } from "../../ui";
-import { resourceNames, specialtyNames, tabs } from "./shared";
+import { date, resourceNames, roleNames, specialtyNames, tabs } from "./shared";
+import { BotLinkPanel } from "../../MessengerButtons";
 import {deliveredDraftChanged,type OperationsModel} from "./useOperationsModel";
 import {
   permissionLabels,
@@ -42,7 +43,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
   if (!draft) return null;
   return (
     <SidePanel
-      title={`${draft.id ? "Редактирование" : "Новая запись"} · ${tabs[tab]}`}
+      title={tab === "users" && draft.id ? model.data.users.find((u) => u.id === draft.id)?.fullName || "Пользователь" : `${draft.id ? "Редактирование" : "Новая запись"} · ${tabs[tab]}`}
       description={model.notice===QUEUED_MESSAGE?'Ожидает связи':undefined}
       onClose={() => setDraft(null)}
       busy={busy}
@@ -95,12 +96,12 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
               false,
               "Оставьте пустым, чтобы сохранить пароль; новый — от 10 символов.",
             )}
-            {select(
+            {draft.id === user.id || !hasPermission(user, "permissions.manage") || draft.role === "tenant" ? (
+              <Field label="Роль">{props => <Input {...props} value={roleNames[draft.role]} readOnly />}</Field>
+            ) : select(
               "role",
               "Роль",
-              draft.role === "tenant"
-                ? { tenant: "Арендатор" }
-                : user.role === "admin"
+              user.role === "admin"
                   ? {
                       admin: "Администратор",
                       manager: "Менеджер",
@@ -120,7 +121,10 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
               )}
             {draft.role !== "tenant" &&
               select("specialty", "Специализация", specialtyNames)}
-            {check("isActive", "Учётная запись активна")}
+            <div className="form-wide">
+              <Checkbox checked={Boolean(draft.isActive)} disabled={draft.id === user.id}
+                onChange={event => change("isActive", event.target.checked)}>Учётная запись активна</Checkbox>
+            </div>
             {hasPermission(user, "permissions.manage") &&
               draft.id !== user.id && (
                 <fieldset className="platform-permissions">
@@ -432,6 +436,14 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
           </>
         )}
       </form>
+      {tab === "users" && draft.id && (
+        <div className="operation-account-details">
+          <small>Последний вход: {date(draft.lastLoginAt)}</small>
+          {model.data.users.some(u => u.id === draft.id && u.phone && u.isActive) && (
+            <BotLinkPanel token={model.token} userId={draft.id} />
+          )}
+        </div>
+      )}
     </SidePanel>
   );
 }

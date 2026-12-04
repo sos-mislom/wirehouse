@@ -3,6 +3,7 @@ import { issueBotLink, botLinkChannels, botLinkUrl, botStartPayload } from "../b
 import { config } from "../config.js";
 import { parseJsonBody } from "../http/body.js";
 import { AuthPolicyError } from "../services/auth-transport.js";
+import { sessionCountryCode } from "../services/session-device.js";
 import { canManageAuthSessions } from "../services/auth-sessions.js";
 
 export function createAuthRoutes({
@@ -34,6 +35,7 @@ export function createAuthRoutes({
     db.markUserLoggedIn(user.id);
     const envelope = await authSessions.issueSession({
       user: db.getUserById(user.id),
+      request,
       client,
       mfaVerified,
     });
@@ -226,6 +228,10 @@ export function createAuthRoutes({
           items: rows.map((row) => ({
             id: row.id,
             deviceLabel: row.device_label,
+            deviceKind: row.device_kind ?? null,
+            ip: row.last_ip ?? null,
+            countryCode: sessionCountryCode(row.last_ip),
+            fingerprint: row.browser_signature ?? null,
             transport: row.transport,
             createdAt: row.created_at,
             lastSeenAt: row.last_seen_at,

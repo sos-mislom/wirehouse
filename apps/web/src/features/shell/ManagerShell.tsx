@@ -157,18 +157,25 @@ export function ManagerShell({
           </nav>
 
           <div className="mvp-user">
-            <RoleAvatar role={session.user.role} size={32} />
-            <div className="mvp-user__identity">
-              <strong>{session.user.fullName}</strong>
-              <small>
-                {t.roles[session.user.role]} ·{" "}
-                {session.user.role === "admin"
-                  ? "Все объекты"
-                  : (overview.properties.find(
-                      (p) => p.id === session.user.propertyId,
-                    )?.name ?? "Объект не назначен")}
-              </small>
-            </div>
+            <AccountMenu
+              closeRequest={accountCloseRequest}
+              sidebarIdentity={
+                <>
+                  <RoleAvatar role={session.user.role} size={32} />
+                  <span className="mvp-user__identity">
+                    <strong>{session.user.fullName}</strong>
+                    <small>
+                      {t.roles[session.user.role]} ·{" "}
+                      {session.user.role === "admin"
+                        ? "Все объекты"
+                        : (overview.properties.find(
+                            (p) => p.id === session.user.propertyId,
+                          )?.name ?? "Объект не назначен")}
+                    </small>
+                  </span>
+                </>
+              }
+            />
             <IconButton
               label="Выйти"
               className="sidebar-logout"

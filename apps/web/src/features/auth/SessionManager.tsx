@@ -10,6 +10,22 @@ import { formatDateTime } from "../../shared/format";
 import "./auth-sessions.css";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
 
+const countries = new Intl.DisplayNames(["ru"], { type: "region" });
+function DeviceIcon({ portable }: { portable: boolean }) {
+  return (
+    <svg className="auth-session-icon" width="20" height="20" viewBox="0 0 24 24"
+      aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      {portable ? <>
+        <rect x="6.5" y="2" width="11" height="20" rx="2.5" />
+        <path d="M11 18.5h2" />
+      </> : <>
+        <rect x="2" y="4" width="20" height="13" rx="2" />
+        <path d="M12 17v3m-4 0h8" />
+      </>}
+    </svg>
+  );
+}
+
 export function SessionManager() {
   const { session } = useWorkspace();
   const canManageOthers =
@@ -139,11 +155,10 @@ export function SessionManager() {
                 (item) => (
                   <article key={item.id} className="auth-session-card">
                     <h3>
-                      {item.deviceLabel}
-                      {item.current ? " · Это устройство" : ""}
+                      <DeviceIcon portable={item.deviceKind ? item.deviceKind !== "computer" : item.transport === "native"} />
+                      <span>{item.deviceLabel}{item.current ? " · Это устройство" : ""}</span>
                     </h3>
                     <p>
-                      {item.transport === "native" ? "Приложение" : "Браузер"} ·{" "}
                       {item.blocked
                         ? "Устройство заблокировано"
                         : item.revokedAt
@@ -156,6 +171,11 @@ export function SessionManager() {
                       Последнее продление:{" "}
                       {formatDateTime(item.lastSeenAt, "ru")}
                     </p>
+                    {item.ip && <p className="auth-session-network">
+                      IP <bdi>{item.ip}</bdi>
+                      {item.countryCode && <> · {countries.of(item.countryCode)} (по IP)</>}
+                    </p>}
+                    {item.fingerprint && <p>Отпечаток <code>{item.fingerprint.match(/.{1,4}/g)?.join(" ")}</code></p>}
                     <div className="auth-session-actions">
                       {!item.revokedAt && (
                         <Button

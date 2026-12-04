@@ -160,10 +160,10 @@ export function PinnedDocument({
           onOpen={open}
         />
       )}
-      <Button variant="text" onClick={open}>
-        {pin.name} · {pin.source === "one_c" ? "1С" : "bytrix"} · версия{" "}
-        {pin.version}
-      </Button>
+      {photo ? <span>{pin.name} · {pin.source === "one_c" ? "1С" : "bytrix"} · версия {pin.version}</span> :
+        <Button variant="text" onClick={open}>
+          {pin.name} · {pin.source === "one_c" ? "1С" : "bytrix"} · версия {pin.version}
+        </Button>}
       <Feedback error={error} />
     </div>
   );

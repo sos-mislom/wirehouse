@@ -58,7 +58,7 @@
   padding-inline: 5px;
 }
 .mvp-user {
-  grid-template-columns: 32px minmax(0, 1fr) 36px;
+  grid-template-columns: minmax(0, 1fr) 36px;
   align-items: center;
   gap: 8px;
   padding: 12px;
@@ -138,7 +138,7 @@
     font-size: 15px;
   }
   .mvp-user {
-    grid-template-columns: 32px minmax(0, 1fr) var(--ui-control-height);
+    grid-template-columns: minmax(0, 1fr) var(--ui-control-height);
   }
   .mvp-main[data-mobile-title-in-bar="true"] > .mvp-page > .mvp-page-header h2 {
     display: none;

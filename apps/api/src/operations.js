@@ -1042,7 +1042,12 @@ export function getOperations(db, user, { includeFloorplans = true } = {}) {
             user.role === "admin" ||
             (u.role === "worker" && scope(u.property_id)),
         )
-        .map(publicUser)
+        .map((u) => ({
+          ...publicUser(u),
+          canEdit: hasPermission(user, "users.manage") && (
+            user.role === "admin" || contextCan(db, user, "users.manage", "properties", u.property_id)
+          ),
+        }))
     : [];
   result.audit = hasPermission(user, "audit.read")
     ? db.data.audit_log.slice(-200).reverse().map(publicAuditEvent)

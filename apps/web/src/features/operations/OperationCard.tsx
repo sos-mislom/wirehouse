@@ -63,7 +63,7 @@ export function OperationCard({
             </small>
           )}
         </div>
-        {tabPermission[tab] &&
+        {tab !== "users" && tabPermission[tab] &&
           hasPermission(model.user, tabPermission[tab]) && (
             <IconButton
               label="Изменить"

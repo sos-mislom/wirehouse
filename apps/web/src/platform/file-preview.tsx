@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?worker&url";
@@ -88,15 +88,34 @@ function PdfPreview({ blob }: { blob: Blob }) {
 }
 
 
+// The template stays inert. Copy only document text and structural elements,
+// without attributes, URLs, forms, embedded content or executable markup.
+function staticDocumentBody(html: string) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const allowed = new Set("article section div p span h1 h2 h3 h4 h5 h6 b strong i em u br ul ol li table thead tbody tfoot tr th td caption".split(" "));
+  const children = (parent: ParentNode): ReactNode[] => Array.from(parent.childNodes, (node, key) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    if (!(node instanceof Element) || !allowed.has(node.localName)) return null;
+    if (node.localName === "br") return <br key={key} />;
+    return createElement(node.localName, { key }, children(node));
+  });
+  return children(template.content);
+}
+
 function OfficePreview({ blob, extension }: { blob: Blob; extension: string }) {
   const [text, setText] = useState<string>();
+  const [html, setHtml] = useState<ReactNode[]>();
   const [rows, setRows] = useState<string[][]>();
   const [error, setError] = useState("");
   useEffect(() => {
     let cancelled = false;
     const xml = (value: string) => new DOMParser().parseFromString(value, "application/xml");
     void (async () => {
-      if (extension === "docx") {
+      if (extension === "html" || extension === "htm") {
+        const body = staticDocumentBody(await blob.text());
+        if (!cancelled) setHtml(body);
+      } else if (extension === "docx") {
         const doc = xml(await zipText(blob, "word/document.xml"));
         const value = Array.from(doc.getElementsByTagName("w:p")).map(p => Array.from(p.getElementsByTagName("w:t")).map(t => t.textContent).join("")).join("\n");
         if (!cancelled) setText(value || "Документ не содержит текста.");
@@ -125,27 +144,32 @@ function OfficePreview({ blob, extension }: { blob: Blob; extension: string }) {
     return () => { cancelled = true; };
   }, [blob, extension]);
   if (error) return <p role="alert">{error}</p>;
+  if (html) return <article className="file-preview-html">{html}</article>;
   if (rows) return <div className="file-preview-table"><table><tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>;
   if (text === undefined) return <div className="file-preview-skeleton" role="status" aria-label="Открываем документ" />;
   return <pre className="file-preview-text">{text}</pre>;
 }
 
-function FilePreview({ blob, fileName, onClose }: { blob: Blob; fileName: string; onClose: () => void }) {
+export function FilePreviewContent({ blob, fileName }: { blob: Blob; fileName: string }) {
   const [url, setUrl] = useState("");
-  const [failure, setFailure] = useState("");
-  const extension = blob.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ? "docx" :
+  const extension = blob.type.split(";")[0] === "text/html" ? "html" : blob.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ? "docx" :
     blob.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ? "xlsx" : fileName.split(".").pop()?.toLowerCase() ?? "";
   useEffect(() => { const value = URL.createObjectURL(blob); setUrl(value); return () => URL.revokeObjectURL(value); }, [blob]);
   const pdf = blob.type === "application/pdf" || extension === "pdf";
-  return <SidePanel title={fileName} onClose={onClose} placement={window.innerWidth < 1080 ? "bottom" : "side"}
-    footer={<Button onClick={() => void deliverFile(blob, fileName).catch(() => setFailure("Не удалось сохранить файл"))}>Сохранить файл</Button>}>
-    <div className="file-preview-content">
-      {failure && <p role="alert">{failure}</p>}
-      {pdf ? <PdfPreview blob={blob} /> : blob.type.startsWith("image/") ? <img className="file-preview-image" src={url} alt={fileName} /> :
+  return <div className="file-preview-content">
+      {pdf ? <PdfPreview blob={blob} /> : blob.type.startsWith("image/") || ["jpg", "jpeg", "png", "webp", "gif"].includes(extension) ? (url && <img className="file-preview-image" src={url} alt={fileName} />) :
         blob.type.startsWith("video/") ? <video controls src={url} aria-label={fileName} /> :
         blob.type.startsWith("audio/") ? <audio controls src={url} aria-label={fileName} /> :
-        ["docx", "xlsx", "txt", "csv", "json", "xml", "log"].includes(extension) || blob.type.startsWith("text/") ? <OfficePreview blob={blob} extension={extension} /> :
+        ["docx", "xlsx", "txt", "csv", "json", "xml", "log", "dxf", "html", "htm"].includes(extension) || blob.type.startsWith("text/") ? <OfficePreview blob={blob} extension={extension} /> :
         <p>Для этого формата просмотр недоступен. Сохраните файл, чтобы открыть его в подходящем приложении.</p>}
-    </div>
+    </div>;
+}
+
+function FilePreview({ blob, fileName, onClose }: { blob: Blob; fileName: string; onClose: () => void }) {
+  const [failure, setFailure] = useState("");
+  return <SidePanel title={fileName} onClose={onClose} placement={window.innerWidth < 1080 ? "bottom" : "side"}
+    footer={<Button onClick={() => void deliverFile(blob, fileName).catch(() => setFailure("Не удалось сохранить файл"))}>Сохранить файл</Button>}>
+    {failure && <p role="alert">{failure}</p>}
+    <FilePreviewContent blob={blob} fileName={fileName} />
   </SidePanel>;
 }

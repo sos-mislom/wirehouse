@@ -8,5 +8,9 @@
 .file-preview-page canvas { display: block; max-width: 100%; height: auto; }
 .file-preview-text { margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.65; background: var(--ui-surface); color: var(--ui-text); }
 .file-preview-table { overflow: auto; max-width: 100%; }
+.file-preview-html { overflow-x: auto; max-width: 100%; overflow-wrap: anywhere; }
+.file-preview-html h1 { font-size: 1.25rem; }
+.file-preview-html table { width: 100%; border-collapse: collapse; }
+.file-preview-html th, .file-preview-html td { padding: 6px 8px; text-align: start; border: 1px solid var(--ui-border); }
 .file-preview-table td { padding: 8px 12px; border: 1px solid var(--ui-border); white-space: pre-wrap; min-width: 64px; }
 .file-preview-skeleton { min-height: 280px; border-radius: var(--ui-surface-radius); background: var(--ui-bg); }

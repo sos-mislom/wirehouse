@@ -289,8 +289,8 @@ export function Operations(props: Props) {
           />
         ) : showRegister ? (
           <>
-            <div className="workspace-toolbar-row">
-              {tab !== "audit" && tab !== "users" && (
+            {tab !== "users" && (
+              <div className="workspace-toolbar-row">
                 <Select
                   aria-label="Объект"
                   value={property}
@@ -303,9 +303,13 @@ export function Operations(props: Props) {
                     </option>
                   ))}
                 </Select>
-              )}
-              <span>Найдено: {rows.length}</span>
-              {tabPermission[tab] &&
+              </div>
+            )}
+            <Register
+              title={tabs[tab] ?? "Записи"}
+              rows={rows}
+              selectedId={selectedRow}
+              toolbarAction={tabPermission[tab] &&
                 hasPermission(user, tabPermission[tab]) && (
                   <IconButton
                     label={`Добавить: ${tabs[tab] ?? "запись"}`}
@@ -317,12 +321,13 @@ export function Operations(props: Props) {
                     <ActionIcon name="plus" />
                   </IconButton>
                 )}
-            </div>
-            <Register
-              title={tabs[tab] ?? "Записи"}
-              rows={rows}
-              selectedId={selectedRow}
-              onSelect={(r) => setSelectedRow(r.id)}
+              onSelect={(r) => {
+                if (tab === "users" && hasPermission(user, "users.manage") && (r.canEdit ?? user.role === "admin")) {
+                  setError("");
+                  model.setNotice("");
+                  setDraft({ ...r, password: "" });
+                } else setSelectedRow(r.id);
+              }}
               searchText={(r) =>
                 `${r.name ?? r.fullName} ${r.serialNumber ?? ""}`
               }

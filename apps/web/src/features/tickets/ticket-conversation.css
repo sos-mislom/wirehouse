@@ -71,20 +71,6 @@
   .ticket-record .ticket-workflow > .register-heading:empty {
     display: none;
   }
-  .ticket-record .ticket-workflow > .ticket-execute-actions {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
-    margin-block: 0 12px;
-  }
-  .ticket-record .ticket-execute-actions > .primary-button,
-  .ticket-record .ticket-execute-actions > .ui-button--primary {
-    flex: 1;
-    min-width: 0;
-  }
-  .ticket-record .ticket-execute-actions > .ui-icon-button {
-    flex: 0 0 44px;
-  }
   .ticket-record .ticket-workflow .ticket-work-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;

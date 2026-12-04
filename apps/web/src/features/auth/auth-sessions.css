@@ -11,10 +11,16 @@
   border-radius: 12px;
 }
 .auth-session-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 14px;
   line-height: 20px;
 }
+.auth-session-icon { flex: 0 0 auto; }
+.auth-session-network { overflow-wrap: anywhere; }
+.auth-session-card code { font-variant-numeric: tabular-nums; }
 .auth-session-card p {
   margin: 0;
   font-size: 12px;
