@@ -1,3 +1,4 @@
+import { canAccessImportOperations } from "../domain/import-access.js";
 import { permissionsFor } from "../../../../packages/contracts/src/permissions.ts";
 import { handoverEventTarget } from "../domain/notification-access.js";
 import { leaseContractType } from "../domain/lease-contract-type.js";
@@ -231,7 +232,8 @@ export function createNormalizersService({ db } = {}) {
     invoice: record.invoice ? normalizeBillingInvoice(record.invoice) : null,
   });
 
-  const normalizeImportBatch = (record) => ({
+  const normalizeImportBatch = (record, user) => ({
+    canAccessOperations: Boolean(user && canAccessImportOperations(db, user, record)),
     id: record.id,
     templateId: record.template_id,
     fileName: record.file_name,

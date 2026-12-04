@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { ActionIcon } from "../business/ActionIcon";
 import { SidePanel } from "../../ui/SidePanel";
 import { Register } from "../business/Register";
@@ -81,9 +82,7 @@ export function Estimates(props: Props & { services: Row[] }) {
   return (
     <div className="platform-section">
       {error && (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       )}
       <Register
         title="Сметы и акты"
@@ -175,9 +174,7 @@ export function Estimates(props: Props & { services: Row[] }) {
           }
         >
           {error && (
-            <p className="notice notice--error" role="alert">
-              {error}
-            </p>
+            <DismissibleMessage message={error} className="notice notice--error" role="alert" />
           )}
           <form
             id={formId}
@@ -302,9 +299,7 @@ export function Estimates(props: Props & { services: Row[] }) {
         >
           <article className="platform-section">
             {error && (
-              <p className="notice notice--error" role="alert">
-                {error}
-              </p>
+              <DismissibleMessage message={error} className="notice notice--error" role="alert" />
             )}
             <p>
               {names[current.status]} · версия {current.version}

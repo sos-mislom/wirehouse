@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useLiveQuery } from "../../realtime/RealtimeContext";
 import { useState } from "react";
 import { apiRequest } from "../../api/client";
@@ -160,9 +161,7 @@ export function StructureWorkspace(props: Props) {
         </label>
       )}
       {error && (
-        <p role="alert" className="notice notice--error">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       )}
       {mode === "plans" ? (
         <PlanEditor
@@ -214,9 +213,7 @@ export function StructureWorkspace(props: Props) {
               dirty={dirty}
             >
               {error && (
-                <p className="notice notice--error" role="alert">
-                  {error}
-                </p>
+                <DismissibleMessage message={error} className="notice notice--error" role="alert" />
               )}
               <form className="form-grid" onSubmit={save}>
                 {!draft.id && (

@@ -1,3 +1,4 @@
+import { canUseImport } from "../../shared/manager-screen-access";
 import { startTransition } from "react";
 import { useQueryClient } from "../../realtime/RealtimeContext";
 import { assertProductRole } from "../../mobile-product";
@@ -18,6 +19,7 @@ import type { WorkspaceBase } from "../types";
 export function useDataActions(
   deps: Pick<
     WorkspaceBase,
+    | "overview"
     | "setOverview"
     | "setTickets"
     | "setSelectedTicketId"
@@ -39,6 +41,7 @@ export function useDataActions(
   const apiRequest = <T>(path: string, options: { token: string }) =>
     client.request<T>(options.token, path, true);
   const {
+    overview,
     setOverview,
     setTickets,
     setSelectedTicketId,
@@ -154,7 +157,7 @@ export function useDataActions(
   };
 
   const loadImportBatches = async () => {
-    if (!session || !["admin", "manager"].includes(session.user.role)) {
+    if (!session || !canUseImport(session.user, overview)) {
       setImportBatches([]);
       return;
     }
@@ -169,7 +172,7 @@ export function useDataActions(
   };
 
   const loadImportApprovals = async () => {
-    if (!session || !["admin", "manager"].includes(session.user.role)) {
+    if (!session || !canUseImport(session.user, overview)) {
       setImportApprovals([]);
       return;
     }

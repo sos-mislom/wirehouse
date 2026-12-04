@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../ui";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { hasPermission } from "../../../../packages/contracts/src/permissions";
 import { LoginPage } from "../features/auth/LoginPage";
@@ -88,7 +89,9 @@ export function WorkspaceRouter() {
     handleLogout,
     sectionTitle,
     error,
+    setError,
     notice,
+    setNotice,
     locale,
     openNotificationTarget,
     openNotification,
@@ -260,14 +263,10 @@ export function WorkspaceRouter() {
             }
           />
           {error && error !== QUEUED_MESSAGE ? (
-            <div className="banner banner--error" role="alert">
-              {error}
-            </div>
+            <DismissibleMessage message={error} className="banner banner--error" role="alert" onDismiss={() => setError("")} />
           ) : null}
           {notice ? (
-            <div className="banner banner--notice" role="status">
-              {notice}
-            </div>
+            <DismissibleMessage message={notice} className="banner banner--notice" role="status" onDismiss={() => setNotice("")} />
           ) : null}
           {<DocumentPanel />}
 

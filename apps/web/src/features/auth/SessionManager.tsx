@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../api/client";
 import { clearAuthentication } from "../../api/session";
@@ -130,9 +131,7 @@ export function SessionManager() {
               </label>
             )}
             {error && (
-              <p className="banner banner--error" role="alert">
-                {error}
-              </p>
+              <DismissibleMessage message={error} className="banner banner--error" role="alert" onDismiss={() => setError("")} />
             )}
             {busy && <p role="status">Загрузка…</p>}
             <div className="mvp-list">

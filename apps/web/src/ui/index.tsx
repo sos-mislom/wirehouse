@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useId,
+  useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -152,21 +153,47 @@ export function Field({
     </div>
   );
 }
+type MessageProps = {
+  message: string;
+  className: string;
+  role: "alert" | "status";
+  onDismiss?: () => void;
+};
+
+function VisibleMessage({ message, className, role, onDismiss }: MessageProps) {
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  return (
+    <div className={`${className} ui-message`}>
+      <span role={role}>{message}</span>
+      <IconButton
+        className="ui-message__close"
+        label={document.documentElement.lang === "en" ? "Dismiss message" : "Закрыть сообщение"}
+        onClick={() => {
+          setDismissed(true);
+          onDismiss?.();
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+          <path d="m4 4 8 8m0-8-8 8" />
+        </svg>
+      </IconButton>
+    </div>
+  );
+}
+
+export function DismissibleMessage(props: MessageProps) {
+  return props.message ? <VisibleMessage key={props.message} {...props} /> : null;
+}
+
 export function Alert({
   tone = "error",
   children,
 }: {
   tone?: "error" | "success" | "info";
-  children: ReactNode;
+  children: string;
 }) {
-  return (
-    <div
-      className={`ui-alert ui-alert--${tone}`}
-      role={tone === "error" ? "alert" : "status"}
-    >
-      {children}
-    </div>
-  );
+  return <DismissibleMessage message={children} className={`ui-alert ui-alert--${tone}`} role={tone === "error" ? "alert" : "status"} />;
 }
 export function Badge({
   tone = "neutral",

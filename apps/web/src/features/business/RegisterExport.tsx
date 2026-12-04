@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import {useEffect,useRef,useState} from 'react';
 import {apiRequest} from '../../api/client';
 import {isRequestCancelled} from '../../api/read-errors';
@@ -25,5 +26,5 @@ export function RegisterExport({title,options,ids,columns,query,disabled}:{title
   }catch(e){if(started===generation.current&&owner.current===scope&&!isRequestCancelled(e,abort.signal))setError(e instanceof Error?e.message:'Не удалось скачать отчёт');}
   finally{if(started===generation.current&&owner.current===scope)setBusy('');}
  };
- return <><IconButton label={`Экспорт: ${title}`} disabled={disabled||!columns.length} onClick={()=>{setError('');setIncludeCustomFields(false);setOpen(true);}}><ActionIcon name='download'/></IconButton>{open&&<SidePanel title={`Экспорт · ${title}`} onClose={close}><div className='business-stack'>{options.customFields&&<Checkbox checked={includeCustomFields} disabled={Boolean(busy)} onChange={e=>setIncludeCustomFields(e.target.checked)}>Включить дополнительные поля</Checkbox>}<Button variant='primary' busy={busy==='xlsx'} disabled={Boolean(busy)} onClick={()=>void download('xlsx')}>Excel (.xlsx)</Button><Button busy={busy==='csv'} disabled={Boolean(busy)} onClick={()=>void download('csv')}>CSV (.csv)</Button>{error&&<p role='alert' className='notice notice--error'>{error}</p>}</div></SidePanel>}</>;
+ return <><IconButton label={`Экспорт: ${title}`} disabled={disabled||!columns.length} onClick={()=>{setError('');setIncludeCustomFields(false);setOpen(true);}}><ActionIcon name='download'/></IconButton>{open&&<SidePanel title={`Экспорт · ${title}`} onClose={close}><div className='business-stack'>{options.customFields&&<Checkbox checked={includeCustomFields} disabled={Boolean(busy)} onChange={e=>setIncludeCustomFields(e.target.checked)}>Включить дополнительные поля</Checkbox>}<Button variant='primary' busy={busy==='xlsx'} disabled={Boolean(busy)} onClick={()=>void download('xlsx')}>Excel (.xlsx)</Button><Button busy={busy==='csv'} disabled={Boolean(busy)} onClick={()=>void download('csv')}>CSV (.csv)</Button>{error&&<DismissibleMessage message={error} className="notice notice--error" role="alert" />}</div></SidePanel>}</>;
 }

@@ -1,3 +1,4 @@
+import { canUseImport } from "../../shared/manager-screen-access";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { ResponsiveTable } from "../../ResponsiveTable";
 import {
@@ -28,16 +29,21 @@ export function ManagerImport() {
     importBatches,
     downloadImportBatchAudit,
     handleImportRollback,
-    ui,
-    t,
     overview,
-    downloadExport,
   } = useWorkspace();
   const [view, setView] = useWorkspaceViewState(
     `wirehouse.import.view:${session.user.id}`,
     "upload",
     ["upload", "preview", "approvals", "history", "export"] as const,
   );
+  if (!canUseImport(session.user, overview)) {
+    return (
+      <section className="mvp-page">
+        <div className="mvp-page-header"><h2>{locale === "ru" ? "Экспорт" : "Export"}</h2></div>
+        <ExportList />
+      </section>
+    );
+  }
   return (
     <section className="mvp-page">
       <div className="mvp-page-header">
@@ -375,7 +381,7 @@ export function ManagerImport() {
                     </p>
                     <small>{formatDateTime(batch.createdAt, locale)}</small>
                   </div>
-                  <div className="mvp-list-aside">
+                  {(batch.canAccessOperations ?? session.user.role === "admin") && <div className="mvp-list-aside">
                     <Button
                       variant="secondary"
                       className="secondary-button secondary-button--compact"
@@ -384,19 +390,16 @@ export function ManagerImport() {
                     >
                       {locale === "ru" ? "Аудит XLSX" : "Audit XLSX"}
                     </Button>
-                    <Button
+                    {batch.status === "applied" && <Button
                       variant="secondary"
                       className="secondary-button secondary-button--compact"
-                      disabled={
-                        batch.status === "rolled_back" ||
-                        busyAction === `import-rollback-${batch.id}`
-                      }
+                      disabled={busyAction === `import-rollback-${batch.id}`}
                       onClick={() => void handleImportRollback(batch)}
                       type="button"
                     >
                       {locale === "ru" ? "Откатить" : "Rollback"}
-                    </Button>
-                  </div>
+                    </Button>}
+                  </div>}
                 </div>
               ))}
             </div>
@@ -432,58 +435,64 @@ export function ManagerImport() {
             Применённые импорты появятся здесь.
           </article>
         )}
-        <article
-          className="mvp-card"
-          hidden={view !== "export"}
-          role="tabpanel"
-          id="import-views-panel-export"
-          aria-labelledby="import-views-tab-export"
-        >
-          <div className="mvp-card-head">
-            <div>
-              <h3>{managerUi.readyExports}</h3>
-            </div>
-          </div>
-          <div className="mvp-table-wrap">
-            <ResponsiveTable className="mvp-table">
-              <thead>
-                <tr>
-                  <th>{ui.exports}</th>
-                  <th>{ui.scope}</th>
-                  <th>{ui.cadence}</th>
-                  <th>Status</th>
-                  <th>{locale === "ru" ? "Обновлено" : "Updated"}</th>
-                  <th>{t.fields.document}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.exports.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <strong>{item.name}</strong>
-                      <small>{item.format}</small>
-                    </td>
-                    <td>{item.scope}</td>
-                    <td>{item.cadence}</td>
-                    <td>{ui.exportStatus[item.status]}</td>
-                    <td>{formatDateTime(item.updatedAt, locale)}</td>
-                    <td>
-                      <Button
-                        variant="secondary"
-                        className="secondary-button secondary-button--compact"
-                        onClick={() => void downloadExport(item.id)}
-                        type="button"
-                      >
-                        {managerUi.open}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </ResponsiveTable>
-          </div>
-        </article>
+        {view === "export" && <ExportList inTabs />}
       </div>
     </section>
+  );
+}
+
+function ExportList({ inTabs = false }: { inTabs?: boolean }) {
+  const { managerUi, locale, ui, t, overview, downloadExport } = useWorkspace();
+  return (
+    <article
+      className="mvp-card"
+      role={inTabs ? "tabpanel" : undefined}
+      id={inTabs ? "import-views-panel-export" : undefined}
+      aria-labelledby={inTabs ? "import-views-tab-export" : undefined}
+    >
+      <div className="mvp-card-head">
+        <div>
+          <h3>{managerUi.readyExports}</h3>
+        </div>
+      </div>
+      <div className="mvp-table-wrap">
+        <ResponsiveTable className="mvp-table">
+          <thead>
+            <tr>
+              <th>{ui.exports}</th>
+              <th>{ui.scope}</th>
+              <th>{ui.cadence}</th>
+              <th>Status</th>
+              <th>{locale === "ru" ? "Обновлено" : "Updated"}</th>
+              <th>{t.fields.document}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {overview.exports.map((item) => (
+              <tr key={item.id}>
+                <td>
+                  <strong>{item.name}</strong>
+                  <small>{item.format}</small>
+                </td>
+                <td>{item.scope}</td>
+                <td>{item.cadence}</td>
+                <td>{ui.exportStatus[item.status]}</td>
+                <td>{formatDateTime(item.updatedAt, locale)}</td>
+                <td>
+                  <Button
+                    variant="secondary"
+                    className="secondary-button secondary-button--compact"
+                    onClick={() => void downloadExport(item.id)}
+                    type="button"
+                  >
+                    {managerUi.open}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
+      </div>
+    </article>
   );
 }

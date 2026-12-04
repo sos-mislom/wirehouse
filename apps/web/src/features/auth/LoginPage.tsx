@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { MessengerButtons } from "../../MessengerButtons";
 import {
   isMobileApp,
@@ -161,9 +162,7 @@ export function LoginPage() {
           )}
 
         {error ? (
-          <div className="banner banner--error" role="alert">
-            {error}
-          </div>
+          <DismissibleMessage message={error} className="banner banner--error" role="alert" />
         ) : null}
         {error && getAccessToken() && (
           <Button onClick={() => void hydrateSession(getAccessToken()!)}>
@@ -171,9 +170,7 @@ export function LoginPage() {
           </Button>
         )}
         {notice ? (
-          <div className="banner banner--notice" role="status">
-            {notice}
-          </div>
+          <DismissibleMessage message={notice} className="banner banner--notice" role="status" />
         ) : null}
 
         {authMode === "staff" ? (

@@ -290,7 +290,8 @@ export function createImportsRoutes({
       }
 
       ok(response, {
-        items: db.listImportBatches(importHistoryScope(db, user).ownsBatch).map(normalizeImportBatch),
+        items: db.listImportBatches(importHistoryScope(db, user).ownsBatch)
+          .map(batch => normalizeImportBatch(batch, user)),
       });
       return true;
     }
@@ -328,7 +329,7 @@ export function createImportsRoutes({
           notFound(response);
           return true;
         }
-        ok(response, { item: normalizeImportBatch(batch) });
+        ok(response, { item: normalizeImportBatch(batch, user) });
       } catch (error) {
         badRequest(
           response,

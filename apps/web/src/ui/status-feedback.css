@@ -15,6 +15,15 @@
   font-size: 14px;
   line-height: 20px;
 }
+@media (max-width: 760px) {
+  :is(.workspace-main, .mvp-main) > .banner--notice.ui-message {
+    inset-inline: 8px;
+    max-width: calc(100vw - 16px);
+    padding: 5px 8px;
+    gap: 6px;
+    line-height: 17px;
+  }
+}
 /* This flag comes from WindowInsets.Type.ime(), never focus or viewport size. */
 html[data-native-ime-visible] .mobile-primary-nav.mobile-primary-nav {
   display: none;

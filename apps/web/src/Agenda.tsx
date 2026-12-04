@@ -207,7 +207,7 @@ export function Agenda({
         Просроченные обязательства включены. Файл календаря — снимок сроков без
         автоматической синхронизации.
       </p>
-      {error && <Alert>{error} </Alert>}
+      {error && <Alert>{error}</Alert>}
       {loading && <p role="status">Загрузка сроков…</p>}
       {!loading && data && !rows.length && (
         <Card>

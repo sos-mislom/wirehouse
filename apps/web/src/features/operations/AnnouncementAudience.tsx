@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useEffect, useState, useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type {
@@ -178,9 +179,7 @@ export function AnnouncementAudience({
         {loading ? "Проверяем…" : "Проверить получателей"}
       </Button>
       {error && (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       )}
       {preview && (
         <div className="announcement-audience__preview" role="status">

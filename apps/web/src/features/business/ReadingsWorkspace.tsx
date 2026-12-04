@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { localDay } from "../../shared/calendar";
 import { ActionIcon } from "./ActionIcon";
 import { SidePanel } from "../../ui/SidePanel";
@@ -860,7 +861,7 @@ export function ReadingsWorkspace({
           ) : undefined}
         >
           <Feedback error={resource.error} notice={resource.notice} />
-          {resource.notice === QUEUED_MESSAGE && <p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>}
+          {resource.notice === QUEUED_MESSAGE && <DismissibleMessage message="Сохранено на телефоне. Отправится при подключении." className="notice" role="status" />}
           <dl className="business-stats">
             <div>
               <dt>Единица измерения</dt>

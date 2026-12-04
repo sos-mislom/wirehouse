@@ -1,5 +1,6 @@
 import { presentTicket } from "../../domain/ticket-view.js";
 import { contextCan } from "../../domain/context-access.js";
+import { canImport } from "../../domain/import-access.js";
 import { canReadInvoice } from "../../domain/financial-access.js";
 import { canReadNotification } from "../../domain/notification-access.js";
 import {
@@ -435,6 +436,7 @@ export function createWorkspaceQueries(deps) {
       notifications,
       team: buildTeamSummary(user, scoped.properties, scopedTickets),
       exports,
+      canImport: canImport(db, user),
       ...scoped,
     };
   };

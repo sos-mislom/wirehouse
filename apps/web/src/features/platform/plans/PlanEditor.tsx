@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../../ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Checkbox, IconButton, Input, Select } from "../../../ui";
 import { WorkspaceTabs } from "../../../ui/WorkspaceTabs";
@@ -156,14 +157,10 @@ export function PlanEditor(props: PlanEditorProps) {
         )}
       </div>
       {error && (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       )}
       {notice && !draft && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
+        <DismissibleMessage message={notice} className="notice" role="status" />
       )}
       {!draft && !loading && (
         <div className="plan-empty-state">

@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { Button, Checkbox, Field, Input, Select } from "../../ui";
 import { resourceNames, specialtyNames, tabs } from "./shared";
 import {deliveredDraftChanged,type OperationsModel} from "./useOperationsModel";
@@ -75,13 +76,11 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
       }
     >
       {model.notice === QUEUED_MESSAGE && (
-        <p className="notice" role="status">Сохранено на телефоне. Отправится при подключении.</p>
+        <DismissibleMessage message="Сохранено на телефоне. Отправится при подключении." className="notice" role="status" />
       )}
-      {model.notice===deliveredDraftChanged&&<p className="notice" role="status">{deliveredDraftChanged}</p>}
+      {model.notice===deliveredDraftChanged&&<DismissibleMessage message={deliveredDraftChanged} className="notice" role="status" />}
       {model.error && (
-        <p className="notice notice--error" role="alert">
-          {model.error}
-        </p>
+        <DismissibleMessage message={model.error} className="notice notice--error" role="alert" />
       )}
       <form id={formId} className="form-grid operation-editor-form" onSubmit={save}>
         {tab === "users" ? (

@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { useState } from "react";
 import { SidePanel } from "../../ui/SidePanel";
 import { Register } from "../business/Register";
@@ -59,9 +60,7 @@ export function Catalog({
   return (
     <div className="platform-section">
       {error && (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       )}
       <Register
         title={labels[kind]}
@@ -151,9 +150,7 @@ export function Catalog({
           dirty={dirty}
         >
           {error && (
-            <p role="alert" className="notice notice--error">
-              {error}
-            </p>
+            <DismissibleMessage message={error} className="notice notice--error" role="alert" />
           )}
           <form className="form-grid" onSubmit={save}>
             <label>

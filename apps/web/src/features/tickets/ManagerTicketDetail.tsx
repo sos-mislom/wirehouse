@@ -108,6 +108,7 @@ export function TicketRecord({
     setTicketNotification,
   } = useWorkspace();
   const model = useTicketWorkflowModel(ticket.id);
+  const canEditTicket = canUpdateTickets && model.resource.data.capabilities.execute;
   const discussionComments = mergePendingComments(ticketComments, pendingComments, ticket.id);
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
   const [view, setView] = useState<View>(() => readView(storageKey));
@@ -346,6 +347,7 @@ export function TicketRecord({
                     <h3>Срок и чек-лист</h3>
                     <TicketOperationsBlock
                       ticket={ticket}
+                      workflow={model.resource.data}
                       includeContext={false}
                     />
                   </section>
@@ -406,7 +408,7 @@ export function TicketRecord({
                   }
                 </dd>
               </div>
-              {!canAssignTickets && (
+              {(!canAssignTickets || !model.resource.data.routing) && (
                 <div>
                   <dt>{locale === "ru" ? "Исполнитель" : "Assignee"}</dt>
                   <dd>{ticket.assignedToName || "Не назначен"}</dd>
@@ -414,14 +416,14 @@ export function TicketRecord({
               )}
             </dl>
             <TicketControl ticket={ticket} mode="timing" canAcknowledge={model.resource.data.capabilities.execute} onAcknowledge={()=>model.execute("acknowledge")} />
-            {canUpdateTickets && canAssignTickets && (
+            {canEditTicket && canAssignTickets && (
               <TicketRoutingEditor ticket={ticket} workflow={model.resource.data.item}
                 options={model.resource.data.routing} onSaved={async () => { await model.resource.load(); await refreshWorkspace(ticket.id); }}/>
             )}
             {!isWorker && (
               <>
                 <h3>Срок и чек-лист</h3>
-                <TicketOperationsBlock ticket={ticket} includeContext={false} />
+                <TicketOperationsBlock ticket={ticket} workflow={model.resource.data} includeContext={false} />
               </>
             )}
           </aside>
@@ -617,7 +619,7 @@ export function TicketRecord({
           onTenant={openTenantDetail}
           onTicket={openTicketDetail}
           tickets={tickets}
-          readOnly={!canUpdateTickets}
+          readOnly={!canEditTicket}
           canEditLinks={isManagerShell}
           canNavigateContext={isManagerShell}
           section="links"
@@ -637,7 +639,7 @@ export function TicketRecord({
           onTenant={openTenantDetail}
           onTicket={openTicketDetail}
           tickets={tickets}
-          readOnly={!canUpdateTickets}
+          readOnly={!canEditTicket}
           canEditLinks={isManagerShell}
           canNavigateContext={isManagerShell}
           section="work"

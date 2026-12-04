@@ -7,7 +7,7 @@ import type { WorkspaceModel } from "./useWorkspaceModel";
 import type { OperationsData } from "../features/operations/shared";
 import { refreshAuthentication } from "../api/session";
 import { chatQueryTickets, chatHistoryPath, chatMessagesForTickets } from "../shared/chat-query-plan";
-import { canAccessManagerScreen } from "../shared/manager-screen-access";
+import { canAccessManagerScreen, canUseImport } from "../shared/manager-screen-access";
 import type {
   Overview,
   Ticket,
@@ -21,7 +21,6 @@ import type {
   BillingReconciliation,
   ImportBatch,
   ImportApproval,
-  SystemReadiness,
 } from "../shared/types";
 
 function useResult<T>(
@@ -145,7 +144,7 @@ export function useLiveWorkspace(m: WorkspaceModel) {
   const billing = m.isManagerShell && m.managerScreen === "billing" &&
     !!m.session && canAccessManagerScreen(m.session.user, "billing");
   const imports = m.isManagerShell && m.managerScreen === "import" &&
-    !!m.session && canAccessManagerScreen(m.session.user, "import");
+    !!m.session && canUseImport(m.session.user, m.overview);
   useResult<{ items: BillingInvoice[] }>(
     token,
     "/api/billing/invoices",
@@ -179,13 +178,6 @@ export function useLiveWorkspace(m: WorkspaceModel) {
     "/api/import-approvals",
     imports,
     (v) => m.setImportApprovals(v.items),
-    m.setError,
-  );
-  useResult<SystemReadiness>(
-    token,
-    "/api/system/readiness",
-    imports,
-    m.setSystemReadiness,
     m.setError,
   );
   const chatEnabled =

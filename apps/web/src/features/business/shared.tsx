@@ -1,3 +1,4 @@
+import { DismissibleMessage } from "../../ui";
 import { calendarDate } from "../../shared/calendar";
 import { useRef, useState } from "react";
 import { apiRequest, runtimeApiBase } from "../../api/client";
@@ -54,14 +55,10 @@ export function Feedback({
   return (
     <>
       {error && (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <DismissibleMessage message={error} className="notice notice--error" role="alert" />
       )}
       {notice && notice !== QUEUED_MESSAGE && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
+        <DismissibleMessage message={notice} className="notice" role="status" />
       )}
       {loading && (
         <p className="field-hint" role="status">
