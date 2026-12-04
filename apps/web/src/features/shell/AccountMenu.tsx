@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { Button, IconButton } from "../../ui";
 import { SidePanel, SidePanelPlacementProvider } from "../../ui/SidePanel";
@@ -15,7 +15,13 @@ import "./account-menu.css";
 type AccountSheet = "notifications" | "profile";
 
 /** The same account controls and sheets in every role's application bar. */
-export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
+export function AccountMenu({
+  closeRequest = 0,
+  sidebarIdentity,
+}: {
+  closeRequest?: number;
+  sidebarIdentity?: ReactNode;
+}) {
   const {
     session,
     overview,
@@ -97,12 +103,23 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
   const title = sheet === "profile" ? "Профиль" : "Уведомления";
   return (
     <>
-      {controls()}
+      {sidebarIdentity ? (
+        <button
+          type="button"
+          className="personal-account__profile"
+          aria-label={locale === "ru" ? "Профиль" : "Profile"}
+          aria-haspopup="dialog"
+          aria-expanded={sheet === "profile" && open}
+          onClick={() => toggle("profile")}
+        >
+          {sidebarIdentity}
+        </button>
+      ) : controls()}
       {sheet && (
-        <SidePanelPlacementProvider value="bottom">
+        <SidePanelPlacementProvider value={sidebarIdentity ? "side" : "bottom"}>
           <SidePanel
             title={title}
-            placement="bottom"
+            placement={sidebarIdentity ? "side" : "bottom"}
             open={open}
             headerActions={
               sheet === "notifications" ? (
@@ -110,14 +127,14 @@ export function AccountMenu({ closeRequest = 0 }: { closeRequest?: number }) {
               ) : undefined
             }
             onClose={close}
-            chrome={
+            chrome={!sidebarIdentity && (
               <header className="mobile-app-bar account-sheet-bar">
                 <span className="account-sheet-context">
                   {pageTitle === title ? "" : pageTitle}
                 </span>
                 {controls(true)}
               </header>
-            }
+            )}
           >
             {sheet === "notifications" ? (
               <NotificationList onOpen={close} />

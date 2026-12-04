@@ -11,10 +11,29 @@
 }
 .personal-account {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
   padding-inline: 0;
+}
+.personal-account__profile {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.personal-account__profile:hover,
+.personal-account__profile:focus-visible {
+  background: var(--ui-surface-hover, #f1f3f5);
 }
 .personal-account__identity {
   display: grid;

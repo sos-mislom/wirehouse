@@ -186,7 +186,7 @@ export function WorkspaceRouter() {
           {activeWorkspaceSection === "service" && (
             <span id="personal-service-header-actions" />
           )}
-          <AccountMenu closeRequest={accountCloseRequest} />
+          {compactPanels && <AccountMenu closeRequest={accountCloseRequest} />}
         </header>
         <aside id="workspace-navigation" className="sidebar">
           <div className="sidebar-brand">
@@ -230,14 +230,21 @@ export function WorkspaceRouter() {
           </nav>
 
           <div className="sidebar-footer personal-account">
-            <RoleAvatar role={session.user.role} size={32} />
-            <div className="personal-account__identity">
-              <strong>{session.user.fullName}</strong>
-              <small>
-                {t.roles[session.user.role]} ·{" "}
-                {selectedProperty?.name ?? productBrand.name}
-              </small>
-            </div>
+            <AccountMenu
+              closeRequest={accountCloseRequest}
+              sidebarIdentity={
+                <>
+                  <RoleAvatar role={session.user.role} size={32} />
+                  <span className="personal-account__identity">
+                    <strong>{session.user.fullName}</strong>
+                    <small>
+                      {t.roles[session.user.role]} ·{" "}
+                      {selectedProperty?.name ?? productBrand.name}
+                    </small>
+                  </span>
+                </>
+              }
+            />
             <IconButton label={t.topbar.logout} onClick={handleLogout}>
               <NavigationIcon name="logout" />
             </IconButton>
