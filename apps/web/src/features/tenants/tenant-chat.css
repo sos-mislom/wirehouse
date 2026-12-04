@@ -59,9 +59,10 @@
 }
 .tenant-chat .personal-chat-list .status-pill {
   max-width: 104px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  justify-content: flex-start;
   font-size: 12px;
 }
 .tenant-chat .personal-chat-heading {

@@ -7,20 +7,31 @@
 .ui-workspace-tabs-mobile > .ui-workspace-tabs {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, auto);
   flex: 1;
-  gap: 0 8px;
+  gap: 0 4px;
   overflow: visible;
   border-bottom: 0;
 }
 .ui-workspace-tabs-mobile .ui-workspace-tab {
   min-width: 0;
-  padding-inline: 4px;
+  padding: 6px 4px;
+  line-height: 1.25;
 }
 .ui-workspace-tabs-mobile .ui-workspace-tab__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+@media (max-width: 360px) {
+  .ui-workspace-tabs-mobile > .ui-workspace-tabs {
+    column-gap: 2px;
+  }
+  .ui-workspace-tabs-mobile .ui-workspace-tab {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
 }
 .ui-workspace-tab--more > svg {
   flex: 0 0 16px;
