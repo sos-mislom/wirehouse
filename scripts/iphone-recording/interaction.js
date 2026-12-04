@@ -15,7 +15,7 @@
       sessionStorage.setItem('presentation-opened','1');location.reload();return;
     }
     stage='dashboard';
-    const row=await until(()=>Array.from(document.querySelectorAll('.dashboard-ticket-list button')).find(e=>e.textContent.includes('Освещение в зоне погрузки')));
+    const row=await until(()=>Array.from(document.querySelectorAll('.dashboard-ticket-list strong')).find(e=>e.textContent.includes('Освещение в зоне погрузки')));
     await document.fonts.ready;await event('ready');
     await until(async()=>await event('go')==='go');await event('dashboard');await sleep(3400);
     row.scrollIntoView({block:'nearest',behavior:'smooth'});await sleep(900);row.click();

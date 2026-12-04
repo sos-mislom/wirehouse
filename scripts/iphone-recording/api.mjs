@@ -45,11 +45,11 @@ const server=https.createServer({key:fs.readFileSync(sandbox+'/tls.key'),cert:fs
   }
   res.writeHead(404).end();return;
  }
- const next=http.request(new URL(req.url,api.base),{method:req.method,headers:req.headers},out=>{res.writeHead(out.statusCode,out.headers);out.pipe(res)});
+ const next=http.request(new URL(req.url,api.base),{method:req.method,headers:{...req.headers,'x-forwarded-proto':'https'}},out=>{res.writeHead(out.statusCode,out.headers);out.pipe(res)});
  next.on('error',()=>res.writeHead(502).end());req.pipe(next);
 });
 server.on('upgrade',(req,socket,head)=>{
- const upstream=net.connect(Number(target.port),'127.0.0.1',()=>{upstream.write([req.method+' '+req.url+' HTTP/1.1',...Object.entries(req.headers).map(([k,v])=>k+': '+v),'',''].join('\r\n'));if(head.length)upstream.write(head);socket.pipe(upstream);upstream.pipe(socket)});
+ const upstream=net.connect(Number(target.port),'127.0.0.1',()=>{upstream.write([req.method+' '+req.url+' HTTP/1.1',...Object.entries({...req.headers,'x-forwarded-proto':'https'}).map(([k,v])=>k+': '+v),'',''].join('\r\n'));if(head.length)upstream.write(head);socket.pipe(upstream);upstream.pipe(socket)});
  upstream.on('error',()=>socket.destroy());socket.on('error',()=>upstream.destroy());socket.on('close',()=>upstream.destroy());
 });
 server.listen(9443,'127.0.0.1',()=>fs.writeFileSync(sandbox+'/backend-ready','ok'));

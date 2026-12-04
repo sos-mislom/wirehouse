@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   record:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       VITE_WAREHOUSE_API_BASE_URL: https://127.0.0.1:9443
