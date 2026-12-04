@@ -94,6 +94,26 @@
 }
 
 @media (max-width: 760px) {
+  .operations-page .filter-bar--primary-action .filter-bar-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+  }
+  .operations-page .filter-bar--primary-action .filter-bar-controls {
+    display: contents;
+  }
+  .operations-page .filter-bar--primary-action .filter-bar-controls > .filter-search {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .operations-page .filter-bar--primary-action .filter-bar-controls > .ui-icon-button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .operations-page .filter-bar--primary-action .filter-bar-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
   .operations-page .workspace-toolbar-row > .ui-control {
     flex: 1 1 128px;
     min-width: 0;
