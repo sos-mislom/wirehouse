@@ -21,6 +21,7 @@ import {
   useResource,
 } from "./shared";
 import { TicketWorkTerms } from "./TicketWorkTerms";
+import { TicketRequirementsEditor } from "./TicketRequirementsEditor";
 import { TicketWorkPhotos } from "./TicketWorkPhotos";
 import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
 import { sessionIdentity } from "../../platform/session-identity";
@@ -73,6 +74,7 @@ export function useTicketWorkflowModel(ticketId: string) {
     accountNumber?: string | null;
     contacts: WorkContact[];
     capabilities: {
+      planWork: boolean;
       approve: boolean;
       accept: boolean;
       execute: boolean;
@@ -88,6 +90,7 @@ export function useTicketWorkflowModel(ticketId: string) {
     contacts: [],
     decisions: [],
     capabilities: {
+      planWork: false,
       approve: false,
       accept: false,
       execute: false,
@@ -202,11 +205,13 @@ export function TicketWorkflowView({
   section,
   workFooter,
   workDescription,
+  onOpenDiscussion,
 }: {
   model: WorkflowModel;
   section: TicketWorkflowSection;
   workFooter?: ReactNode;
   workDescription?: ReactNode;
+  onOpenDiscussion?: () => void;
 }) {
   const {
     ticketId,
@@ -231,6 +236,46 @@ export function TicketWorkflowView({
   } = model;
   const shows = (value: TicketWorkflowSection) =>
     section === "all" || section === value;
+  const awaitingReview = w?.state === "awaiting_acceptance";
+  const waitingForReviewer = awaitingReview && !review && user.role === "tenant";
+  const reasonForm = reasonAction ? (
+    <form
+      className="form-grid"
+      onSubmit={(e) => {
+        e.preventDefault();
+        execute(
+          reasonAction,
+          String(new FormData(e.currentTarget).get("reason")),
+        );
+      }}
+    >
+      <label>
+        Причина
+        <Textarea name="reason" required maxLength={10000} />
+      </label>
+      <div className="mvp-actions">
+        <Button
+          variant="primary"
+          type="submit"
+          busy={resource.busy}
+        >
+          {reasonAction === "refuse"
+            ? "Подтвердить отказ"
+            : reasonAction === "return"
+              ? "Вернуть в работу"
+              : reasonAction === "pause"
+                ? "Приостановить работу"
+                : "Отклонить стоимость"}
+        </Button>
+        <IconButton
+          label="Отмена"
+          onClick={() => setReasonAction("")}
+        >
+          <ActionIcon name="close" />
+        </IconButton>
+      </div>
+    </form>
+  ) : null;
   return (
     <section className="ticket-workflow">
       <Feedback error={resource.error} notice={resource.notice} />
@@ -242,7 +287,9 @@ export function TicketWorkflowView({
             <>
               <div className="register-heading">
                 {!["registered", "assigned"].includes(w.state) && (
-                  <h3>{states[w.state]}</h3>
+                  <h3>{awaitingReview && review ? "Проверьте результат работы" :
+                    waitingForReviewer ? (w.reviewerName ? `Работу принимает ${w.reviewerName}` : "Работа ожидает проверки ответственным") :
+                    states[w.state]}</h3>
                 )}
                 {w.paid && (
                   <strong>
@@ -266,11 +313,25 @@ export function TicketWorkflowView({
                   </div>
                 )}
               </div>
+              {awaitingReview && review && (
+                <div className="mvp-actions ticket-execute-actions">
+                  <Button variant="primary" busy={resource.busy} onClick={() => execute("accept")}>
+                    Принять результат
+                  </Button>
+                  <Button disabled={resource.busy} onClick={() => setReasonAction("return")}>
+                    Вернуть с замечанием
+                  </Button>
+                </div>
+              )}
+              {awaitingReview && review && reasonAction === "return" && reasonForm}
+              {waitingForReviewer && onOpenDiscussion && (
+                <Button onClick={onOpenDiscussion}>Написать замечание в чат</Button>
+              )}
               {w.pauseReason && <p>Причина паузы: {w.pauseReason}</p>}
               {w.teamId && (
                 <p>Служба: {w.teamName ?? "Назначена диспетчером"}</p>
               )}
-              {w.reviewerId && (
+              {w.reviewerId && !waitingForReviewer && (
                 <p>Принимающий: {w.reviewerName ?? "Назначен диспетчером"}</p>
               )}
               <dl className="business-stats ticket-work-summary">
@@ -388,23 +449,6 @@ export function TicketWorkflowView({
                     Продолжить работу
                   </Button>
                 )}
-                {w.state === "awaiting_acceptance" && review && (
-                  <>
-                    <Button
-                      variant="primary"
-                      busy={resource.busy}
-                      onClick={() => execute("accept")}
-                    >
-                      Принять результат
-                    </Button>
-                    <IconButton
-                      label="Вернуть с замечанием"
-                      onClick={() => setReasonAction("return")}
-                    >
-                      <ActionIcon name="back" />
-                    </IconButton>
-                  </>
-                )}
                 {w.state === "accepted" && worker && (
                   <Button
                     variant="primary"
@@ -420,44 +464,7 @@ export function TicketWorkflowView({
                   Управляющему нужно выбрать ЛС в условиях работы.
                 </p>
               )}
-              {reasonAction && (
-                <form
-                  className="form-grid"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    execute(
-                      reasonAction,
-                      String(new FormData(e.currentTarget).get("reason")),
-                    );
-                  }}
-                >
-                  <label>
-                    Причина
-                    <Textarea name="reason" required maxLength={10000} />
-                  </label>
-                  <div className="mvp-actions">
-                    <Button
-                      variant="primary"
-                      type="submit"
-                      busy={resource.busy}
-                    >
-                      {reasonAction === "refuse"
-                        ? "Подтвердить отказ"
-                        : reasonAction === "return"
-                          ? "Вернуть в работу"
-                          : reasonAction === "pause"
-                            ? "Приостановить работу"
-                            : "Отклонить стоимость"}
-                    </Button>
-                    <IconButton
-                      label="Отмена"
-                      onClick={() => setReasonAction("")}
-                    >
-                      <ActionIcon name="close" />
-                    </IconButton>
-                  </div>
-                </form>
-              )}
+              {reasonAction !== "return" && reasonForm}
             </>
           )}
           {shows("photos") && (
@@ -521,6 +528,16 @@ export function TicketWorkflowView({
               <Feedback
                 error={resource.data.capabilities.terms ? accounts.error : ""}
               />
+              {resource.data.capabilities.planWork && ticket && (
+                <TicketRequirementsEditor ticket={ticket} workflow={w} busy={resource.busy}
+                  onSave={body => resource.run(async () => {
+                    try {
+                      await apiRequest(`/api/tickets/${ticketId}`, { token, method: "PUT", body });
+                    } finally {
+                      await Promise.all([resource.load(), refreshWorkspace(ticketId)]);
+                    }
+                  }, "План работы сохранён")} />
+              )}
               {resource.data.capabilities.terms &&
                 [
                   "registered",
@@ -532,6 +549,7 @@ export function TicketWorkflowView({
                     <TicketWorkTerms
                       key={`${ticketId}:${termsRevision}`}
                       workflow={w}
+                      showPhotos={!resource.data.capabilities.planWork}
                       leaseId={ticket?.leaseId}
                       accounts={accounts.data}
                       busy={resource.busy}

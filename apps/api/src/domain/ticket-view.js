@@ -5,6 +5,7 @@ import { workPaymentFor, canConfirmWorkPayment } from "./work-payment.js";
 import { ticketExecutionFor, ticketContactsFor } from "./ticket-details.js";
 import {ticketSlaView} from "./ticket-sla.js";
 import { ticketRoutingOptions } from "./ticket-routing.js";
+import { canPlanTicketWork } from "./ticket-work-requirements.js";
 export function presentTicket(db, actor, ticket, linkedAccountId) {
   const financialAccess = contextCan(
     db,
@@ -58,6 +59,7 @@ export function workflowView(db, actor, id) {
     execution: ticketExecutionFor(db, id),
     contacts: ticketContactsFor(db, actor, ticket, w),
     capabilities: {
+      planWork: canPlanTicketWork(db, actor, ticket, w),
       approve,
       accept: canReviewRoutedTicket(db, actor, ticket, w),
       execute:

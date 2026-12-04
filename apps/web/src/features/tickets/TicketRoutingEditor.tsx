@@ -3,6 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { TicketRoutingOptions } from "../../../../../packages/contracts/src/ticket-routing";
 import type { TicketWorkflow } from "../../../../../packages/contracts/src/business-workflows";
 import type { Ticket } from "../../shared/types";
+import { isOpenTicket } from "../../../../../packages/contracts/src/domain.js";
+import { copy, ticketPriorityOptions } from "../../projectData";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { apiRequest } from "../../api/client";
 import { Button, Input, Select } from "../../ui";
@@ -35,6 +37,7 @@ export function TicketRoutingEditor({
   const { session, locale } = useWorkspace();
   const initial = () => ({
     typeId: ticket.ticketTypeId ?? "",
+    priority: ticket.priority,
     teamId: workflow?.teamId ?? "",
     reviewerId: workflow?.reviewerId ?? "",
     assigneeId: ticket.assignedTo ?? "",
@@ -83,6 +86,7 @@ export function TicketRoutingEditor({
     setNotice("");
     try {
       const body: Record<string, unknown> = { updatedAt: baseVersion };
+      if (draft.priority !== ticket.priority) body.priority = draft.priority;
       if (reclassified && selected)
         Object.assign(body, {
           ticketTypeId: selected.id,
@@ -170,6 +174,16 @@ export function TicketRoutingEditor({
           ))}
         </Select>
       </label>
+      {isOpenTicket(ticket.status) && (
+        <label>
+          <span>{copy[locale].fields.priority}</span>
+          <Select value={draft.priority} disabled={saving} onChange={(event) => change({ priority: event.target.value })}>
+            {ticketPriorityOptions.map(priority => (
+              <option key={priority} value={priority}>{copy[locale].ticketPriorities[priority]}</option>
+            ))}
+          </Select>
+        </label>
+      )}
       <label>
         <span>{ru ? "Служба" : "Service team"}</span>
         <Select
@@ -222,7 +236,7 @@ export function TicketRoutingEditor({
             )}
           {options.reviewers.map((row) => (
             <option key={row.id} value={row.id}>
-              {row.fullName}
+              {row.fullName}{row.isRequester && (ru ? " · заявитель" : " · requester")}
             </option>
           ))}
         </Select>

@@ -60,10 +60,10 @@ export function TicketOperationsBlock({
         <strong>
           {ticket.slaDueAt ? formatDateTime(ticket.slaDueAt, locale) : "—"}
         </strong>
-        <small>
+        {ticket.checklistItems.length > 0 && <small>
           {completedCount}/{ticket.checklistItems.length}{" "}
           {locale === "ru" ? "пунктов" : "items"}
-        </small>
+        </small>}
       </div>
       <ul className="checklist">
         {ticket.checklistItems.map((item) => {

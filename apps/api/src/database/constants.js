@@ -194,13 +194,7 @@ export const checklistTemplatesByCategory = {
     "Тестовый подъем/опускание",
     "Фото результата",
   ],
-  electrical: [
-    "Обесточить участок",
-    "Проверить щит/автомат",
-    "Устранить неисправность",
-    "Проверить нагрузку",
-    "Фото результата",
-  ],
+  electrical: [],
   plumbing: [
     "Локализовать течь/засор",
     "Перекрыть участок при необходимости",
@@ -289,9 +283,9 @@ export const addMonths = (date, offset) =>
 export const formatPeriod = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
-export const buildChecklistItems = (category) =>
+export const buildChecklistItems = (category, labels) =>
   (
-    checklistTemplatesByCategory[category] ?? checklistTemplatesByCategory.other
+    labels ?? checklistTemplatesByCategory[category] ?? checklistTemplatesByCategory.other
   ).map((label) => ({
     id: createId(),
     label,

@@ -115,16 +115,13 @@ export function createDomainUtilsService({}) {
   const compareByDateDesc = (left, right) =>
     new Date(right).getTime() - new Date(left).getTime();
 
-  const compareNotifications = (left, right) => {
-    const toneDelta =
-      (notificationToneWeights[right.tone] ?? 0) -
-      (notificationToneWeights[left.tone] ?? 0);
-    if (toneDelta !== 0) {
-      return toneDelta;
-    }
-
-    return compareByDateDesc(left.createdAt, right.createdAt);
+  const notificationTime = (item) => {
+    const timestamp = Date.parse(item.createdAt);
+    return Number.isFinite(timestamp) ? timestamp : -Infinity;
   };
+  const compareNotifications = (left, right) =>
+    notificationTime(right) - notificationTime(left) ||
+    String(left.id).localeCompare(String(right.id));
   return {
     validateRequired,
     activeLeaseStages,

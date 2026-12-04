@@ -196,3 +196,20 @@ test("Parent/repeat links are reciprocal, scoped, optimistic and cannot form cyc
     (e) => e.status === 403,
   );
 });
+
+test("Priority keeps a negotiated completion date and an already completed reaction", (t) => {
+  const f = prepared(t);
+  synchronizeTicketSla(f.db, f.row, f.workflow, {
+    actor: f.manager, action: "acknowledge", at: "2026-11-29T10:12:00Z"
+  });
+  const due = "2026-12-01T10:00:00.000Z";
+  const update = changes => f.db.updateTicket(f.row.id, { updatedAt:f.row.updated_at, updatedBy:f.manager.id, ...changes });
+  update({slaDueAt: due, reason:"Согласованный срок"});
+  const before = ticketSlaView(f.db, f.row);
+  update({priority:"urgent"});
+  const after = ticketSlaView(f.db, f.row);
+  assert.deepEqual(after.reaction, before.reaction);
+  assert.equal(after.completion.dueAt, due);
+  f.row.status = "closed";
+  assert.throws(() => update({priority:"low"}), {code:"TICKET_PRIORITY_LOCKED"});
+});

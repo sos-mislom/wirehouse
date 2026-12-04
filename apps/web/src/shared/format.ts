@@ -150,7 +150,7 @@ export const getSlaState = (ticket: Ticket | null, locale: Locale) => {
   const value = slaState(ticket);
   if (value.state === "none") return { tone: "info", label: "Срок не задан" };
   if (value.state === "finished")
-    return { tone: "success", label: "Завершена · отсчёт остановлен" };
+    return { tone: "success", label: locale === "ru" ? "Отсчёт срока выполнения остановлен" : "Work timer stopped" };
   const duration =
     value.hours > 24
       ? `${new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US", {

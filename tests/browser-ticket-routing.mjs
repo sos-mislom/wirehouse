@@ -235,6 +235,7 @@ test(
       await page
         .getByRole("combobox", { name: "Тип заявки", exact: true })
         .selectOption(type.id);
+      await page.getByRole("combobox", { name: "Приоритет", exact: true }).selectOption("urgent");
       await page
         .getByRole("combobox", { name: "Служба", exact: true })
         .selectOption(f.otherTeam.id);
@@ -331,6 +332,9 @@ test(
             row.channel === "in_app",
         ),
       );
+      check("Dispatcher classification persisted in the same assignment",
+        actual.priority === "urgent" && history.some(event =>
+          event.type === "priority_changed" && event.created_by === f.manager.id));
       assert.ok(submitted?.key);
       const replay = await call(
         route,

@@ -39,6 +39,20 @@ export function defaultSlaPolicy() {
 // Public deterministic identity only. MD5 here is not a credential or grant.
 export const defaultTicketTypeId = (propertyId, category) =>
   `ticket-type-${crypto.createHash("md5").update(`${propertyId}:${category}`).digest("hex")}`;
+
+// Older installations already materialized the built-in electrical type. Apply
+// the new default to fresh work only; a saved administrator policy wins.
+const legacyElectricalSteps = ["Обесточить участок", "Проверить щит/автомат",
+  "Устранить неисправность", "Проверить нагрузку", "Фото результата"];
+function effectiveTicketType(row) {
+  if (row.baseCategory === "electrical" && row.isDefault && row.version === 1 &&
+      row.id === defaultTicketTypeId(row.propertyId, "electrical") &&
+      row.requireBeforePhoto && row.requireAfterPhoto &&
+      JSON.stringify(row.checklist) === JSON.stringify(legacyElectricalSteps))
+    return { ...row, requireBeforePhoto: false, requireAfterPhoto: false, checklist: [] };
+  return row;
+}
+
 function defaultTicketTypes(db, propertyId) {
   const property = requiredRecord(db, "properties", propertyId);
   const rows = [];
@@ -59,8 +73,8 @@ function defaultTicketTypes(db, propertyId) {
       teamId: rule?.teamId ?? null,
       reviewerId: rule?.reviewerId ?? null,
       paid: false,
-      requireBeforePhoto: !["billing", "other"].includes(category),
-      requireAfterPhoto: !["billing", "other"].includes(category),
+      requireBeforePhoto: !["billing", "other", "electrical"].includes(category),
+      requireAfterPhoto: !["billing", "other", "electrical"].includes(category),
       requireInitialPhoto: false,
       requiredFields: [],
       checklist: [...(checklistTemplatesByCategory[category] ?? [])],
@@ -110,7 +124,8 @@ export function ticketCatalogFor(
       );
       return existing.length ? existing : defaultTicketTypes(db, property.id);
     })
-    .filter((row) => all || row.active);
+    .filter((row) => all || row.active)
+    .map(effectiveTicketType);
 }
 function saveTicketTypeWithin(db, actor, id, input) {
   if (!["admin", "manager"].includes(actor.role))
@@ -329,7 +344,7 @@ export function resolveNewTicketType(db, payload, options = {}) {
     );
   const customFields = validateTicketTypeValues(type, payload, options);
   const { active, isDefault, createdAt, updatedAt, ...snapshot } =
-    structuredClone(type);
+    structuredClone(effectiveTicketType(type));
   return { typeId: type.id, snapshot, customFields };
 }
 export function synchronizeTicketTypeDispatch(db, rule) {
@@ -337,6 +352,7 @@ export function synchronizeTicketTypeDispatch(db, rule) {
     (row) => row.baseCategory === rule.category && row.isDefault && row.active,
   );
   if (!type) return;
+  Object.assign(type, effectiveTicketType(type));
   type.teamId = rule.active ? rule.teamId : null;
   type.reviewerId = rule.active ? rule.reviewerId : null;
   type.version++;

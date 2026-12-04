@@ -160,7 +160,7 @@ export const ticketCreate = z.strictObject({
   tenantId: optionalId,
   assignedTo: optionalId,
   category,
-  priority: z.enum(["low", "medium", "high", "urgent"]),
+  priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
   status: status.optional(),
   sourceChannel: source.optional(),
   title: name,
@@ -178,7 +178,16 @@ export const ticketUpdate = ticketCreate.omit({initialComment:true,initialPhotos
   reason: text.optional(),
   reopenReason: text.optional(),
   resetChecklist: z.boolean().optional(),
-});
+  workRequirements: z.strictObject({
+    workflowUpdatedAt: timestamp,
+    requireBeforePhoto: z.boolean(),
+    requireAfterPhoto: z.boolean(),
+    items: z.array(z.strictObject({ id: id.nullable(), label: name })).max(100),
+  }).optional(),
+}).refine(value => !value.workRequirements || (
+  Boolean(value.updatedAt && value.reason) &&
+  Object.keys(value).every(key => ["workRequirements", "updatedAt", "reason"].includes(key))
+), "Для изменения плана укажите причину и версию заявки");
 export const userCreate = z.strictObject({
   fullName: name,
   email,

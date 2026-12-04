@@ -22,7 +22,7 @@ export function createTicketWorkflow(db, ticket) {
   const policy = ticket.ticket_type_snapshot;
   const paid = Boolean(service?.paid || policy?.paid),
     technical =
-      !["billing", "lease", "other"].includes(ticket.category) &&
+      !["billing", "lease", "other", "electrical"].includes(ticket.category) &&
       !ticket.maintenance_plan_id;
   const row = {
     teamId: null,
@@ -127,6 +127,9 @@ export function saveTerms(db, actor, ticketId, body) {
   version(w, body.updatedAt);
   requireContext(db, actor, "services.write", "tickets", ticketId);
   requireContext(db, actor, "finance.read", "tickets", ticketId);
+  if (ticket.maintenance_plan_id && (w.requireBeforePhoto && !body.requireBeforePhoto ||
+      w.requireAfterPhoto && !body.requireAfterPhoto))
+    throw businessError("Требования к фотографиям ППР определяет регламент", 409);
   if (
     !["registered", "assigned", "awaiting_approval", "rejected"].includes(
       w.state,

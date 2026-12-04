@@ -173,3 +173,63 @@ test(
     );
   },
 );
+
+test("Tenants submit with a standard priority; dispatchers reclassify only within scope", { timeout: 120000 }, async (t) => {
+  if (!process.env.TEST_POSTGRES_URL) return t.skip("TEST_POSTGRES_URL is required");
+  const f = fixture();
+  t.after(f.cleanup);
+  const tenant = f.db.getTenantPortalUser(f.tenant.id);
+  const { call, pg } = await startBusinessHttp(t, f);
+  const create = (user, fields) => call("/api/tickets", user, "POST", {
+    unitId: f.unit.id, leaseId: f.lease.id, category: "other",
+    title: "Ремонт освещения", description: "Заменить лампу", ...fields
+  });
+  const result = await create(tenant, {});
+  assert.equal(result.status, 201, JSON.stringify(result.body));
+  const ticket = result.body.item;
+  assert.equal(ticket.priority, "medium");
+  const oldClient = await create(tenant, { priority: "urgent" });
+  assert.equal(oldClient.status, 201, JSON.stringify(oldClient.body));
+  assert.equal(oldClient.body.item.priority, "medium");
+  const earlyDeadline = await create(tenant, {slaHours: 1});
+  assert.equal(earlyDeadline.status, 400);
+  assert.equal(earlyDeadline.body.code, "TICKET_DEADLINE_POLICY");
+  assert.equal(oldClient.body.item.slaHours, ticket.slaHours);
+  const staff = await create(f.manager, { priority: "low" });
+  assert.equal(staff.status, 201, JSON.stringify(staff.body));
+  assert.equal(staff.body.item.priority, "low");
+  const route = "/api/tickets/" + ticket.id;
+  const classify = { priority: "urgent", updatedAt: ticket.updatedAt };
+  for (const actor of [tenant, f.worker]) {
+    const attempt = await call(route, actor, "PUT", classify);
+    assert.ok([403, 404].includes(attempt.status), JSON.stringify(attempt.body));
+  }
+  const other = await create(tenant, {unitId:f.otherUnit.id, leaseId:f.otherLease.id});
+  assert.equal(other.status, 201, JSON.stringify(other.body));
+  const foreign = await call("/api/tickets/" + other.body.item.id, f.manager, "PUT", {
+    priority: "high", updatedAt: other.body.item.updatedAt,
+  });
+  assert.ok([403,404].includes(foreign.status), JSON.stringify(foreign.body));
+  const updated = await call(route, f.manager, "PUT", classify, "priority-classification-1");
+  assert.equal(updated.status, 200, JSON.stringify(updated.body));
+  assert.equal(updated.body.item.priority, "urgent");
+  assert.notEqual(updated.body.item.updatedAt, ticket.updatedAt);
+  const stale = await call(route, f.manager, "PUT", { ...classify, priority: "low" });
+  assert.equal(stale.status, 409);
+  const replay = await call(route, f.manager, "PUT", classify, "priority-classification-1");
+  assert.equal(replay.replayed, "true");
+  const state = await pg.readState();
+  const stored = state.tickets.find(row => row.id === ticket.id);
+  const policy = stored.ticket_type_snapshot.sla;
+  const track = state.ticket_sla_tracks.find(row => row.ticketId === ticket.id);
+  const deadline = minutes => new Date(Date.parse(stored.created_at) + minutes * 60000).toISOString();
+  assert.equal(track.reactionBaseDueAt, deadline(policy.reactionMinutes.urgent));
+  assert.equal(track.completionBaseDueAt, deadline(policy.completionMinutes.urgent));
+  const history = state.ticket_history.filter(row => row.ticket_id === ticket.id);
+  assert.deepEqual(history.filter(row => row.type === "priority_changed").map(row => row.created_by), [f.manager.id]);
+  assert.equal(history.filter(row => row.type === "sla_recalculated").length, 1);
+  const events = state.notification_events.filter(row => row.entity_id === ticket.id && row.type === "ticket_updated");
+  assert.equal(events.length, 1);
+  assert.match(events[0].message, /приоритет/);
+  assert.ok(state.notification_deliveries.some(row => row.notification_id === events[0].id && row.recipient_user_id === tenant.id));
+});

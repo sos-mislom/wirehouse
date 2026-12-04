@@ -3472,11 +3472,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments\\/([a-zA-Z0-9-]+)$",
-            "line": 409
+            "line": 413
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -3576,11 +3576,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments\\/([a-zA-Z0-9-]+)$",
-            "line": 409
+            "line": 413
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -3679,11 +3679,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments\\/([a-zA-Z0-9-]+)$",
-            "line": 409
+            "line": 413
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -3785,11 +3785,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments\\/([a-zA-Z0-9-]+)$",
-            "line": 409
+            "line": 413
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -9739,7 +9739,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "literal",
             "value": "/api/chat/comments"
@@ -9845,7 +9845,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "literal",
             "value": "/api/chat/comments"
@@ -14835,7 +14835,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "literal",
             "value": "/api/import-approvals"
@@ -14929,7 +14929,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "literal",
             "value": "/api/import-approvals"
@@ -15025,7 +15025,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "literal",
             "value": "/api/import-batches"
@@ -15119,7 +15119,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "literal",
             "value": "/api/import-batches"
@@ -15214,11 +15214,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-batches\\/([a-zA-Z0-9-]+)\\/audit-export$",
-            "line": 341
+            "line": 342
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -15308,11 +15308,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-batches\\/([a-zA-Z0-9-]+)\\/audit-export$",
-            "line": 341
+            "line": 342
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -15404,7 +15404,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-templates\\/([a-zA-Z0-9-]+)$",
@@ -15498,7 +15498,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-templates\\/([a-zA-Z0-9-]+)$",
@@ -22045,7 +22045,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "literal",
             "value": "/api/tickets"
@@ -22143,7 +22143,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "literal",
             "value": "/api/tickets"
@@ -22253,7 +22253,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "literal",
             "value": "/api/tickets"
@@ -22353,7 +22353,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "literal",
             "value": "/api/tickets"
@@ -22471,11 +22471,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)$",
-            "line": 566
+            "line": 570
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -22579,11 +22579,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)$",
-            "line": 566
+            "line": 570
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -22696,11 +22696,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)$",
-            "line": 566
+            "line": 570
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -22806,11 +22806,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)$",
-            "line": 566
+            "line": 570
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -22928,11 +22928,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments$",
-            "line": 318
+            "line": 322
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -23036,11 +23036,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments$",
-            "line": 318
+            "line": 322
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -23156,11 +23156,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments$",
-            "line": 318
+            "line": 322
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -23266,11 +23266,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/attachments$",
-            "line": 318
+            "line": 322
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -23388,11 +23388,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/comments$",
-            "line": 232
+            "line": 236
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -23497,11 +23497,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/comments$",
-            "line": 232
+            "line": 236
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -23618,11 +23618,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/comments$",
-            "line": 232
+            "line": 236
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -23729,11 +23729,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/comments$",
-            "line": 232
+            "line": 236
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -24042,11 +24042,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/history$",
-            "line": 499
+            "line": 503
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -24149,11 +24149,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/history$",
-            "line": 499
+            "line": 503
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -36576,7 +36576,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-approvals\\/([a-zA-Z0-9-]+)\\/approve$",
@@ -36667,7 +36667,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-approvals\\/([a-zA-Z0-9-]+)\\/approve$",
@@ -36760,7 +36760,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-approvals\\/([a-zA-Z0-9-]+)\\/reject$",
@@ -36851,7 +36851,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-approvals\\/([a-zA-Z0-9-]+)\\/reject$",
@@ -36944,11 +36944,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-batches\\/([a-zA-Z0-9-]+)\\/rollback$",
-            "line": 298
+            "line": 299
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -37035,11 +37035,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/import-batches\\/([a-zA-Z0-9-]+)\\/rollback$",
-            "line": 298
+            "line": 299
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -37134,7 +37134,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/imports\\/([a-zA-Z0-9-]+)$",
@@ -37244,7 +37244,7 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/imports.js",
-          "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0",
+          "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/imports\\/([a-zA-Z0-9-]+)$",
@@ -52423,11 +52423,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/checklist\\/([a-zA-Z0-9-]+)$",
-            "line": 522
+            "line": 526
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -52555,11 +52555,11 @@
         },
         "x-handler": {
           "file": "apps/api/src/routes/tickets.js",
-          "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db",
+          "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302",
           "evidence": {
             "kind": "regex",
             "value": "^\\/api\\/tickets\\/([a-zA-Z0-9-]+)\\/checklist\\/([a-zA-Z0-9-]+)$",
-            "line": 522
+            "line": 526
           }
         },
         "x-authorization": "Live session plus current role ceiling, explicit permissions and record/context ACL. The handler's permission vocabulary is informational, not a list that all callers must satisfy simultaneously.",
@@ -54182,6 +54182,9 @@
       "ImportBatch": {
         "type": "object",
         "properties": {
+          "canAccessOperations": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -61099,7 +61102,6 @@
         "required": [
           "unitId",
           "category",
-          "priority",
           "title",
           "description"
         ],
@@ -63855,6 +63857,61 @@
           },
           "resetChecklist": {
             "type": "boolean"
+          },
+          "workRequirements": {
+            "type": "object",
+            "properties": {
+              "workflowUpdatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "requireBeforePhoto": {
+                "type": "boolean"
+              },
+              "requireAfterPhoto": {
+                "type": "boolean"
+              },
+              "items": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-zA-Z0-9-]+$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "workflowUpdatedAt",
+              "requireBeforePhoto",
+              "requireAfterPhoto",
+              "items"
+            ],
+            "additionalProperties": false
           }
         },
         "additionalProperties": false,
@@ -64503,6 +64560,9 @@
       "Overview": {
         "type": "object",
         "properties": {
+          "canImport": {
+            "type": "boolean"
+          },
           "totals": {
             "type": "object",
             "properties": {
@@ -67121,19 +67181,19 @@
       {
         "method": "GET",
         "path": "/api/tickets",
-        "line": 45,
+        "line": 47,
         "file": "apps/api/src/routes/tickets.js"
       },
       {
         "method": "POST",
         "path": "/api/tickets",
-        "line": 57,
+        "line": 59,
         "file": "apps/api/src/routes/tickets.js"
       },
       {
         "method": "GET",
         "path": "/api/chat/comments",
-        "line": 234,
+        "line": 238,
         "file": "apps/api/src/routes/tickets.js"
       },
       {
@@ -67254,7 +67314,7 @@
       },
       {
         "file": "apps/api/src/routes/imports.js",
-        "sha256": "d6a3fb180d0ae75eded17af4664b765063ec616f3422a8bbd19f6ba124a30fd0"
+        "sha256": "60cda7989503c7f45a2e103e59082a9fc6826f891fbc6b682b5eba51d2cdf220"
       },
       {
         "file": "apps/api/src/routes/indexed-search.js",
@@ -67318,7 +67378,7 @@
       },
       {
         "file": "apps/api/src/routes/tickets.js",
-        "sha256": "bd647dc7a601c86aabd181c13cad5a449b924f44c2ce895fcd38ba83683da2db"
+        "sha256": "4ab1b8f0e871d0baac68cb0e34ee99e34780879ba33434f8fe70fec6ea521302"
       },
       {
         "file": "apps/api/src/routes/units.js",
@@ -67446,7 +67506,7 @@
       },
       {
         "file": "packages/contracts/src/read-models.ts",
-        "sha256": "62e9cd4c00ac25b174f60e00fed8448ed66a1f36e0a49e0160ab2451964efb48"
+        "sha256": "7f40a3994eebc05b1a2afe59beedbfaa76909fae5056066dd3a18d8d4b10ace9"
       },
       {
         "file": "packages/contracts/src/realtime-schema.ts",
@@ -67466,7 +67526,7 @@
       },
       {
         "file": "packages/contracts/src/requests.ts",
-        "sha256": "d323f12a656f437a6ce0b9c400787a08b385c79b4d98a7f8c9af8de6ed14171f"
+        "sha256": "acc0f590c274edfba7eb2376bf0cb7f238342f454c2617cdea3bf85c9708edf8"
       },
       {
         "file": "packages/contracts/src/service-analytics.ts",
@@ -67474,7 +67534,7 @@
       },
       {
         "file": "packages/contracts/src/ticket-catalog.ts",
-        "sha256": "376cacbc995d0c84943c4fe930b7182924a64c56bb3646651c20ee1ea4e7f167"
+        "sha256": "0d4e06a7b7f736a2f94a787677ee068705303df2c4f916e6be27a69b70d1b42a"
       },
       {
         "file": "packages/contracts/src/ticket-oversight.ts",
@@ -67482,7 +67542,7 @@
       },
       {
         "file": "packages/contracts/src/ticket-routing.ts",
-        "sha256": "cd57ad1f1fe652bca33236166366d7a66e29be784b18f9a66976106ec0c54d17"
+        "sha256": "a7b8289ade963bfdd64ed150efe2820d2492f96b733e44173725c7294e3c87c4"
       },
       {
         "file": "packages/contracts/src/ticket-search.ts",

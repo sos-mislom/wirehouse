@@ -39,6 +39,7 @@ export function TicketCreateFields({
     setTicketPhotoPending,
     ticketUploadProgress,
   } = useWorkspace();
+  const dispatcher = ["admin", "manager"].includes(session.user.role);
   const propertyId =
     ticketUnits.find((unit) => unit.id === ticketForm.unitId)?.propertyId ?? "";
   const resource = useResource<{ items: TicketType[] }>(
@@ -193,7 +194,7 @@ export function TicketCreateFields({
         />
       </label>
       <div className="ticket-create-context">
-        {['admin','manager'].includes(session.user.role)&&<label><span>Источник обращения</span><Select aria-label='Источник обращения' name='sourceChannel' value={ticketForm.sourceChannel??'web'} onChange={change}>{ticketSources.map(source=><option key={source} value={source}>{ticketSourceLabels[source]}</option>)}</Select></label>}
+        {dispatcher && <label><span>Источник обращения</span><Select aria-label='Источник обращения' name='sourceChannel' value={ticketForm.sourceChannel??'web'} onChange={change}>{ticketSources.map(source=><option key={source} value={source}>{ticketSourceLabels[source]}</option>)}</Select></label>}
         <label>
           <span>{t.fields.unit}</span>
           <Select
@@ -209,7 +210,7 @@ export function TicketCreateFields({
             ))}
           </Select>
         </label>
-        <div className="split-grid">
+        <div className={dispatcher ? "split-grid" : undefined}>
           <label>
             <span>Тип обращения</span>
             <Select
@@ -228,7 +229,7 @@ export function TicketCreateFields({
               ))}
             </Select>
           </label>
-          <label>
+          {dispatcher && <label>
             <span>{t.fields.priority}</span>
             <Select
               name="priority"
@@ -242,7 +243,7 @@ export function TicketCreateFields({
                 </option>
               ))}
             </Select>
-          </label>
+          </label>}
         </div>
         <Feedback error={resource.error} />
         {(["equipmentId", "serviceId"] as const).map((key) => {
@@ -262,7 +263,7 @@ export function TicketCreateFields({
             <label key={key}>
               <span>
                 {key === "equipmentId" ? "Оборудование" : "Услуга"}
-                {required ? " *" : ""}
+                {required ? " *" : key === "serviceId" && session.user.role === "tenant" ? " (необязательно)" : ""}
               </span>
               <Select
                 required={required}

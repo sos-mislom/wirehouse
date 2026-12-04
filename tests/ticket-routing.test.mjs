@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { routingFixture } from "./ticket-routing-fixture.mjs";
 import { ticketRoutingOptions } from "../apps/api/src/domain/ticket-routing.js";
-import { workflowFor } from "../apps/api/src/domain/ticket-workflow.js";
+import { decideTicket, workflowFor } from "../apps/api/src/domain/ticket-workflow.js";
 import {
   ticketUpdate,
   ticketCreate,
@@ -172,4 +172,27 @@ test("Route overrides are update-only strict fields and cannot be injected into 
     false,
   );
   assert.equal(ticketCreate.safeParse({ dispatchTeamId: null }).success, false);
+});
+
+test("Dispatch can name the requesting tenant as reviewer for their own ticket", t => {
+  const f = routingFixture();
+  t.after(f.cleanup);
+  const tenant = f.db.getTenantPortalUser(f.tenant.id);
+  const options = ticket => ticketRoutingOptions(f.db, f.manager, ticket, workflowFor(f.db, ticket.id));
+  assert.ok(!options(f.db.getById("tickets", f.ticket.id)).reviewers.some(r => r.id === tenant.id));
+  const created = f.db.createTicket({
+    unitId: f.unit.id, tenantId: f.tenant.id, leaseId: f.lease.id, createdBy: tenant.id,
+    category: "other", priority: "medium", title: "Заменить лампу", description: "",
+  });
+  const ticket = f.db.getById("tickets", created.id);
+  assert.ok(options(ticket).reviewers.some(r => r.id === tenant.id && r.isRequester));
+  f.db.transaction(() => f.db.updateTicket(ticket.id, {
+    updatedAt: ticket.updated_at, updatedBy: f.manager.id, dispatchReviewerId: tenant.id,
+  }));
+  const workflow = workflowFor(f.db, ticket.id);
+  workflow.state = "awaiting_acceptance";
+  assert.throws(() => decideTicket(f.db, f.manager, ticket.id, { action: "accept", updatedAt: workflow.updatedAt }), e => e.status === 403 || e.statusCode === 403);
+  decideTicket(f.db, tenant, ticket.id, { action: "accept", updatedAt: workflow.updatedAt });
+  assert.equal(workflow.acceptanceBy, tenant.id);
+  assert.equal(workflow.state, "accepted");
 });

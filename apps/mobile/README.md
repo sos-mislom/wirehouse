@@ -80,6 +80,8 @@ npm run android:release       # .local/mobile/release/bytrix-<версия>.aab 
 
 `scripts/android-release.mjs` проверяет окружение (`scripts/check-release-env.mjs android`), записывает `keystore.properties` внутрь `.local/`, подключает подпись в `build.gradle` и собирает AAB (для магазинов) и APK (для прямой установки и RuStore). Ключ создается один раз (`keytool -genkeypair -v -keystore sklad-kontur.jks -alias sklad-kontur -keyalg RSA -keysize 4096 -validity 10000`) и хранится вне репозитория в нескольких местах: Android принимает обновление только с той же подписью, потерянный ключ означает новое приложение.
 
+**bytrix 0.5.13** (versionCode 513) обновляет регистрацию заявок, приёмку результата и список уведомлений. [Скачать APK 513](https://bytrix.ru/downloads/bytrix-0.5.13.apk).
+
 **bytrix 0.5.12** (versionCode 512) включает исправления календарных дат и обновления кабинетов работника и арендатора. Для обновления установленной версии необходима подпись тем же ключом. [Скачать APK 512](https://bytrix.ru/downloads/bytrix-0.5.12.apk).
 
 **bytrix 0.5.11** (`versionCode=511`) обновляет название и значок приложения. Пакет `ru.skladkontur.app` использует тот же HTTPS-сервер и проект Firebase, что и выпуск 510. Доступны роли арендатора, работника, менеджера и администратора. [Скачать APK 511](https://sklad-kontur.92.118.115.96.nip.io/downloads/bytrix-0.5.11.apk) · [Предыдущий выпуск 510](../../docs/RELEASE_NOTES_0.5.10_RU.md).

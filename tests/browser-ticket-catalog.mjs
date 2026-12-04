@@ -18,6 +18,7 @@ test(
       return t.skip("TEST_POSTGRES_URL is required");
     const f = fixture();
     t.after(f.cleanup);
+    const portal = f.db.getTenantPortalUser(f.tenant.id);
     const { base: api, call, pg, secret } = await startBusinessHttp(t, f);
     const dir = fs.mkdtempSync(path.resolve(".local/crm-browser-")),
       screens = path.join(dir, "screens");
@@ -27,9 +28,10 @@ test(
         { sub: f.manager.id, role: f.manager.role },
         secret,
       );
+    const tenantToken = createFixtureAccessToken({ sub: portal.id, role: portal.role }, secret);
     fs.writeFileSync(
       context,
-      `import React,{createContext,useContext,useState}from'react';import{copy}from'../../apps/web/src/projectData.ts';const Context=globalThis.__crmFixtureContext??(globalThis.__crmFixtureContext=createContext(null));export function FixtureProvider({children}){const[ticketForm,setTicketForm]=useState({unitId:${JSON.stringify(f.unit.id)},category:'other',priority:'medium',title:'',description:'',ticketTypeId:null,customFields:{},preferredVisit:null,initialComment:'',initialPhotos:[],equipmentId:null,serviceId:null}),[error,setError]=useState(''),[ticketPhotoPending,setTicketPhotoPending]=useState(false);return <Context.Provider value={{t:copy.ru,locale:'ru',session:{token:${JSON.stringify(managerToken)},user:{id:${JSON.stringify(f.manager.id)},role:'manager'}},overview:{properties:[{id:${JSON.stringify(f.property.id)},name:'Склад Север'}],team:[{id:${JSON.stringify(f.manager.id)},role:'manager',fullName:'Ирина Волкова'}]},ticketUnits:[{id:${JSON.stringify(f.unit.id)},number:'101',propertyId:${JSON.stringify(f.property.id)},propertyName:'Склад Север'}],ticketForm,setTicketForm,setError,ticketPhotoPending,setTicketPhotoPending,busyAction:'',operations:{equipment:[],services:[]}}}>{children}{error&&<p role="alert">{error}</p>}</Context.Provider>}export const useWorkspace=()=>useContext(Context);`,
+      `import React,{createContext,useContext,useState}from'react';import{copy}from'../../apps/web/src/projectData.ts';const Context=globalThis.__crmFixtureContext??(globalThis.__crmFixtureContext=createContext(null));export function FixtureProvider({children}){const[ticketForm,setTicketForm]=useState({unitId:${JSON.stringify(f.unit.id)},category:'other',priority:'medium',title:'',description:'',ticketTypeId:null,customFields:{},preferredVisit:null,initialComment:'',initialPhotos:[],equipmentId:null,serviceId:null}),[error,setError]=useState(''),[ticketPhotoPending,setTicketPhotoPending]=useState(false);return <Context.Provider value={{t:copy.ru,locale:'ru',session:new URLSearchParams(location.search).has('tenant')?{token:${JSON.stringify(tenantToken)},user:{id:${JSON.stringify(portal.id)},role:'tenant'}}:{token:${JSON.stringify(managerToken)},user:{id:${JSON.stringify(f.manager.id)},role:'manager'}},overview:{properties:[{id:${JSON.stringify(f.property.id)},name:'Склад Север'}],team:[{id:${JSON.stringify(f.manager.id)},role:'manager',fullName:'Ирина Волкова'}]},ticketUnits:[{id:${JSON.stringify(f.unit.id)},number:'101',propertyId:${JSON.stringify(f.property.id)},propertyName:'Склад Север'}],ticketForm,setTicketForm,setError,ticketPhotoPending,setTicketPhotoPending,busyAction:'',operations:{equipment:[],services:[{id:'one-service',name:'Осмотр',active:true,propertyId:${JSON.stringify(f.property.id)}}]}}}>{children}{error&&<p role="alert">{error}</p>}</Context.Provider>}export const useWorkspace=()=>useContext(Context);`,
     );
     fs.writeFileSync(
       path.join(dir, "index.html"),
@@ -37,7 +39,7 @@ test(
     );
     fs.writeFileSync(
       path.join(dir, "entry.jsx"),
-      `import React,{useState,useEffect}from'react';import{createRoot}from'react-dom/client';import{FixtureProvider,useWorkspace}from'./workspace.jsx';import{DispatchWorkspace}from'../../apps/web/src/features/business/DispatchWorkspace.tsx';import{TicketCreateFields}from'../../apps/web/src/features/tickets/TicketCreateFields.tsx';import{RealtimeProvider}from'../../apps/web/src/realtime/RealtimeContext.tsx';import{SidePanelPlacementProvider}from'../../apps/web/src/ui/SidePanel.tsx';import{Button}from'../../apps/web/src/ui/index.tsx';import{apiRequest}from'../../apps/web/src/api/client.ts';import'../../apps/web/src/styles.css';function Placement({children}){const[mobile,setMobile]=useState(innerWidth<=1080);useEffect(()=>{const q=matchMedia('(max-width:1080px)');const update=()=>setMobile(q.matches);q.addEventListener('change',update);return()=>q.removeEventListener('change',update)},[]);return<SidePanelPlacementProvider value={mobile?'bottom':'side'}>{children}</SidePanelPlacementProvider>}function View(){const[mode,setMode]=useState('settings'),[result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');const{session,ticketForm}=useWorkspace();return<main style={{padding:16,maxWidth:1100,margin:'auto'}}><nav><Button onClick={()=>setMode('settings')}>Настройки</Button><Button onClick={()=>setMode('create')}>Создание заявки</Button></nav>{mode==='settings'?<DispatchWorkspace/>:<form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{const r=await apiRequest('/api/tickets',{token:session.token,method:'POST',body:ticketForm});setResult(r.item)}catch(e){setError(e.message)}finally{setBusy(false)}}}><TicketCreateFields showChecklist/><Button busy={busy} type="submit">Создать заявку</Button></form>}{error&&<p role="alert">{error}</p>}{result&&<p role="status">Создано: {result.ticketTypeTitle} · {result.title}</p>}</main>}createRoot(document.getElementById('root')).render(<RealtimeProvider><FixtureProvider><Placement><View/></Placement></FixtureProvider></RealtimeProvider>);`,
+      `import React,{useState,useEffect}from'react';import{createRoot}from'react-dom/client';import{FixtureProvider,useWorkspace}from'./workspace.jsx';import{DispatchWorkspace}from'../../apps/web/src/features/business/DispatchWorkspace.tsx';import{TicketCreateFields}from'../../apps/web/src/features/tickets/TicketCreateFields.tsx';import{RealtimeProvider}from'../../apps/web/src/realtime/RealtimeContext.tsx';import{SidePanelPlacementProvider}from'../../apps/web/src/ui/SidePanel.tsx';import{Button}from'../../apps/web/src/ui/index.tsx';import{apiRequest}from'../../apps/web/src/api/client.ts';import'../../apps/web/src/styles.css';function Placement({children}){const[mobile,setMobile]=useState(innerWidth<=1080);useEffect(()=>{const q=matchMedia('(max-width:1080px)');const update=()=>setMobile(q.matches);q.addEventListener('change',update);return()=>q.removeEventListener('change',update)},[]);return<SidePanelPlacementProvider value={mobile?'bottom':'side'}>{children}</SidePanelPlacementProvider>}function View(){const[mode,setMode]=useState(location.search?'create':'settings'),[result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');const{session,ticketForm}=useWorkspace();return<main style={{padding:16,maxWidth:1100,margin:'auto'}}><nav><Button onClick={()=>setMode('settings')}>Настройки</Button><Button onClick={()=>setMode('create')}>Создание заявки</Button></nav>{mode==='settings'?<DispatchWorkspace/>:<form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{const r=await apiRequest('/api/tickets',{token:session.token,method:'POST',body:ticketForm});setResult(r.item)}catch(e){setError(e.message)}finally{setBusy(false)}}}><TicketCreateFields showChecklist/><Button busy={busy} type="submit">Создать заявку</Button></form>}{error&&<p role="alert">{error}</p>}{result&&<p role="status">Создано: {result.ticketTypeTitle} · {result.title}</p>}</main>}createRoot(document.getElementById('root')).render(<RealtimeProvider><FixtureProvider><Placement><View/></Placement></FixtureProvider></RealtimeProvider>);`,
     );
     await build({
       root: dir,
@@ -222,6 +224,13 @@ test(
       1,
     );
     assert.ok(ticket.preferred_visit.from);
+    assert.equal(await page.getByRole("combobox", {name:"Приоритет", exact:true}).isVisible(), true);
+    await page.goto(origin + "?tenant");
+    await page.getByLabel("Тип обращения", {exact:true}).selectOption({label:"Осмотр помещения"});
+    const service = page.getByRole("combobox", {name:"Услуга (необязательно)", exact:true});
+    await service.waitFor();
+    assert.equal(await service.evaluate(select => select.required), false);
+    assert.equal(await page.getByRole("combobox", {name:"Приоритет", exact:true}).count(), 0);
     assert.deepEqual(pageErrors, []);
     fs.writeFileSync(
       path.join(dir, "result.private.json"),

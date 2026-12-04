@@ -22,12 +22,14 @@ export function TicketWorkTerms({
   leaseId,
   accounts,
   busy,
+  showPhotos = true,
   onSave,
 }: {
   workflow: Workflow;
   leaseId?: string | null;
   accounts: AccountingWorkspace;
   busy: boolean;
+  showPhotos?: boolean;
   onSave: (body: TicketTermsInput) => void;
 }) {
   const [baseline, setBaseline] = useState(w);
@@ -123,7 +125,7 @@ export function TicketWorkTerms({
           добавить в разделе «Платежи».
         </p>
       )}
-      <fieldset className="work-photo-policy">
+      {showPhotos && <fieldset className="work-photo-policy">
         <legend>Обязательные фотографии</legend>
         <Checkbox
           name="before"
@@ -141,7 +143,7 @@ export function TicketWorkTerms({
         >
           После выполнения
         </Checkbox>
-      </fieldset>
+      </fieldset>}
       <div className="mvp-actions work-terms-actions">
         {stale && (
           <>

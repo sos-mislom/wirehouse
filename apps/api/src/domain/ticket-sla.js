@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { businessError } from "./accounting.js";
+import { ticketSlaHoursByPriority } from "../database/constants.js";
 import { contextCan } from "./context-access.js";
 
 const stamp = (value) => new Date(value ?? Date.now()).toISOString();
@@ -149,6 +150,30 @@ export function ticketSlaView(db, ticket, at = Date.now()) {
     pauseReason: active?.reason ?? null,
     pauses: structuredClone(row.pauses),
   };
+}
+
+// Reclassification uses the SLA captured when the ticket type was assigned.
+// Keep finished reaction clocks and individually negotiated completion deadlines.
+export function applyPrioritySla(db, current, next, automaticDeadline) {
+  const track = rowFor(db, current.id);
+  const created = millis(current.created_at);
+  const policy = next.ticket_type_snapshot?.sla;
+  if (track && !track.reactedAt && policy) {
+    track.reactionBaseDueAt = stamp(created + policy.reactionMinutes[next.priority] * 60000);
+  }
+  if (!automaticDeadline) return;
+  if (db.data.ticket_history.some(event => event.ticket_id === current.id && event.type === "sla_changed")) return;
+
+  const oldMinutes = current.ticket_type_snapshot?.sla.completionMinutes[current.priority]
+    ?? ticketSlaHoursByPriority[current.priority] * 60;
+  const oldBase = track?.completionBaseDueAt ?? current.sla_due_at;
+  if (oldBase && millis(oldBase) !== created + oldMinutes * 60000) return;
+
+  const minutes = policy?.completionMinutes[next.priority] ?? ticketSlaHoursByPriority[next.priority] * 60;
+  const deadline = stamp(created + minutes * 60000);
+  next.sla_hours = minutes / 60;
+  if (track) track.completionBaseDueAt = deadline;
+  next.sla_due_at = track ? dueAt(deadline, track, next.updated_at) : deadline;
 }
 
 export function changeTicketDeadline(

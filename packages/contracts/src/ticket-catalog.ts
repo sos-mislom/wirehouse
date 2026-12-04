@@ -19,6 +19,7 @@ export const legacyTicketCategories = [
   "other",
 ] as const;
 export const ticketBaseCategory = z.enum(legacyTicketCategories);
+export const defaultTicketPriority = "medium";
 export const ticketPriorities = ["urgent", "high", "medium", "low"] as const;
 const minutes = z.number().int().min(1).max(525600);
 export const ticketSlaPolicy = z.strictObject({

@@ -18,6 +18,16 @@ export const canDispatchTicket = (db, actor, ticket) =>
     ["admin", "manager"].includes(actor.role) &&
     contextCan(db, actor, "tickets.write", "tickets", ticket.id),
   );
+function canBeNamedReviewer(db, user, ticket) {
+  if (!user?.is_active || user.id === ticket.assigned_to) return false;
+  if (user.role === "tenant") {
+    return user.id === ticket.created_by &&
+      contextCan(db, user, "tickets.accept", "tickets", ticket.id);
+  }
+  return ["admin", "manager"].includes(user.role) &&
+    contextCan(db, user, "tickets.accept", "properties", ticket.property_id);
+}
+
 export function ticketRoutingOptions(db, actor, ticket, workflow) {
   if (!canDispatchTicket(db, actor, ticket)) return null;
   const onProperty = (user, permission) =>
@@ -31,12 +41,8 @@ export function ticketRoutingOptions(db, actor, ticket, workflow) {
       .filter((row) => row.active && row.propertyId === ticket.property_id)
       .map(({ id, name, memberIds }) => ({ id, name, memberIds })),
     reviewers: db.data.users
-      .filter(
-        (user) =>
-          ["admin", "manager"].includes(user.role) &&
-          onProperty(user, "tickets.accept"),
-      )
-      .map((user) => ({ id: user.id, fullName: user.full_name })),
+      .filter(user => canBeNamedReviewer(db, user, ticket))
+      .map(user => ({ id: user.id, fullName: user.full_name, isRequester: user.role === "tenant" })),
     assignees: db.data.users
       .filter(
         (user) => user.role === "worker" && onProperty(user, "tickets.write"),
@@ -122,27 +128,13 @@ export function applyTicketRouting(
   }
   if (workflow.reviewerId) {
     const reviewer = requiredRecord(db, "users", workflow.reviewerId);
-    if (
-      !reviewer.is_active ||
-      !["admin", "manager"].includes(reviewer.role) ||
-      !contextCan(
-        db,
-        reviewer,
-        "tickets.accept",
-        "properties",
-        next.property_id,
-      )
-    )
+    if (!canBeNamedReviewer(db, reviewer, next))
       throw businessError(
         "Принимающий недоступен на объекте заявки",
         409,
         "TICKET_REVIEWER_UNAVAILABLE",
       );
-    if (next.assigned_to === workflow.reviewerId)
-      throw businessError(
-        "Исполнитель и принимающий должны быть разными сотрудниками",
-        409,
-      );
+
   }
   if (!changed) return;
   workflow.updatedAt = nextVersionTime(workflow.updatedAt);

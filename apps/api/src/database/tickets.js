@@ -19,7 +19,16 @@ import {
   canReadCommentAudience,
   resolveCommentAudience,
 } from "../domain/comment-audience.js";
-import {initializeTicketSla,synchronizeTicketSla,changeTicketDeadline} from "../domain/ticket-sla.js";
+import { canDispatchTicket } from "../domain/ticket-routing.js";
+import { canPlanTicketWork } from "../domain/ticket-work-requirements.js";
+import { businessError } from "../domain/accounting.js";
+import { nextVersionTime } from "../domain/version-time.js";
+import {
+  initializeTicketSla,
+  synchronizeTicketSla,
+  changeTicketDeadline,
+  applyPrioritySla,
+} from "../domain/ticket-sla.js";
 import {
   addHours,
   buildChecklistItems,
@@ -134,15 +143,7 @@ export class TicketsDatabase extends LeasesDatabase {
       work_logs: [],
       checklist_items:
         payload.checklistItems ??
-        type.snapshot.checklist.map((label) => ({
-          id: createId(),
-          label,
-          required: true,
-          completed: false,
-          completed_at: null,
-          completed_by: null,
-          completed_by_name: null,
-        })),
+        buildChecklistItems(payload.category, type.snapshot.checklist),
       created_at: createdAt,
       updated_at: createdAt,
       resolved_at: null,
@@ -236,9 +237,9 @@ export class TicketsDatabase extends LeasesDatabase {
       checklist_items:
         payload.resetChecklist === true ||
         !Array.isArray(current.checklist_items)
-          ? buildChecklistItems(nextCategory)
+          ? buildChecklistItems(nextCategory, current.ticket_type_snapshot?.checklist)
           : current.checklist_items,
-      updated_at: nowIso(),
+      updated_at: nextVersionTime(current.updated_at),
       resolved_at: !isOpenTicket(nextStatus)
         ? (current.resolved_at ?? nowIso())
         : nextStatus === "closed"
@@ -265,6 +266,22 @@ export class TicketsDatabase extends LeasesDatabase {
           ? payload.preferredVisit
           : (current.preferred_visit ?? null),
     };
+    if (reclass || payload.resetChecklist === true) {
+      const workflow = this.data.ticket_workflows.find(row => row.ticketId === current.id);
+      if (current.maintenance_plan_id || workflow?.approvedVersion != null || workflow?.estimateId ||
+          current.checklist_items?.some(item => item.completed))
+        throw businessError("Нельзя заменить регламент, согласованные условия или выполненные пункты", 409);
+      if (payload.resetChecklist === true) {
+        const editor = this.getById("users", payload.updatedBy);
+        if (!workflow || !canPlanTicketWork(this, editor, current, workflow))
+          throw businessError("Изменение плана этой заявки недоступно", 403);
+        if (!payload.updatedAt || !payload.reason?.trim())
+          throw businessError("Для сброса плана укажите причину и версию заявки", 400);
+        this.audit(editor, "ticket_checklist_reset", "tickets", current.id, {
+          before: current.checklist_items, after: next.checklist_items, reason: payload.reason,
+        });
+      }
+    }
     if (reclass) {
       const actor = payload.updatedBy
         ? this.getById("users", payload.updatedBy)
@@ -282,15 +299,7 @@ export class TicketsDatabase extends LeasesDatabase {
       next.ticket_type_id = type.typeId;
       next.ticket_type_snapshot = type.snapshot;
       next.custom_fields = type.customFields;
-      next.checklist_items = type.snapshot.checklist.map((label) => ({
-        id: createId(),
-        label,
-        required: true,
-        completed: false,
-        completed_at: null,
-        completed_by: null,
-        completed_by_name: null,
-      }));
+      next.checklist_items = buildChecklistItems(nextCategory, type.snapshot.checklist);
     } else if (current.ticket_type_snapshot) {
       next.custom_fields = validateTicketTypeValues(
         current.ticket_type_snapshot,
@@ -315,8 +324,18 @@ export class TicketsDatabase extends LeasesDatabase {
     this.validateTicketPayload(next);
     const actor=payload.updatedBy?this.getById("users",payload.updatedBy):null;
     if(actor&&current.status!==next.status&&["waiting_tenant","deferred"].includes(next.status)&&!payload.reason?.trim())throw Object.assign(new Error("Укажите причину приостановки или переноса"),{status:400,code:"PAUSE_REASON_REQUIRED"});
+    const priorityChanged = current.priority !== next.priority;
+    if (priorityChanged) {
+      if (actor && !canDispatchTicket(this, actor, current))
+        throw businessError("Приоритет меняет диспетчер объекта", 403, "FORBIDDEN");
+      if (!isOpenTicket(current.status))
+        throw businessError("Приоритет завершённой заявки менять нельзя", 409, "TICKET_PRIORITY_LOCKED");
+      next.updated_at = nextVersionTime(current.updated_at);
+    }
     changeTicketDeadline(this,current,next,payload,actor);
     guardTicketTransition(this, current, next, payload);
+    const automaticDeadline = priorityChanged && payload.slaDueAt === undefined && payload.slaHours === undefined;
+    if (priorityChanged) applyPrioritySla(this, current, next, automaticDeadline);
     Object.assign(current, next);
     if (current.status !== previousStatus) {
       this.data.ticket_history.push({
@@ -379,7 +398,7 @@ export class TicketsDatabase extends LeasesDatabase {
         `${priorities[previous.priority]} → ${priorities[current.priority]}`,
       ],
       [
-        "sla_changed",
+        automaticDeadline ? "sla_recalculated" : "sla_changed",
         previous.sla_hours !== current.sla_hours ||
           previous.sla_due_at !== current.sla_due_at,
         `${previous.sla_hours} ч, ${previous.sla_due_at} → ${current.sla_hours} ч, ${current.sla_due_at}`,
@@ -451,7 +470,7 @@ export class TicketsDatabase extends LeasesDatabase {
     }
 
     if (!Array.isArray(ticket.checklist_items)) {
-      ticket.checklist_items = buildChecklistItems(ticket.category);
+      ticket.checklist_items = buildChecklistItems(ticket.category, ticket.ticket_type_snapshot?.checklist);
     }
 
     const item = ticket.checklist_items.find((entry) => entry.id === itemId);
@@ -472,7 +491,7 @@ export class TicketsDatabase extends LeasesDatabase {
     item.completed_by_name = completed
       ? (this.getById("users", payload.completedBy)?.full_name ?? null)
       : null;
-    ticket.updated_at = nowIso();
+    ticket.updated_at = nextVersionTime(ticket.updated_at);
 
     return clone(item);
   }

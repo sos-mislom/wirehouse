@@ -1,3 +1,4 @@
+import { isOpenTicket } from "../../../../../packages/contracts/src/domain.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MessageTime } from "../../ui/MessageTime";
 import {
@@ -296,7 +297,9 @@ export function TicketRecord({
             <div className="ticket-record-meta">
               <span className="record-number">{ticket.number}</span>
               <span className={`status-pill status-pill--${ticket.status}`}>
-                {getTicketStatusLabel(ticket.status, locale)}
+                {model.w?.state === "awaiting_acceptance"
+                  ? (locale === "ru" ? "На приёмке" : "Awaiting review")
+                  : getTicketStatusLabel(ticket.status, locale)}
               </span>
             </div>
             <h2 title={ticket.title}>{ticket.title}</h2>
@@ -336,6 +339,11 @@ export function TicketRecord({
             <TicketWorkflowView
               model={model}
               section="work"
+              onOpenDiscussion={() => {
+                followMessages.current = true;
+                setView("discussion");
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }}
               workDescription={
                 ticket.description && (
                   <p className="ticket-description">{ticket.description}</p>
@@ -344,7 +352,7 @@ export function TicketRecord({
               workFooter={
                 isWorker ? (
                   <section className="ticket-work-checklist">
-                    <h3>Срок и чек-лист</h3>
+                    <h3>{ticket.checklistItems.length ? "Срок и чек-лист" : "Срок"}</h3>
                     <TicketOperationsBlock
                       ticket={ticket}
                       workflow={model.resource.data}
@@ -398,7 +406,7 @@ export function TicketRecord({
                   <dd>{model.resource.data.accountNumber}</dd>
                 </div>
               )}
-              <div>
+              {!(canEditTicket && canAssignTickets && model.resource.data.routing && isOpenTicket(ticket.status)) && <div>
                 <dt>{t.fields.priority}</dt>
                 <dd>
                   {
@@ -407,7 +415,7 @@ export function TicketRecord({
                     ]
                   }
                 </dd>
-              </div>
+              </div>}
               {(!canAssignTickets || !model.resource.data.routing) && (
                 <div>
                   <dt>{locale === "ru" ? "Исполнитель" : "Assignee"}</dt>
@@ -422,7 +430,13 @@ export function TicketRecord({
             )}
             {!isWorker && (
               <>
-                <h3>Срок и чек-лист</h3>
+                <div className="register-heading">
+                  <h3>{ticket.checklistItems.length ? "Срок и чек-лист" : "Срок"}</h3>
+                  {model.resource.data.capabilities.planWork && <IconButton label="Изменить план работы"
+                    onClick={() => { setView("conditions"); window.scrollTo({ top: 0, behavior: "instant" }); }}>
+                    <ActionIcon name="edit" />
+                  </IconButton>}
+                </div>
                 <TicketOperationsBlock ticket={ticket} workflow={model.resource.data} includeContext={false} />
               </>
             )}
@@ -571,12 +585,14 @@ export function TicketRecord({
                               ? "Изменение категории"
                               : "Category changed",
                           ticket_type_changed:locale==="ru"?"Изменение типа обращения":"Ticket type changed",
+                          work_requirements_changed:locale==="ru"?"Изменён план работы":"Work plan changed",
                           routing_changed:locale==="ru"?"Назначение службы и принимающего":"Team and reviewer changed",
                           relationship_changed:locale==="ru"?"Связь с заявкой":"Ticket relationship changed",
                           priority_changed:
                             locale === "ru"
                               ? "Изменение приоритета"
                               : "Priority changed",
+                          sla_recalculated: locale === "ru" ? "Пересчёт срока по приоритету" : "Deadline recalculated",
                           sla_changed:
                             locale === "ru"
                               ? "Изменение срока"

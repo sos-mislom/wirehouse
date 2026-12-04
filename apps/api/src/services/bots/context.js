@@ -1,3 +1,4 @@
+import { defaultTicketPriority } from "../../../../../packages/contracts/src/ticket-catalog.ts";
 import { contextCan } from "../../domain/context-access.js";
 import { isOpenTicket } from "../../../../../packages/contracts/src/domain.js";
 import { config } from "../../config.js";
@@ -233,7 +234,7 @@ export function createBotContextManager(deps) {
         propertyId: unit?.property_id,
         createdBy: user.id,
         category: "other",
-        priority: "low",
+        priority: defaultTicketPriority,
         status: "new",
         sourceChannel: channel,
         title:
@@ -316,7 +317,7 @@ export function createBotContextManager(deps) {
           propertyId: unit?.property_id,
           createdBy: user.id,
           category: "other",
-          priority: "low",
+          priority: defaultTicketPriority,
           status: "new",
           sourceChannel: channel,
           title:

@@ -329,6 +329,16 @@ test("HTTP business workflows persist scoped accounts, duplicate-safe packages, 
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const ticket = r.body.item;
   let workflow = (await call(`/api/tickets/${ticket.id}/workflow`)).body.item;
+  assert.deepEqual(ticket.checklistItems, []);
+  assert.equal(workflow.requireBeforePhoto, false);
+  const planned = await call(`/api/tickets/${ticket.id}`, f.manager, "PUT", {
+    updatedAt: ticket.updatedAt, reason: "Определён объём проверки прибора",
+    workRequirements: { workflowUpdatedAt: workflow.updatedAt, requireBeforePhoto: true, requireAfterPhoto: true,
+      items: [{ id: null, label: "Проверить прибор с заявителем" }] },
+  });
+  assert.equal(planned.status, 200, JSON.stringify(planned.body));
+  assert.equal(planned.body.item.checklistItems.length, 1);
+  workflow = (await call(`/api/tickets/${ticket.id}/workflow`)).body.item;
   r = await call(
     `/api/tickets/${ticket.id}/workflow/terms`,
     f.manager,

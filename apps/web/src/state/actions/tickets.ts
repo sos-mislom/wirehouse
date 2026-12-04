@@ -196,6 +196,7 @@ export function useTicketsActions(
         onUploadProgress,
         body: {
           ...ticketForm,
+          priority: ["admin", "manager"].includes(session.user.role) ? ticketForm.priority : undefined,
           tenantId:
             session.user.role === "tenant"
               ? session.user.tenantId
@@ -259,7 +260,6 @@ export function useTicketsActions(
         body: {
           unitId: lease.unitId,
           category: "billing",
-          priority: "medium",
           title:
             locale === "ru"
               ? `Подтверждение оплаты ${lease.contractNumber}`

@@ -1,4 +1,6 @@
 import { contextCan, requireContext } from "../domain/context-access.js";
+import { saveTicketWorkRequirements } from "../domain/ticket-work-requirements.js";
+import { defaultTicketPriority } from "../../../../packages/contracts/src/ticket-catalog.ts";
 import { searchTickets } from "../domain/ticket-search.js";
 import crypto from "node:crypto";
 import { canReadDocument, registerDocument } from "../domain/documents.js";
@@ -66,10 +68,11 @@ export function createTicketsRoutes({
       if(manualTicketSources.includes(body.sourceChannel)&&!['admin','manager'].includes(user.role)){
         forbidden(response);return true;
       }
+      const dispatcher = ["admin", "manager"].includes(user.role);
       const missing = validateRequired(body, [
         "unitId",
         "category",
-        "priority",
+        ...(dispatcher ? ["priority"] : []),
         "title",
         "description",
       ]);
@@ -123,6 +126,7 @@ export function createTicketsRoutes({
 
       const payload = {
         ...body,
+        priority: dispatcher ? body.priority : defaultTicketPriority,
         createdBy: user.id,
         ...(selectedLease ? { leaseId: selectedLease.id } : {}),
         tenantId:
@@ -594,6 +598,14 @@ export function createTicketsRoutes({
 
       if (method === "PUT") {
         const body = await parseJsonBody(request);
+        if (body.workRequirements) {
+          const changed = db.transaction(() => saveTicketWorkRequirements(db, user, ticketId, body));
+          const item = getTicketForUser(user, ticketId);
+          if (changed) await notifyTicketEvent({ ticket: item, type: "ticket_updated", title: `${item.number} · ${item.title}`,
+            message: "Изменены чек-лист и условия фотоотчёта", tone: "info", actor: user });
+          ok(response, { item });
+          return true;
+        }
         if(user.role==="worker"&&Object.keys(body).some(key=>!["status","reason","reopenReason","updatedAt"].includes(key))){forbidden(response);return true;}
         if (user.role === "tenant") {
           if (
@@ -662,7 +674,11 @@ export function createTicketsRoutes({
             ticket: updatedTicket,
             type: "ticket_updated",
             title: `${updatedTicket.number} · ${updatedTicket.title}`,
-            message: updatedTicket.slaDueAt && updatedTicket.slaDueAt !== ticket.slaDueAt
+            message: updatedTicket.priority !== ticket.priority
+              ? (updatedTicket.slaDueAt !== ticket.slaDueAt
+                ? "Изменены приоритет и срок выполнения заявки"
+                : "Изменён приоритет заявки")
+              : updatedTicket.slaDueAt && updatedTicket.slaDueAt !== ticket.slaDueAt
               ? "Изменён срок выполнения заявки. Новый срок указан в карточке."
               : updatedTicket.assignedTo !== ticket.assignedTo
                 ? "Изменён исполнитель заявки"

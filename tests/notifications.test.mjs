@@ -277,3 +277,14 @@ test("Notification mapping preserves the stored event kind for comment navigatio
     false,
   );
 });
+
+test("The inbox shows recent events ahead of older critical notifications, including across time zones", () => {
+  const { compareNotifications } = createDomainUtilsService({});
+  const rows = [
+    { id: "older", tone: "critical", createdAt: "2026-11-30T06:00:00Z", unread: true },
+    { id: "middle", tone: "warning", createdAt: "2026-12-04T13:40:00+05:00", unread: true },
+    { id: "latest", tone: "info", createdAt: "2026-12-04T08:42:00Z", unread: false },
+    { id: "missing", tone: "critical", createdAt: null, unread: true },
+  ];
+  assert.deepEqual(rows.sort(compareNotifications).map(item => item.id), ["latest", "middle", "older", "missing"]);
+});

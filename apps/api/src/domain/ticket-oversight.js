@@ -96,7 +96,7 @@ export function ticketOversightReport(db, actor, query, at = Date.now()) {
           .filter(
             (row) =>
               row.ticket_id === ticket.id &&
-              ["sla_changed", "status_changed", "reopened"].includes(row.type),
+              ["sla_changed", "sla_recalculated", "status_changed", "reopened"].includes(row.type),
           )
           .map((row) => ({
             id: row.id,
