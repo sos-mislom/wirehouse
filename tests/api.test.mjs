@@ -8,6 +8,7 @@ import { fixture } from "./fixtures.mjs";
 import { postgresFixture } from "./postgres/helpers.mjs";
 import { createFixtureAccessToken as createToken } from "./session-fixtures.mjs";
 import { saveOperation } from "../apps/api/src/operations.js";
+import { buildChecklistItems } from "../apps/api/src/database/constants.js";
 const secret = "wirehouse-test-secret";
 
 test("API regression: scoped finance, persisted notification reads, validation and blocked sessions", async (t) => {
@@ -64,6 +65,7 @@ test("API regression: scoped finance, persisted notification reads, validation a
     priority: "urgent",
     title: "Проверить щит",
     description: "Проверка",
+    checklistItems: buildChecklistItems("electrical", ["Подтвердить результат осмотра"]),
   });
   const socket = net.createServer();
   socket.listen(0, "127.0.0.1");
