@@ -1,0 +1,10 @@
+{
+  "name": "glob",
+  "version": "14.0.9-bytrix.1",
+  "private": true,
+  "description": "Callback API for the glob consumers in asar 3 and rimraf 2",
+  "main": "index.cjs",
+  "dependencies": {
+    "glob-v14": "npm:glob@14.0.9"
+  }
+}
