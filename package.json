@@ -64,7 +64,7 @@
     }
   },
   "devDependencies": {
-    "playwright": "1.63.0",
+    "playwright": "1.65.2",
     "prettier": "3.9.8"
   },
   "engines": {
