@@ -5,18 +5,31 @@
   border-bottom: 1px solid var(--ui-border);
 }
 .ui-workspace-tabs-mobile > .ui-workspace-tabs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(max-content, auto);
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-around;
   flex: 1;
   gap: 0 8px;
   overflow-x: auto;
   border-bottom: 0;
 }
 .ui-workspace-tabs-mobile .ui-workspace-tab {
+  flex: none;
+  width: max-content;
   min-width: 0;
   padding: 6px 4px;
   line-height: 1.25;
+}
+.ui-workspace-tabs-mobile .ui-workspace-tab[aria-hidden="true"] {
+  position: absolute;
+  inset: 0 auto auto 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.ui-workspace-tabs-mobile .ui-workspace-tab__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ui-workspace-tabs--scroll .ui-workspace-tab__label {
   white-space: nowrap;

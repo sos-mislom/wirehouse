@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { SidePanel } from "./SidePanel";
 import "./workspace.css";
 import "./mobile-workspace-tabs.css";
@@ -46,6 +46,7 @@ export function WorkspaceTabs({
   const focusSelection = useRef(false);
   const scroll = mobile && mobileScroll && items.length > 3;
   const compact = mobile && items.length > 3 && !mobileScroll;
+  const [overflow, setOverflow] = useState<string[]>([]);
   const primaryIds = [
     ...new Set(mobilePrimary ?? items.slice(0, 3).map((item) => item.id)),
   ]
@@ -57,7 +58,37 @@ export function WorkspaceTabs({
   const visible = compact
     ? [...primary, ...(selectedSecondary ? [selectedSecondary] : [])]
     : items;
-  const keyboardItems = visible.filter((item) => !item.disabled);
+  const inChooser = (id: string) => compact && id !== current && overflow.includes(id);
+  const keyboardItems = visible.filter((item) => !item.disabled && !inChooser(item.id));
+  const choices = items.filter((item) => !primaryIds.includes(item.id) || inChooser(item.id));
+  // Measure the actual labels, including counters and the selected tab's icon.
+  // Off-row buttons stay measurable so a wider viewport can restore them.
+  const rowKey = JSON.stringify(visible.map((item) => item.id));
+  useLayoutEffect(() => {
+    const list = bar.current;
+    if (!list || !compact) return;
+    const fit = () => {
+      if (!list.clientWidth) return;
+      const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+      let available = list.clientWidth + gap;
+      const hidden: string[] = [];
+      const ordered = [...visible].sort((a, b) => Number(b.id === current) - Number(a.id === current));
+      for (const item of ordered) {
+        const button = buttons.current.get(item.id);
+        if (!button) continue;
+        const width = button.getBoundingClientRect().width + gap;
+        if (item.id === current || width <= available + 0.5) available -= width;
+        else hidden.push(item.id);
+      }
+      setOverflow((prev) => prev.length === hidden.length && prev.every((id, i) => id === hidden[i]) ? prev : hidden);
+    };
+    fit();
+    if (typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(list);
+    for (const button of buttons.current.values()) observer.observe(button);
+    return () => observer.disconnect();
+  }, [compact, current, rowKey]);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 760px)");
     const update = () => setMobile(query.matches);
@@ -83,7 +114,7 @@ export function WorkspaceTabs({
   useEffect(() => {
     const list = bar.current;
     const tab = current ? buttons.current.get(current) : undefined;
-    if (!list) return;
+    if (!list || compact) return;
     const updateEdges = () => {
       list.toggleAttribute("data-more-start", list.scrollLeft > 2);
       list.toggleAttribute("data-more-end", list.scrollLeft + list.clientWidth < list.scrollWidth - 2);
@@ -131,7 +162,7 @@ export function WorkspaceTabs({
   const list = (
     <div
       ref={bar}
-      className={`ui-workspace-tabs${mobile ? " ui-workspace-tabs--scroll" : ""} ${className}`}
+      className={`ui-workspace-tabs${mobile && !compact ? " ui-workspace-tabs--scroll" : ""} ${className}`}
       role="tablist"
       aria-label={label}
     >
@@ -147,6 +178,7 @@ export function WorkspaceTabs({
           id={`${prefix}-tab-${item.id}`}
           aria-controls={idPrefix ? `${prefix}-panel-${item.id}` : undefined}
           aria-selected={item.id === current}
+          aria-hidden={inChooser(item.id) || undefined}
           disabled={item.disabled}
           tabIndex={item.id === current ? 0 : -1}
           className={`ui-workspace-tab${compact && selectedSecondary?.id === item.id ? " ui-workspace-tab--more" : ""}`}
@@ -233,7 +265,7 @@ export function WorkspaceTabs({
           onClose={() => setMoreOpen(false)}
         >
           <div className="ui-workspace-tabs-choices">
-            {secondary.map((item) => (
+            {choices.map((item) => (
               <button
                 type="button"
                 key={item.id}

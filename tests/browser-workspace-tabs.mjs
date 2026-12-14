@@ -149,11 +149,21 @@ test(
       await page.getByRole("dialog").getByRole("button", { name: "Документы" }).click();
       await page.getByRole("dialog").waitFor({ state: "detached" });
       await singleRow(directoryTabs);
+      if (width === 320) {
+        const hidden = directoryTabs.locator('[role="tab"][aria-hidden="true"]').first();
+        const label = await hidden.getAttribute("title");
+        await directoryTabs.getByRole("tab", { selected: true }).click();
+        const picker = page.getByRole("dialog");
+        await picker.getByRole("button", { name: label, exact: true }).click();
+        await picker.waitFor({ state: "detached" });
+        assert.equal(await directoryTabs.getByRole("tab", { selected: true }).getAttribute("title"), label);
+      }
       assert.equal(
         await directoryTabs.getByRole("tablist").evaluate((list) => {
           const active = list.querySelector('[aria-selected="true"]').getBoundingClientRect();
           const bar = list.getBoundingClientRect();
           return active.left >= bar.left - 1 && active.right <= bar.right + 1 &&
+            list.scrollWidth <= list.clientWidth + 1 &&
             [...list.querySelectorAll(".ui-workspace-tab__label")].every((label) =>
               label.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight) + 1
             );
