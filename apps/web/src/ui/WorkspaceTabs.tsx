@@ -46,7 +46,6 @@ export function WorkspaceTabs({
   const focusSelection = useRef(false);
   const scroll = mobile && mobileScroll && items.length > 3;
   const compact = mobile && items.length > 3 && !mobileScroll;
-  const [edges, setEdges] = useState({ start: false, end: false });
   const primaryIds = [
     ...new Set(mobilePrimary ?? items.slice(0, 3).map((item) => item.id)),
   ]
@@ -79,35 +78,36 @@ export function WorkspaceTabs({
     );
     return () => cancelAnimationFrame(frame);
   }, [moreOpen, current, compact]);
-  // Preserve existing overflow behavior outside the compact mobile chooser.
+  // Keep the selected destination visible as the sheet closes, fonts load
+  // and counts or the available width change. Never scroll the page itself.
   useEffect(() => {
     const list = bar.current;
     const tab = current ? buttons.current.get(current) : undefined;
-    if (compact || !list || !tab || list.scrollWidth <= list.clientWidth)
-      return;
-    const box = list.getBoundingClientRect();
-    const own = tab.getBoundingClientRect();
-    if (own.left < box.left) list.scrollLeft -= box.left - own.left + 16;
-    else if (own.right > box.right)
-      list.scrollLeft += own.right - box.right + 16;
-  }, [current, compact]);
-  // A fade marks the side where more tabs are hidden.
-  useEffect(() => {
-    const list = bar.current;
-    if (!scroll || !list) return;
-    const update = () =>
-      setEdges({
-        start: list.scrollLeft > 4,
-        end: list.scrollLeft + list.clientWidth < list.scrollWidth - 4,
-      });
-    update();
-    list.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      list.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+    if (!list) return;
+    const updateEdges = () => {
+      list.toggleAttribute("data-more-start", list.scrollLeft > 2);
+      list.toggleAttribute("data-more-end", list.scrollLeft + list.clientWidth < list.scrollWidth - 2);
     };
-  }, [scroll, items.length]);
+    const reveal = () => {
+      if (tab && list.scrollWidth > list.clientWidth) {
+        const box = list.getBoundingClientRect();
+        const own = tab.getBoundingClientRect();
+        const gap = Math.min(24, Math.max(0, (box.width - own.width) / 2));
+        if (own.left < box.left + gap) list.scrollLeft -= box.left + gap - own.left;
+        else if (own.right > box.right - gap) list.scrollLeft += own.right - box.right + gap;
+      }
+      updateEdges();
+    };
+    reveal();
+    list.addEventListener("scroll", updateEdges, { passive: true });
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(reveal) : null;
+    observer?.observe(list);
+    for (const button of buttons.current.values()) observer?.observe(button);
+    return () => {
+      list.removeEventListener("scroll", updateEdges);
+      observer?.disconnect();
+    };
+  }, [mobile, compact, current, items.length]);
   const moreIcon = (
     <svg
       width="20"
@@ -131,9 +131,7 @@ export function WorkspaceTabs({
   const list = (
     <div
       ref={bar}
-      className={`ui-workspace-tabs${scroll ? " ui-workspace-tabs--scroll" : ""} ${className}`}
-      data-more-start={scroll && edges.start ? "" : undefined}
-      data-more-end={scroll && edges.end ? "" : undefined}
+      className={`ui-workspace-tabs${mobile ? " ui-workspace-tabs--scroll" : ""} ${className}`}
       role="tablist"
       aria-label={label}
     >

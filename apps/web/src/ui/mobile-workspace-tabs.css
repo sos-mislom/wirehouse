@@ -7,10 +7,10 @@
 .ui-workspace-tabs-mobile > .ui-workspace-tabs {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, auto);
+  grid-auto-columns: minmax(max-content, auto);
   flex: 1;
-  gap: 0 4px;
-  overflow: visible;
+  gap: 0 8px;
+  overflow-x: auto;
   border-bottom: 0;
 }
 .ui-workspace-tabs-mobile .ui-workspace-tab {
@@ -18,15 +18,13 @@
   padding: 6px 4px;
   line-height: 1.25;
 }
-.ui-workspace-tabs-mobile .ui-workspace-tab__label {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
+.ui-workspace-tabs--scroll .ui-workspace-tab__label {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 @media (max-width: 360px) {
   .ui-workspace-tabs-mobile > .ui-workspace-tabs {
-    column-gap: 2px;
+    column-gap: 8px;
   }
   .ui-workspace-tabs-mobile .ui-workspace-tab {
     padding-inline: 2px;
@@ -101,7 +99,6 @@
 /* One scrolling row on phones: every section stays one tap away. */
 .ui-workspace-tabs.ui-workspace-tabs--scroll {
   flex-wrap: nowrap;
-  gap: 0 20px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -116,17 +113,17 @@
   white-space: nowrap;
 }
 .ui-workspace-tabs--scroll[data-more-end] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 .ui-workspace-tabs--scroll[data-more-start] {
-  mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
 }
 .ui-workspace-tabs--scroll[data-more-start][data-more-end] {
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 40px,
-    #000 calc(100% - 40px),
+    #000 24px,
+    #000 calc(100% - 24px),
     transparent
   );
 }

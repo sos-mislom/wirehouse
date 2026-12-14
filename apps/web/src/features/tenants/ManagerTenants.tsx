@@ -72,7 +72,7 @@ export function ManagerTenants() {
           />
         </WorkspaceHeaderActions>
       </div>
-      <FilterBar>
+      <FilterBar className="tenant-directory-filters">
         <FilterSearch
           label="Поиск арендаторов"
           placeholder={

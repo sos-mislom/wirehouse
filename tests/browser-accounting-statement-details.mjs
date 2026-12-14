@@ -74,7 +74,10 @@ test(
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    t.after(() => new Promise((resolve) => server.close(resolve)));
+    t.after(() => new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    }));
     const browser = await chromium.launch();
     t.after(() => browser.close());
     const page = await browser.newPage({ locale: "ru-RU" });

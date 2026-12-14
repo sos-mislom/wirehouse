@@ -179,3 +179,19 @@
     border-left: 0;
   }
 }
+@media (max-width: 480px) {
+  .plan-editor .plan-selection-toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .plan-editor .plan-selection-toolbar > .ui-control {
+    flex-basis: 100%;
+  }
+  .plan-editor .plan-toolbar {
+    gap: 6px 10px;
+    justify-content: space-between;
+  }
+  .plan-editor .plan-tool-group {
+    gap: 2px;
+  }
+}

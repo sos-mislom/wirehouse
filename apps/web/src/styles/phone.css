@@ -26,6 +26,13 @@
     inset: auto 0 0;
   }
 
+  /* Full-page editors already have an outer gutter. */
+  .mvp-page > .mvp-card:has(> form:is(.form-grid, .ticket-create-form)) {
+    padding: 4px 0;
+    border: 0;
+    box-shadow: none;
+  }
+
   /* The visible "Поиск" label repeated the placeholder next to the icon. */
   .filter-search > label {
     position: absolute;
@@ -57,6 +64,10 @@
     padding-inline-end: 52px;
   }
   .filter-bar-controls > .filter-search:first-child {
+    grid-column: 1 / -1;
+  }
+  .tenant-directory-filters .filter-bar-controls > label,
+  .accounting-view .filter-bar-controls:has(.filter-search) > label {
     grid-column: 1 / -1;
   }
   .dashboard-workspace .dash-status__tab,

@@ -17,6 +17,7 @@
   background: var(--surface);
 }
 .ticket-path__line {
+  container: ticket-stations / inline-size;
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -80,7 +81,7 @@
 .ticket-path__station[data-state="current"] .ticket-path__dot {
   width: calc(var(--dot) + 6px);
   height: calc(var(--dot) + 6px);
-  margin-top: -3px;
+  margin-block: -3px;
   border-color: var(--primary-500);
   background: var(--primary-500);
   box-shadow: 0 0 0 4px var(--surface);
@@ -292,6 +293,13 @@
   }
   .ticket-path__branch {
     margin-left: 0;
+  }
+}
+/* Keep all five captions distinct, including «Назначена» and «Выполнена». */
+@container ticket-stations (max-width: 348px) {
+  .ticket-path__label {
+    font-size: clamp(11px, 3.55cqi, 12px);
+    letter-spacing: -0.02em;
   }
 }
 @media (prefers-reduced-motion: reduce) {

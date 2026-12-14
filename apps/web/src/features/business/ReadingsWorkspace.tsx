@@ -664,6 +664,9 @@ export function ReadingsWorkspace({
       account.unitId === meter?.unitId &&
       (!meter?.sourceId || account.sourceId === meter.sourceId),
   );
+  const singleAccount = accountRequired && availableAccounts.length === 1
+    ? availableAccounts[0]
+    : undefined;
   const corrections = [...(current?.photoCorrections ?? [])].sort((a, b) =>
     a.correctedAt.localeCompare(b.correctedAt),
   );
@@ -1391,12 +1394,17 @@ export function ReadingsWorkspace({
                 <option value="">Выберите прибор</option>
                 {meters.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} ·{" "}
                     {overview.units.find((u) => u.id === m.unitId)?.number ??
-                      "Общий"}
+                      "Общий"} · {m.name}
                   </option>
                 ))}
               </Select>
+              {meter && !sendBlocked && nativeLatest && latest === nativeLatest && (
+                <small className="field-hint">
+                  {user.role === "tenant" ? "Учтено в расчёте" : "Подтверждено в 1С"}:{" "}
+                  {readingMonthLabel(nativeLatest.period).toLocaleLowerCase("ru-RU")}
+                </small>
+              )}
             </label>
             <label>
               Месяц показания
@@ -1484,27 +1492,13 @@ export function ReadingsWorkspace({
                     администратору.
                   </p>
                 )}
-                {(period?.photoRequired || (nativeLatest && latest === nativeLatest)) && (
-                  <p className="field-hint">
-                    {[
-                      period?.photoRequired ? "Фотография обязательна." : "",
-                      nativeLatest && latest === nativeLatest
-                        ? `${user.role === "tenant" ? "Учтено в расчёте" : "Подтверждено в 1С"}: ${readingMonthLabel(nativeLatest.period).toLocaleLowerCase("ru-RU")}.`
-                        : "",
-                    ].filter(Boolean).join(" ")}
-                  </p>
-                )}
                 {meter.scope === "common" ? <Input name="accountId" type="hidden" value="" /> : <label>
                   Лицевой счёт
                   <Select
                     name="accountId"
                     aria-label="Лицевой счёт"
                     required={accountRequired}
-                    defaultValue={
-                      accountRequired && availableAccounts.length === 1
-                        ? availableAccounts[0].id
-                        : ""
-                    }
+                    defaultValue={singleAccount?.id ?? ""}
                   >
                     <option value="">
                       {accountRequired
@@ -1513,10 +1507,13 @@ export function ReadingsWorkspace({
                     </option>
                     {availableAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.number} · {a.sourceName}
+                        {singleAccount ? a.number : `${a.number} · ${a.sourceName}`}
                       </option>
                     ))}
                   </Select>
+                  {singleAccount && (
+                    <small className="field-hint">{singleAccount.sourceName}</small>
+                  )}
                   {accountRequired && !availableAccounts.length && (
                     <small className="field-hint">
                       Для этого прибора нет доступного лицевого счёта.

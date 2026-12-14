@@ -2,6 +2,45 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.document-upload-links > .mvp-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.document-file-picker {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  min-width: 0;
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-field-radius);
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+.document-file-picker > svg {
+  flex: none;
+}
+.document-file-picker > .ui-input--file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.document-file-picker:hover,
+.document-file-picker:focus-within {
+  border-color: var(--ui-accent);
+  background: var(--primary-50);
+}
+.document-file-picker:focus-within {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
 .document-version-history{margin-top:24px;padding-top:20px;border-top:1px solid var(--border-color,#e5e7eb)}
 .document-version-list{list-style:none;padding:0;margin:12px 0 20px}
 .document-version-list li{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border-color,#e5e7eb)}

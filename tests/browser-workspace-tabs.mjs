@@ -143,6 +143,23 @@ test(
       await labelsValid();
       for (const name of ["ticket", "rental", "default"])
         await singleRow(page.locator("[data-case=" + name + "]"));
+      // Narrow displays must not split Russian words into individual syllables.
+      const directoryTabs = page.locator("[data-case=default]");
+      await directoryTabs.getByRole("button", { name: "Ещё", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Документы" }).click();
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      await singleRow(directoryTabs);
+      assert.equal(
+        await directoryTabs.getByRole("tablist").evaluate((list) => {
+          const active = list.querySelector('[aria-selected="true"]').getBoundingClientRect();
+          const bar = list.getBoundingClientRect();
+          return active.left >= bar.left - 1 && active.right <= bar.right + 1 &&
+            [...list.querySelectorAll(".ui-workspace-tab__label")].every((label) =>
+              label.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight) + 1
+            );
+        }),
+        true,
+      );
       await page.screenshot({
         path: path.join(directory, `tabs-${width}.png`),
         fullPage: true,

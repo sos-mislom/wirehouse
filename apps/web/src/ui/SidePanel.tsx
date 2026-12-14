@@ -57,6 +57,8 @@ export function SidePanel({
     dirtyRef = useRef(dirty),
     confirmRef = useRef(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const resumeButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   closeRef.current = onClose;
   busyRef.current = busy;
   dirtyRef.current = dirty;
@@ -66,9 +68,20 @@ export function SidePanel({
   );
   const requestClose = () => {
     if (busyRef.current || motion.closing) return;
-    if (dirtyRef.current) setConfirmClose(true);
+    if (dirtyRef.current) {
+      if (!confirmRef.current) returnFocus.current = document.activeElement as HTMLElement | null;
+      setConfirmClose(true);
+    }
     else motion.dismiss();
   };
+  useEffect(() => {
+    if (confirmClose) {
+      resumeButton.current?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      if (panel.current?.contains(returnFocus.current)) returnFocus.current.focus({ preventScroll: true });
+      returnFocus.current = null;
+    }
+  }, [confirmClose]);
   const requestRef = useRef(requestClose);
   requestRef.current = requestClose;
   const closingRef = useRef(motion.closing);
@@ -175,7 +188,7 @@ export function SidePanel({
             !chrome && description ? `${id}-description` : undefined
           }
         >
-          <header className={`ui-side-panel__header${headerActions ? " ui-side-panel__header--actions" : ""}`}>
+          <header className={`ui-side-panel__header${headerActions ? " ui-side-panel__header--actions" : ""}`} inert={confirmClose}>
             <div>
               <h2 id={`${id}-title`} tabIndex={-1} data-panel-title="">
                 {title}
@@ -215,15 +228,15 @@ export function SidePanel({
                 >
                   Закрыть без сохранения
                 </Button>
-                <Button onClick={() => setConfirmClose(false)}>
+                <Button ref={resumeButton} onClick={() => setConfirmClose(false)}>
                   Продолжить редактирование
                 </Button>
               </div>
             </div>
           )}
-          <div className="ui-side-panel__body">{children}</div>
+          <div className="ui-side-panel__body" inert={confirmClose}>{children}</div>
           {footer && (
-            <footer className="ui-side-panel__footer">{footer}</footer>
+            <footer className="ui-side-panel__footer" inert={confirmClose}>{footer}</footer>
           )}
         </section>
       </div>

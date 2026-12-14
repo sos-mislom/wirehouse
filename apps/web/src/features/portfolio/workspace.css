@@ -14,6 +14,25 @@
   margin-left: auto;
 }
 
+@media (max-width: 540px) {
+  .portfolio-page .workspace-context-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .portfolio-page .workspace-context-row > label {
+    display: contents;
+  }
+  .portfolio-page .workspace-context-row > label > .ui-control {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .portfolio-page .workspace-context-row > .mvp-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
 .portfolio-page .workspace-filter-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 260px));

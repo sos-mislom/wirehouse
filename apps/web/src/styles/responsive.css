@@ -637,8 +637,10 @@
     padding: 20px 14px;
   }
   .mvp-page-header h2,
-  .mvp-detail-head h2 {
-    font-size: 28px;
+  .mvp-detail-head:has(.mvp-back) h2 {
+    font-size: 20px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
   .mvp-page {
     gap: 16px;

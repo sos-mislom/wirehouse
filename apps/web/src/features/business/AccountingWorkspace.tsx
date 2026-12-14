@@ -34,8 +34,8 @@ const entityNames: Record<string, string> = {
 function accountLocation(a: Data["accounts"][number]) {
   return [
     a.propertyName,
-    a.unitBuilding && `корпус ${a.unitBuilding}`,
-    a.unitEntrance && `подъезд ${a.unitEntrance}`,
+    a.unitBuilding && (/^корпус\s/i.test(a.unitBuilding) ? a.unitBuilding : `корпус ${a.unitBuilding}`),
+    a.unitEntrance && (/^(подъезд|въезд)\s/i.test(a.unitEntrance) ? a.unitEntrance : `подъезд ${a.unitEntrance}`),
     a.unitFloor != null && `этаж ${a.unitFloor}`,
     a.unitNumber ? `Помещение ${a.unitNumber}` : "Помещение не указано",
   ].filter(Boolean).join(" · ");
@@ -51,8 +51,10 @@ type Panel =
 
 export function AccountingWorkspace({
   view = "accounts",
+  hideEmptyAccounts = false,
 }: {
   view?: AccountingView;
+  hideEmptyAccounts?: boolean;
 }) {
   const { session, overview, operations, locale, accountingNotification, setAccountingNotification } = useWorkspace();
   const { token, user } = session;
@@ -116,6 +118,16 @@ export function AccountingWorkspace({
     user.role === "admin" &&
     hasPermission(user, "exchange.manage");
   const account = data.accounts.find((a) => a.id === selected);
+  const statements = useMemo(() => account
+    ? data.statements
+        .filter((statement) => statement.accountId === account.id)
+        .sort((a, b) => b.period.localeCompare(a.period) || b.asOf.localeCompare(a.asOf))
+    : [], [account, data.statements]);
+  const months = [...new Set(statements.map((statement) => statement.period))];
+  const month = months.includes(statementPeriod) ? statementPeriod : "";
+  const visibleStatements = month
+    ? statements.filter((statement) => statement.period === month)
+    : statements;
   const groupedAccounts = useMemo(() => [...data.accounts].sort((a, b) =>
     (a.propertyName ?? "").localeCompare(b.propertyName ?? "", "ru") ||
     a.propertyId.localeCompare(b.propertyId) ||
@@ -283,8 +295,8 @@ export function AccountingWorkspace({
     return <p className="ui-empty">Доступ к разделу ограничен.</p>;
   return (
     <div className="business-stack accounting-view">
-      <Feedback {...resource} error={panel ? "" : resource.error} />
-      {view === "accounts" && (
+      <Feedback error={panel ? "" : resource.error} notice={resource.notice} />
+      {view === "accounts" && (!hideEmptyAccounts || data.accounts.length > 0) && (
         <Register
           title="Лицевые счета"
           empty={user.role === "tenant"
@@ -310,7 +322,8 @@ export function AccountingWorkspace({
             `${a.number} ${a.externalId} ${sourceName(a.sourceId)} ${contractNumber(a)} ${a.unitNumber ?? ""} ${a.propertyName ?? ""}`
           }
           action={
-            hasPermission(user, "leases.write") ? (
+            hasPermission(user, "leases.write") && overview.leases.length > 0 &&
+            data.sources.some((source) => source.active) ? (
               <IconButton
                 label="Добавить лицевой счёт"
                 onClick={() => openPanel("account-create")}
@@ -641,13 +654,22 @@ export function AccountingWorkspace({
                   </dd>
                 </div>
               </dl>
-              <label className="account-statement-month">
-                Месяц выписки
-                <Input type="month" value={statementPeriod} onChange={(event) => setStatementPeriod(event.target.value)} />
-              </label>
               <Register
                 title="Начисления и оплаты"
-                rows={data.statements.filter((s) => s.accountId === account.id && (!statementPeriod || s.period === statementPeriod))}
+                rows={visibleStatements}
+                searchable={false}
+                filters={months.length > 1 && (
+                  <label className="account-statement-month">
+                    Месяц выписки
+                    <Select value={month} onChange={(event) => setStatementPeriod(event.target.value)}>
+                      <option value="">Все месяцы</option>
+                      {months.map((period) => (
+                        <option key={period} value={period}>{statementMonth(period)}</option>
+                      ))}
+                    </Select>
+                  </label>
+                )}
+                filtersActive={Boolean(month)}
                 searchText={(statement) => statement.period}
                 columns={[
                   { key: "period", label: "Месяц", render: (s) => s.period },
@@ -685,13 +707,8 @@ export function AccountingWorkspace({
                 ]}
                 empty="Начислений по этому лицевому счёту пока нет."
               />
-              {data.statements
-                .filter(
-                  (statement) =>
-                    statement.accountId === account.id &&
-                    (!statementPeriod || statement.period === statementPeriod) &&
-                    statement.lines.length > 0,
-                )
+              {visibleStatements
+                .filter((statement) => statement.lines.length > 0)
                 .map((statement) => (
                   <section
                     className="account-statement-detail"
@@ -769,6 +786,7 @@ export function AccountingWorkspace({
                 pattern="[a-zA-Z0-9-]+"
                 maxLength={100}
               />
+              <small className="field-hint">Латинские буквы, цифры и дефис</small>
             </label>
             <label>
               Действует с

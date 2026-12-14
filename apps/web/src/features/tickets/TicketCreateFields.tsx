@@ -68,7 +68,7 @@ function VisitWindow({
       <label>
         <span>День{required ? " *" : ""}</span>
         <Select aria-label="День визита" required={required} value={day} onChange={(e) => set(e.target.value, time(from), time(to))}>
-          <option value="">Любой</option>
+          <option value="">{required ? "Выберите день" : "Любой"}</option>
           {days.map((date) => (
             <option key={localDay(date)} value={localDay(date)}>
               {fmt.format(date)}
@@ -79,12 +79,14 @@ function VisitWindow({
       <label>
         <span>С</span>
         <Select aria-label="Визит с" disabled={!day} value={time(from)} onChange={(e) => set(day, e.target.value, time(to))}>
+          {!day && <option value="">—</option>}
           {visitTimes.slice(0, -1).map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>
       </label>
       <label>
         <span>До</span>
         <Select aria-label="Визит до" disabled={!day} value={time(to)} onChange={(e) => set(day, time(from), e.target.value)}>
+          {!day && <option value="">—</option>}
           {visitTimes.filter((t) => t > time(from)).map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>
       </label>

@@ -11,8 +11,8 @@
   background: var(--ui-bg);
 }
 .ticket-record-header > .ticket-path { margin: 0 0 12px; border: 0; padding-inline: 0; }
-.ticket-work-skeleton { display: grid; gap: 12px; min-height: 200px; padding-block: 12px; }
-.ticket-work-skeleton span { display: block; height: 28px; border-radius: var(--ui-control-radius); background: var(--ui-bg); }
+.ticket-work-skeleton { display: grid; gap: 12px; padding-block: 12px; }
+.ticket-work-skeleton span { display: block; height: 20px; border-radius: var(--ui-control-radius); background: var(--neutral-100); }
 .ticket-work-skeleton span:last-child { width: 55%; height: 44px; }
 .ticket-record-heading {
   display: flex;
@@ -65,10 +65,21 @@
 .ticket-create-title {
   grid-column: 1 / -1;
 }
+.ticket-create-context {
+  container-type: inline-size;
+}
 .ticket-create-context > .split-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+.ticket-create-context > .split-grid:has(select[name="priority"]) {
+  grid-template-columns: minmax(0, 1fr) minmax(136px, 0.6fr);
+}
+@container (max-width: 440px) {
+  .ticket-create-context > .split-grid:has(select[name="priority"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .ticket-create-content textarea {
   min-height: 160px;
@@ -83,6 +94,11 @@
 }
 .ticket-filter-bar {
   margin-block: 0;
+}
+@media (min-width: 1101px) {
+  .ticket-filter-bar .filter-bar-controls {
+    grid-auto-columns: 232px;
+  }
 }
 .ticket-filter-bar .filter-bar-controls > .filter-search {
   max-width: 560px;
@@ -412,12 +428,14 @@
   gap: 24px;
 }
 .ticket-record .work-proof-file {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   padding-block: 8px;
   min-width: 0;
+}
+.ticket-record .protected-file-thumbnail {
+  background: var(--neutral-100);
 }
 .work-proof-file > span {
   min-width: 0;
@@ -427,7 +445,20 @@
   display: none !important;
 }
 .ticket-record .attachment-head {
-  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+}
+.ticket-record .attachment-head h3 {
+  margin-bottom: 4px;
+}
+.ticket-record .attachment-head .attachment-hint {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+.ticket-record .attachment-upload {
+  overflow: visible;
 }
 .ticket-record .attachment-card {
   display: grid;
@@ -665,6 +696,39 @@
     width: auto;
   }
 }
+/* Keep the status readable. The view switch shares the result count row. */
+@media (max-width: 500px) {
+  .ticket-filter-bar {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+    align-items: center;
+    gap: 8px;
+  }
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child),
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) > .filter-bar-actions,
+  .ticket-filter-bar .filter-bar-summary {
+    display: contents;
+  }
+  .ticket-filter-bar .filter-bar-main:has(> .filter-bar-controls > .filter-search:first-child) > .filter-bar-controls > .ticket-status-filter {
+    grid-column: 1 / 3;
+  }
+  .ticket-filter-bar .ticket-filter-action {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: end;
+  }
+  .ticket-filter-bar .view-switch {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    justify-self: end;
+  }
+  .ticket-filter-bar .ticket-filter-result {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .ticket-filter-bar .active-filters {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 360px) {
   .ticket-create-context > .split-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -724,6 +788,11 @@
 }
 .ticket-record .ticket-execute-actions > .ticket-pause-action {
   margin-inline-start: 16px;
+}
+@media (max-width: 380px) {
+  .ticket-record .ticket-workflow .mvp-actions > .ui-button:not(.ui-icon-button) {
+    padding-inline: 8px;
+  }
 }
 
 /* «Чек-лист» follows the routing fields: give it the same air as «Сроки». */

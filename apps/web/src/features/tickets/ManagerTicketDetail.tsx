@@ -46,10 +46,11 @@ const views = [
   { id: "contacts", label: "Контакты" },
 ] as const;
 type View = (typeof views)[number]["id"];
-function readView(key: string): View {
+const tenantViews = [views[0], views[2], views[3], views[8], views[4], views[1], views[5]];
+function readView(key: string, isTenant: boolean): View {
   try {
     const saved = sessionStorage.getItem(key);
-    return views.some((view) => view.id === saved) ? (saved as View) : "work";
+    return (isTenant ? tenantViews : views).find((view) => view.id === saved)?.id ?? "work";
   } catch {
     return "work";
   }
@@ -120,7 +121,7 @@ export function TicketRecord({
   const canEditTicket = canUpdateTickets && model.resource.data.capabilities.execute;
   const discussionComments = mergePendingComments(ticketComments, pendingComments, ticket.id);
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
-  const [view, setView] = useState<View>(() => readView(storageKey));
+  const [view, setView] = useState<View>(() => readView(storageKey, isTenant));
   const recordFrame = useRef<HTMLElement>(null);
   // On a phone the header stays on top while the work scrolls; once the
   // user scrolls it folds to the number, status and a one-line title.
@@ -267,8 +268,7 @@ export function TicketRecord({
         views[1],
       ]
     : isTenant
-      ? // Links between tickets and work costs are internal to the service team.
-        [views[0], views[2], views[3], views[8], views[4], views[1], views[5]]
+      ? tenantViews
       : views;
   const items = orderedViews
     .map((item) => ({
@@ -660,7 +660,7 @@ export function TicketRecord({
         </section>
       </section>
 
-      <section
+      {!isTenant && <section
         {...panel("context")}
         className="workspace-surface ticket-links-panel"
       >
@@ -680,8 +680,8 @@ export function TicketRecord({
           canNavigateContext={isManagerShell}
           section="links"
         />
-      </section>
-      <section
+      </section>}
+      {!isTenant && <section
         {...panel("costs")}
         className="workspace-surface ticket-costs-panel"
       >
@@ -700,7 +700,7 @@ export function TicketRecord({
           canNavigateContext={isManagerShell}
           section="work"
         />
-      </section>
+      </section>}
     </section>
   );
 }

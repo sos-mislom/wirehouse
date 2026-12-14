@@ -276,6 +276,7 @@ test(
           await page
             .getByText("Закрыть без сохранения изменений?", { exact: true })
             .waitFor();
+          assert.equal(await page.evaluate(() => document.activeElement.textContent), "Продолжить редактирование");
           assert.equal(
             await page.locator('[data-panel-state="closing"]').count(),
             0,
@@ -286,6 +287,9 @@ test(
               exact: true,
             })
             .click();
+          const comment = page.getByLabel("Комментарий", { exact: true });
+          assert.equal(await comment.inputValue(), "Сохранённый черновик");
+          assert.equal(await comment.evaluate((node) => node === document.activeElement), true);
           await page.evaluate(() => window.fixture.setBusy(true));
           await page.waitForFunction(
             () =>

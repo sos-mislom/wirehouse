@@ -257,7 +257,7 @@ function ManagerTicketList({ userId }: { userId: string }) {
           <FilterSearch
             label="Поиск"
             ariaLabel="Поиск по номеру, тексту, помещению, заявителю"
-            placeholder="Номер, текст, помещение, заявитель"
+            placeholder="Номер или текст заявки"
             value={query}
             onChange={(value) => setField("query", value)}
             maxLength={300}

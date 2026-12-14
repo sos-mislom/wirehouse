@@ -64,9 +64,9 @@
   color: var(--ui-muted);
   font-size: 14px;
 }
-.ticket-create-visit-toggle {
+.ui-button.ticket-create-visit-toggle {
   justify-self: start;
-  padding: 0;
+  padding-inline: 0;
 }
 .ticket-create-visit-window {
   margin: 0;

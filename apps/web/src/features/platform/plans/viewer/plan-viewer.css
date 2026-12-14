@@ -112,6 +112,19 @@
   grid-column: 2;
   align-self: start;
 }
+/* The first column belongs to the thumbnail only. A base plan, loading
+   state or error has no preview, so place its content under the heading. */
+.building-plan-card--compact:has(> .building-plan-card__empty) {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.building-plan-card--compact:has(> .building-plan-card__empty) > .building-plan-card__heading {
+  grid-column: 1;
+}
+.building-plan-card__empty {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ui-side-panel__body:has(> .plan-viewer) {
   display: flex;
   padding: 16px;
@@ -236,4 +249,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+@media (max-width: 400px) {
+  .building-plan-card__empty--base > .mvp-actions > .ui-button {
+    flex: 1 1 100%;
+  }
 }

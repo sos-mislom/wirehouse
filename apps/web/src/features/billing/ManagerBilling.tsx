@@ -1,4 +1,4 @@
-import { FinanceAccessNotice } from "../leases/FinanceAccessNotice";
+import { FinanceAccessNotice, financeHiddenProperties } from "../leases/FinanceAccessNotice";
 import { localDay } from "../../shared/calendar";
 import { useEffect, useId, useState } from "react";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
@@ -31,6 +31,7 @@ import { formatBillingMoney, paymentTone } from "./format";
 export function ManagerBilling() {
   const {
     session,
+    overview,
     selectedBillingInvoice,
     managerUi,
     downloadBillingReconciliation,
@@ -187,6 +188,27 @@ export function ManagerBilling() {
   )
     ? (view as AccountingView)
     : null;
+  // A property restriction is not a zero balance. Personal accounts may still
+  // be granted separately, so let the accounting endpoint supply those.
+  if (
+    session.user.role === "manager" &&
+    !canManageSources &&
+    overview.properties.length > 0 &&
+    financeHiddenProperties(overview, session.user.role).length === overview.properties.length &&
+    !overview.leases.length &&
+    !billingInvoices.length &&
+    !pendingPaymentProofTickets.length
+  ) {
+    return (
+      <section className="mvp-page billing-page billing-workspace">
+        <div className="mvp-page-header">
+          <h2>{managerUi.titles.billing}</h2>
+        </div>
+        <FinanceAccessNotice />
+        <AccountingWorkspace view="accounts" hideEmptyAccounts />
+      </section>
+    );
+  }
   return (
     <section className="mvp-page billing-page billing-workspace">
       <div className="mvp-page-header">

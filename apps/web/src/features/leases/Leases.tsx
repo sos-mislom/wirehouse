@@ -14,7 +14,6 @@ import {
   formatDateTime,
   getCollectionBasisLabel,
   supportedFileHint, formatPercent } from "../../shared/format";
-import { documentCategoryOptions } from "../../shared/navigation";
 import { Badge, Button, IconButton, Input, Select } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { SidePanel } from "../../ui/SidePanel";
@@ -43,9 +42,6 @@ export function Leases() {
     setPaymentProofForm,
     paymentProofForm,
     paymentProofFile,
-    setDocumentUploadCategory,
-    documentUploadCategory,
-    getDocumentCategoryLabel,
     setPaymentProofFile,
     getFileKind,
     busyAction,
@@ -236,7 +232,7 @@ export function Leases() {
           <SidePanel
             title={
               locale === "ru"
-                ? "Отправить оплату на проверку"
+                ? "Подтверждение оплаты"
                 : "Send payment for review"
             }
             onClose={closeProof}
@@ -289,6 +285,8 @@ export function Leases() {
                   <Input
                     name="amount"
                     inputMode="decimal"
+                    min="0.01"
+                    step="0.01"
                     onChange={handleFieldChange(setPaymentProofForm)}
                     type="number"
                     value={paymentProofForm.amount}
@@ -306,7 +304,7 @@ export function Leases() {
                 <label className="personal-proof-reference">
                   <span>
                     {locale === "ru"
-                      ? "Номер платежки / комментарий"
+                      ? "Номер платежа или комментарий"
                       : "Payment reference / comment"}
                   </span>
                   <Input
@@ -314,24 +312,6 @@ export function Leases() {
                     onChange={handleFieldChange(setPaymentProofForm)}
                     value={paymentProofForm.reference}
                   />
-                </label>
-                <label className="personal-proof-category">
-                  <span>Категория файла</span>
-                  <Select
-                    value={documentUploadCategory}
-                    onChange={(event) =>
-                      setDocumentUploadCategory(
-                        event.target
-                          .value as (typeof documentCategoryOptions)[number],
-                      )
-                    }
-                  >
-                    {documentCategoryOptions.map((category) => (
-                      <option key={category} value={category}>
-                        {getDocumentCategoryLabel(category)}
-                      </option>
-                    ))}
-                  </Select>
                 </label>
                 <label
                   className={
@@ -342,26 +322,14 @@ export function Leases() {
                 >
                   <span>
                     {locale === "ru"
-                      ? "Чек, платежка или скрин"
+                      ? "Чек, платёжное поручение или скриншот"
                       : "Receipt, payment order, or screenshot"}
                   </span>
-                  <span className="file-picker-control">
-                    <span className="file-picker-button">
-                      {paymentProofFile
-                        ? locale === "ru"
-                          ? "Заменить файл"
-                          : "Replace file"
-                        : locale === "ru"
-                          ? "Прикрепить файл"
-                          : "Attach file"}
-                    </span>
-                    <span className="file-picker-name">
-                      {paymentProofFile
-                        ? paymentProofFile.name
-                        : locale === "ru"
-                          ? "Файл не выбран"
-                          : "No file selected"}
-                    </span>
+                  <span className="ui-button ui-button--secondary">
+                    <ActionIcon name="upload" />
+                    {paymentProofFile
+                      ? locale === "ru" ? "Заменить файл" : "Replace file"
+                      : locale === "ru" ? "Прикрепить файл" : "Attach file"}
                   </span>
                   <Input
                     aria-label="Файл подтверждения оплаты"

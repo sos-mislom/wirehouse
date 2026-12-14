@@ -76,10 +76,13 @@ export function DocumentRegistry({
     [selected, setSelected] = useState("");
   const [adding, setAdding] = useState(false),
     [dirty, setDirty] = useState(false);
+  const [fileName, setFileName] = useState("");
   const [view, setView] = useState("files");
   const closeAdding = () => {
     setAdding(false);
     setDirty(false);
+    setFileName("");
+    setType(entityType ?? "properties");
     setLinks(entityType && entityId ? [{ entityType, entityId }] : []);
   };
   const choices = (kind: keyof typeof entities) =>
@@ -136,13 +139,12 @@ export function DocumentRegistry({
       catch(error){
         if((error as {code?:string}).code==='QUEUED_OFFLINE'){
           // The queue owns the complete file bytes; no server ID is invented.
-          form.reset();setDirty(false);setAdding(false);
+          form.reset();closeAdding();
         }
         throw error;
       }
       form.reset();
-      setDirty(false);
-      setAdding(false);
+      closeAdding();
     }, "Документ добавлен");
   };
   const documentPanel = doc ? (
@@ -344,21 +346,24 @@ export function DocumentRegistry({
                 </label>
               </>
             )}
-            <div className="form-span-full">
+            {links.length > 0 && <div className="form-span-full document-upload-links">
               {links.map((l, i) => (
                 <div className="mvp-actions" key={l.entityType + l.entityId}>
                   <span>{linkLabel(l)}</span>
                   {!entityType && (
                     <IconButton
                       label="Убрать связь"
-                      onClick={() => setLinks(links.filter((_, j) => i !== j))}
+                      onClick={() => {
+                        setLinks(links.filter((_, j) => i !== j));
+                        setDirty(true);
+                      }}
                     >
                       <ActionIcon name="close" />
                     </IconButton>
                   )}
                 </div>
               ))}
-            </div>
+            </div>}
             <label>
               Категория
               <Select name="category">
@@ -369,14 +374,20 @@ export function DocumentRegistry({
                 ))}
               </Select>
             </label>
-            <label className="business-file">
+            <label className="business-file form-span-full">
               Файл, до 12 МБ
-              <Input
-                name="file"
-                type="file"
-                required
-                accept=".pdf,.docx,.xlsx,.txt,.dxf,image/jpeg,image/png,image/webp"
-              />
+              <span className="document-file-picker">
+                <ActionIcon name="upload" />
+                <span>{fileName || "Выбрать файл"}</span>
+                <Input
+                  name="file"
+                  type="file"
+                  required
+                  aria-label="Выбрать файл"
+                  onChange={(event) => setFileName(event.target.files?.[0]?.name ?? "")}
+                  accept=".pdf,.docx,.xlsx,.txt,.dxf,image/jpeg,image/png,image/webp"
+                />
+              </span>
             </label>
             <FileTransferProgress state={transfer.state} />
             <Button

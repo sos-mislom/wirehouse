@@ -1,3 +1,10 @@
+.reading-submit-form select {
+  text-overflow: ellipsis;
+}
+.reading-submit-form label > .field-hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .reading-photo-picker {
   grid-column: 1 / -1;
   display: grid;

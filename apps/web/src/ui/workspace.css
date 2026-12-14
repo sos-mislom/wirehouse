@@ -130,9 +130,31 @@
   padding: 16px 24px;
   background: #fff5db;
   flex-shrink: 0;
+  max-height: 55dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .ui-side-panel__confirm p {
   margin: 0 0 12px;
+}
+.ui-side-panel:has(> .ui-side-panel__confirm) > .ui-side-panel__footer {
+  display: none;
+}
+@media (max-width: 480px) {
+  .ui-side-panel__header h2 {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .ui-side-panel__footer .ui-actions > .ui-button:not(.ui-icon-button),
+  .ui-side-panel__footer .mvp-actions > .ui-button:not(.ui-icon-button) {
+    padding-inline: 10px;
+  }
+  .ui-side-panel__footer :is(.ui-actions, .mvp-actions) {
+    gap: 8px;
+  }
+  .ui-side-panel__confirm .ui-actions > button {
+    width: 100%;
+  }
 }
 .ui-side-panel :is(.form-grid, .business-form, .mvp-form) {
   grid-template-columns: repeat(2, minmax(0, 1fr));

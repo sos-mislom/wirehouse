@@ -142,7 +142,6 @@
 }
 .dashboard-workspace .dash-side__link.ui-button {
   min-height: 32px;
-  margin-right: -8px;
   padding-inline: 8px;
   font-size: 14px;
 }

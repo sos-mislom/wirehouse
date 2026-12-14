@@ -59,9 +59,6 @@ export function TicketAttachmentBlock({
               locale,
             )}
           </span>
-          <small className="attachment-hint">
-            {supportedFileHint(locale)} · до 100 МБ на файл
-          </small>
         </div>
         <div className="attachment-upload">
           <IconButton
@@ -75,7 +72,7 @@ export function TicketAttachmentBlock({
             hidden
             ref={uploadInput}
             className="ticket-hidden-file"
-            accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx"
+            accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
             disabled={busyAction === `ticket-attachment-upload-${ticket.id}`}
             onChange={(event) => {
               const file = event.target.files?.[0] ?? null;
@@ -85,6 +82,9 @@ export function TicketAttachmentBlock({
             type="file"
           />
         </div>
+        <small className="attachment-hint">
+          {supportedFileHint(locale)} · до 100 МБ на файл
+        </small>
       </div>
       <FileTransferProgress state={transfer.state} onRetry={() => {
         if(pending?.scope===scope)upload(pending.file);
