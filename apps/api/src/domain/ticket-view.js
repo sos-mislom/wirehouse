@@ -6,7 +6,7 @@ import { ticketExecutionFor, ticketContactsFor } from "./ticket-details.js";
 import {ticketSlaView} from "./ticket-sla.js";
 import { ticketRoutingOptions } from "./ticket-routing.js";
 import { canPlanTicketWork } from "./ticket-work-requirements.js";
-export function presentTicket(db, actor, ticket, linkedAccountId) {
+export function presentTicket(db, actor, ticket, linkedAccountId, visibleCommentCount) {
   const financialAccess = contextCan(
     db,
     actor,
@@ -17,7 +17,7 @@ export function presentTicket(db, actor, ticket, linkedAccountId) {
   return {
     ...ticket,
     slaDueAt:ticketSlaView(db,db.getById("tickets",ticket.id)).completion.dueAt,
-    commentCount: db.listTicketComments(ticket.id, actor).length,
+    commentCount: visibleCommentCount ?? db.listTicketComments(ticket.id, actor).length,
     ...ticketExecutionFor(db, ticket.id),
     financialAccess,
     ...(linkedAccountId === null || (financialAccess && linkedAccountId !== undefined)

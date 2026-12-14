@@ -446,8 +446,8 @@ export function createWorkspaceQueries(deps) {
     };
   };
 
-  const getScopedTickets = (user) => {
-    const tickets = db.listTickets().map(normalizeTicket);
+  const getScopedTickets = (user, id) => {
+    const tickets = db.listTickets({ id, actor: user }).map(normalizeTicket);
     const accounts = new Map(db.data.ticket_workflows.map(row => [row.ticketId, row.accountId]));
 
     return tickets
@@ -456,11 +456,11 @@ export function createWorkspaceQueries(deps) {
           contextCan(db, user, "workspace.read", "tickets", ticket.id) &&
           (user.role !== "worker" || ticket.assignedTo === user.id),
       )
-      .map((ticket) => presentTicket(db, user, ticket, accounts.get(ticket.id) ?? null));
+      .map((ticket) => presentTicket(db, user, ticket, accounts.get(ticket.id) ?? null, ticket.commentCount));
   };
 
   const getTicketForUser = (user, ticketId) =>
-    getScopedTickets(user).find((ticket) => ticket.id === ticketId) ?? null;
+    getScopedTickets(user, ticketId).find((ticket) => ticket.id === ticketId) ?? null;
 
   const getTenantForUser = (user, tenantId) =>
     buildScopedCollections(user).tenants.find(
@@ -473,7 +473,7 @@ export function createWorkspaceQueries(deps) {
 
   const hydrateTicket = (ticketId) =>
     db
-      .listTickets()
+      .listTickets({ id: ticketId })
       .map(normalizeTicket)
       .find((ticket) => ticket.id === ticketId) ?? null;
 

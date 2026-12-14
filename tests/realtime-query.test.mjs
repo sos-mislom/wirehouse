@@ -11,6 +11,48 @@ import {
 } from "../apps/web/src/api/read-errors.ts";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+test("Only a matching bootstrap snapshot skips the redundant workspace read", async t => {
+  const cursor = { epoch: "5b93244f-280c-4229-89db-500f01bdecad", revision: "50" };
+  let calls = 0;
+  const client = new QueryClient(async (_token, path, _signal, revision) => {
+    calls++;
+    if (path === "/api/tickets") revision(cursor.epoch + ":50");
+    return [];
+  }, 1);
+  t.after(() => client.dispose());
+  for (const path of ["/api/tickets", "/api/operations"]) {
+    await client.request("a", path);
+    t.after(client.subscribe("a", path, () => {}));
+  }
+  client.invalidate("a", undefined, cursor);
+  await sleep(20);
+  assert.equal(calls, 3, "the unversioned response must be refreshed");
+  client.invalidate("a", undefined, { ...cursor, revision: "51" });
+  await sleep(20);
+  assert.equal(calls, 5);
+  client.invalidate("a", ["workspace"]);
+  await sleep(20);
+  assert.equal(calls, 6, "ordinary changes always refresh");
+});
+
+test("An initial checkpoint racing an in-flight read reconciles the actual returned version", async t => {
+  for (const match of [true, false]) {
+    const cursor = { epoch: "5b93244f-280c-4229-89db-500f01bdecad", revision: "50" };
+    let calls = 0;
+    const client = new QueryClient(async (_token, _path, _signal, stamp) => {
+      calls++;
+      stamp(cursor.epoch + (match ? ":50" : ":49"));
+      return [];
+    }, 1);
+    t.after(() => client.dispose());
+    t.after(client.subscribe("a", "/api/tickets", () => {}));
+    const pending = client.request("a", "/api/tickets");
+    client.invalidate("a", undefined, cursor);
+    await pending;
+    await sleep(20);
+    assert.equal(calls, match ? 1 : 2);
+  }
+});
 test('Search failure metadata distinguishes offline from denied access and clears after a successful read',async(t)=>{
   let failure=Object.assign(new Error('Нет сети'),{status:0});
   const client=new QueryClient(async()=>{if(failure)throw failure;return {ids:['own']};});

@@ -29,7 +29,10 @@ export function createOperationsRoutes({
       if (!user) return true;
       try {
         if (method === "GET" && pathname === "/api/operations") {
-          ok(response, getOperations(db, user, { includeFloorplans: url.searchParams.get("floorplans") !== "omit" }));
+          ok(response, getOperations(db, user, {
+            includeFloorplans: url.searchParams.get("floorplans") !== "omit",
+            includeAudit: url.searchParams.get("audit") !== "omit",
+          }));
           return true;
         }
         const body = await parseJsonBody(request);

@@ -73,6 +73,7 @@ export function resourcesForPath(path: string): RealtimeResource[] {
   if (pathname === "/api/chat/comments" || /^\/api\/tickets\/[^/]+\/comments$/.test(pathname)) return ["workspace", "access"];
   if (pathname === "/api/auth/me") return ["session"];
   if (pathname === "/api/audit") return ["audit"];
+  if (pathname === "/api/notifications/deliveries") return ["workspace", "audit"];
   if (pathname === "/api/accounting/exchange") return ["exchange"];
   if (pathname.startsWith("/api/accounting")) return ["accounting", "access"];
   if (pathname.startsWith("/api/access")) return ["access", "session"];

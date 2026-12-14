@@ -58,7 +58,7 @@ import { runMaintenance } from "./operations.js";
 
 import { config } from "./config.js";
 import { openDatabase } from "./persistence/database.js";
-import { floorplanReadFor, readCollectionsFor } from "./persistence/read-profiles.js";
+import { floorplanReadFor, isInboxRead, readCollectionsFor } from "./persistence/read-profiles.js";
 import { PostgresTtlStore } from "./infrastructure/postgres-ttl-store.js";
 import { bufferedResponse } from "./http/buffered-response.js";
 import { canonicalizeApiUrl, currentRequestTrace, safeTraceCode, withRequestTrace } from "./http/request-trace.js";
@@ -730,8 +730,13 @@ const server = createApiServer(withRequestTrace(async (request, response) => {
     if(pathname.startsWith("/api/auth/"))authSessions.transport.configureCors(request,pending);
     const idempotencyKey = idempotencyKeyFor(request, method, url);
     const reportRead=method==='POST'&&/^\/api\/reports\/[^/]+\/export$/.test(pathname);
+    const inboxRecipient = method === "GET" && isInboxRead(pathname) ? async () => {
+      await prepareAuthentication(request);
+      return authenticate(request)?.id ?? null;
+    } : undefined;
     await db.requestScope(
       {
+        inboxRecipient,
         readOnly: method === "GET" || method === "HEAD" || reportRead,
         operationsView: method === "GET" && pathname === "/api/operations",
         floorplanRead: method === "GET" ? floorplanReadFor(pathname, url.searchParams) : undefined,
@@ -742,7 +747,7 @@ const server = createApiServer(withRequestTrace(async (request, response) => {
         source: `${method} ${pathname}`,
       },
       async () => {
-        await prepareAuthentication(request);
+        if (!inboxRecipient) await prepareAuthentication(request);
         // Authenticate every attempt against the current user and route
         // permissions, including cached replies from an earlier session.
         const actor = idempotencyKey ? requireAuth(request, pending) : null;
@@ -781,6 +786,10 @@ const server = createApiServer(withRequestTrace(async (request, response) => {
           }
         }
         if (!handled) notFound(pending);
+        if (method === "GET" && pending.statusCode === 200 && startupReads.has(pathname) && authenticate(request)) {
+          const { epoch, revision } = await db.realtimeState();
+          pending.setHeader("X-Workspace-Revision", `${epoch}:${revision}`);
+        }
         // Saved in the same transaction: if the command rolls back, so does this.
         if (
           idempotency &&
@@ -832,6 +841,10 @@ const server = createApiServer(withRequestTrace(async (request, response) => {
   }
 }));
 
+const startupReads = new Set([
+  "/api/auth/me", "/api/dashboard/overview", "/api/tickets",
+  "/api/operations", "/api/checklist-templates",
+]);
 const realtime = attachRealtime(server, {
   db,
   databaseUrl: config.databaseUrl,

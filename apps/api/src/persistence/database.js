@@ -4,6 +4,7 @@ import { WarehouseDatabase } from "../database.js";
 import { createPool, WRITE_LOCK } from "./pool.js";
 import { assertMigrated } from "./migrate.js";
 import { loadRows, flushRows } from "./rows.js";
+import { withDeliveryJournal } from "./delivery-journal.js";
 import { isDeepStrictEqual } from "node:util";
 import { appendAudit } from "./audit.js";
 import { publicAuditEvent, storedAuditChanges } from "../services/audit-privacy.js";
@@ -17,6 +18,17 @@ import { createObservabilityRepository } from "./observability.js";
 import {createBackgroundJobsRepository} from './background-jobs.js';
 import {createIndexedSearchRepository} from './indexed-search.js';
 import { createIntegrationCircuitsRepository } from "./integration-circuits.js";
+
+async function publishChanges(client, resources) {
+  if (!resources.length) return;
+  const { rows } = await client.query(
+    "UPDATE warehouse.realtime_state SET revision=revision+1 WHERE id RETURNING epoch::text, revision::text",
+  );
+  if (!rows[0]) throw new Error("Realtime checkpoint is missing");
+  await client.query("SELECT pg_notify('wirehouse_changes', $1)", [
+    JSON.stringify({ type: "invalidate", cursor: rows[0], resources }),
+  ]);
+}
 
 export async function openDatabase({ databaseUrl }) {
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
@@ -55,6 +67,10 @@ export async function openDatabase({ databaseUrl }) {
       onChange: () => { context.getStore().authChanged = true; },
     }),
     backend: "postgres",
+    deliveryScope(operation, fn) {
+      if (context.getStore()) throw new Error("Delivery requires a separate transaction");
+      return withDeliveryJournal(pool, operation, fn, publishChanges);
+    },
     async health() {
       await (context.getStore()?.client ?? pool).query("SELECT 1");
       return true;
@@ -81,7 +97,8 @@ export async function openDatabase({ databaseUrl }) {
       await pool.end();
     },
     async realtimeState() {
-      const { rows } = await pool.query(
+      // Keep the response revision and the data in the same SQL snapshot.
+      const { rows } = await (context.getStore()?.client ?? pool).query(
         "SELECT epoch::text, revision::text FROM warehouse.realtime_state WHERE id",
       );
       if (!rows[0]) throw new Error("Realtime checkpoint is missing");
@@ -227,10 +244,10 @@ export async function openDatabase({ databaseUrl }) {
       return exchangeExportRows(scope.client, query, limit);
     },
     async requestScope(
-      { readOnly = false, source = "system", collections, floorplanRead, operationsView = false } = {},
+      { readOnly = false, source = "system", collections, floorplanRead, operationsView = false, inboxRecipient } = {},
       fn,
     ) {
-      if (!readOnly && (collections || floorplanRead || operationsView))
+      if (!readOnly && (collections || floorplanRead || operationsView || inboxRecipient))
         throw new Error("Partial write models are not supported");
       if (context.getStore())
         throw new Error("Nested database request scopes are not supported");
@@ -250,7 +267,17 @@ export async function openDatabase({ databaseUrl }) {
           // own SQL repository. Readers never take this lock or wait for writers.
           await client.query("SELECT pg_advisory_xact_lock($1,$2)", WRITE_LOCK);
         }
+        // Resolve the session inside the same read snapshot as its inbox.
+        const inboxUserId = inboxRecipient
+          ? await context.run({ client, readOnly }, inboxRecipient)
+          : undefined;
+        const appendDeliveriesOnly = !readOnly && (
+          /^POST \/api\/tickets\/[a-zA-Z0-9-]+\/comments$/.test(source) ||
+          /^PUT \/api\/tickets\/[a-zA-Z0-9-]+\/checklist\/[a-zA-Z0-9-]+$/.test(source)
+        );
         const before = await loadRows(client, {
+          inboxUserId,
+          appendDeliveriesOnly,
           auditLimit: 200,
           collections,
           floorplanRead,
@@ -291,23 +318,12 @@ export async function openDatabase({ databaseUrl }) {
           appendAudit(before, domain.data, audit);
           const changed = [];
           await flushRows(client, before, domain.data, {
+            appendDeliveriesOnly,
             onTableChange: (name) => changed.push(name),
           });
           const resources = resourcesForChanges(changed);
           if (scope.authChanged && !resources.includes("workspace")) resources.push("workspace");
-          if (resources.length) {
-            const { rows } = await client.query(
-              "UPDATE warehouse.realtime_state SET revision=revision+1 WHERE id RETURNING epoch::text, revision::text",
-            );
-            if (!rows[0]) throw new Error("Realtime checkpoint is missing");
-            await client.query("SELECT pg_notify('wirehouse_changes', $1)", [
-              JSON.stringify({
-                type: "invalidate",
-                cursor: rows[0],
-                resources,
-              }),
-            ]);
-          }
+          await publishChanges(client, resources);
         }
         await client.query("COMMIT");
       } catch (error) {

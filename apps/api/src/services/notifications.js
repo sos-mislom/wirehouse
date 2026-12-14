@@ -152,17 +152,16 @@ export function createNotificationsService({
   // repeat of a send whose provider acceptance is unknown.
   const drainNotificationDeliveries = () => {
     if (draining) return draining;
-    const scope = (fn) =>
-      typeof db.requestScope === "function"
-        ? db.requestScope(
-            { readOnly: false, source: "notification-delivery" },
-            fn,
-          )
-        : fn();
+    const scope = (operation, fn) => {
+      if (typeof db.deliveryScope === "function") return db.deliveryScope(operation, fn);
+      if (typeof db.requestScope === "function")
+        return db.requestScope({ readOnly: false, source: "notification-delivery" }, () => fn(db));
+      return fn(db);
+    };
     const execute = async () => {
-      await scope(() => db.recoverNotificationDeliveryAttempts());
+      await scope("recover", store => store.recoverNotificationDeliveryAttempts());
       for (let count = 0; count < 100; count++) {
-        const job = await scope(() => {
+        const job = await scope("claim", db => {
           const next = db.data.notification_deliveries.find(
             (r) =>
               ["email", "push"].includes(r.channel) && r.status === "pending",
@@ -251,7 +250,7 @@ export function createNotificationsService({
             outcomes: [],
           };
         }
-        await scope(() => db.finishNotificationDelivery(job.attemptId, result));
+        await scope({ attemptId: job.attemptId }, store => store.finishNotificationDelivery(job.attemptId, result));
       }
     };
     draining = (backgroundJobs?backgroundJobs.run('notification_delivery',execute):execute()).finally(() => {

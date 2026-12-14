@@ -1,15 +1,16 @@
 import { SystemStatus } from "../administration/SystemStatus";
 import { lazy, useEffect } from "react";
+import { warmRoutes } from "./warmRoutes";
 import { canAccessManagerScreen } from "../../shared/manager-screen-access";
 import { Agenda } from "../../Agenda";
 import { requestBillingView } from "../billing/billing-view";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { Button } from "../../ui";
-const Operations = lazy(() =>
+const loadOperations = () =>
   import("../operations/Operations").then((module) => ({
     default: module.Operations,
-  })),
-);
+  }));
+const Operations = lazy(loadOperations);
 
 import { ManagerFormScreen } from "./ManagerFormScreen";
 
@@ -28,11 +29,11 @@ const ManagerTenantDetail = lazy(() =>
     default: module.ManagerTenantDetail,
   })),
 );
-const ManagerObjects = lazy(() =>
+const loadManagerObjects = () =>
   import("../portfolio/ManagerObjects").then((module) => ({
     default: module.ManagerObjects,
-  })),
-);
+  }));
+const ManagerObjects = lazy(loadManagerObjects);
 const ManagerObjectLaunch = lazy(() =>
   import("../portfolio/ManagerObjectLaunch").then((module) => ({
     default: module.ManagerObjectLaunch,
@@ -53,31 +54,31 @@ const ManagerLeases = lazy(() =>
     default: module.ManagerLeases,
   })),
 );
-const ManagerBilling = lazy(() =>
+const loadManagerBilling = () =>
   import("../billing/ManagerBilling").then((module) => ({
     default: module.ManagerBilling,
-  })),
-);
-const ManagerTickets = lazy(() =>
+  }));
+const ManagerBilling = lazy(loadManagerBilling);
+const loadManagerTickets = () =>
   import("../tickets/ManagerTickets").then((module) => ({
     default: module.ManagerTickets,
-  })),
-);
+  }));
+const ManagerTickets = lazy(loadManagerTickets);
 const ManagerTicketCreate = lazy(() =>
   import("../tickets/ManagerTicketCreate").then((module) => ({
     default: module.ManagerTicketCreate,
   })),
 );
-const ManagerTicketDetail = lazy(() =>
+const loadManagerTicketDetail = () =>
   import("../tickets/ManagerTicketDetail").then((module) => ({
     default: module.ManagerTicketDetail,
-  })),
-);
-const ManagerChat = lazy(() =>
+  }));
+const ManagerTicketDetail = lazy(loadManagerTicketDetail);
+const loadManagerChat = () =>
   import("../chat/ManagerChat").then((module) => ({
     default: module.ManagerChat,
-  })),
-);
+  }));
+const ManagerChat = lazy(loadManagerChat);
 const ManagerNotifications = lazy(() =>
   import("../dashboard/ManagerNotifications").then((module) => ({
     default: module.ManagerNotifications,
@@ -121,6 +122,13 @@ export function ManagerScreen() {
   } = useWorkspace();
 
   const accessible = canAccessManagerScreen(session.user, managerScreen, overview);
+  const billingAllowed = canAccessManagerScreen(session.user, "billing", overview);
+  useEffect(() => warmRoutes([
+    [loadManagerTickets, loadManagerChat],
+    [loadManagerTicketDetail, loadManagerObjects],
+    billingAllowed ? [loadManagerBilling] : [],
+    [loadOperations],
+  ]), [billingAllowed]);
   useEffect(() => {
     if (!accessible) setManagerScreen("dashboard");
   }, [accessible, setManagerScreen]);

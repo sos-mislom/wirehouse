@@ -45,7 +45,8 @@ export function connectRealtime({
     navigator.onLine !== false && offlineStatus.get() === null &&
     Date.now() - acknowledged < 60_000;
   queries.canReuseOnRemount = canReuseOnRemount;
-  const accept = (next: RealtimeCursor, full = false) => {
+  let firstReady = true;
+  const accept = (next: RealtimeCursor, full = false, initial = !cursor) => {
     if (
       !full &&
       cursor?.epoch === next.epoch &&
@@ -58,7 +59,7 @@ export function connectRealtime({
       cursor.revision !== next.revision;
     cursor = next;
     if (full || changed) {
-      queries.invalidate(token);
+      queries.invalidate(token, undefined, initial ? next : undefined);
       lastResync = Date.now();
     }
     return changed;
@@ -124,7 +125,8 @@ export function connectRealtime({
         ready = true;
         attempt = 0;
         clearTimeout(handshake);
-        accept(message.cursor, true);
+        accept(message.cursor, true, firstReady);
+        firstReady = false;
         current.send(JSON.stringify({ type: "check" }));
         void check(); // Independent post-connect check closes the startup race.
       } else if (!ready) {

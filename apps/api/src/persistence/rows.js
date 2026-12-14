@@ -18,6 +18,8 @@ export async function loadRows(
     floorplanRead,
     operationsView = false,
     retainReadingPhotoHistory = false,
+    inboxUserId,
+    appendDeliveriesOnly = false,
   } = {},
 ) {
   const names = [...new Set(collections)];
@@ -25,6 +27,37 @@ export async function loadRows(
     if (!Object.hasOwn(tables, name))
       throw new Error(`Unknown collection: ${name}`);
   if (!names.length) return {};
+  // Comments create new deliveries and checklist edits never edit old ones.
+  // Keep the event index for deduplication. Never diff against a partial set
+  // of old deliveries: this path can only append (see flushRows).
+  if (appendDeliveriesOnly) {
+    const data = await loadRows(client, {
+      auditLimit, retainReadingPhotoHistory,
+      collections: names.filter(name => !deliveryHistory.has(name)),
+    });
+    for (const name of deliveryHistory) data[name] = [];
+    return data;
+  }
+  if (inboxUserId !== undefined) {
+    const deliveries = "channel = 'in_app' AND recipient_user_id = $1";
+    const filters = new Map([
+      ["notification_deliveries", deliveries],
+      ["notification_events", `id IN (SELECT notification_id FROM warehouse.notification_deliveries WHERE ${deliveries})`],
+      ["notification_reads", "user_id = $1"],
+    ]);
+    const data = await loadRows(client, {
+      collections: names.filter(name => !filters.has(name)),
+      auditLimit, retainReadingPhotoHistory, floorplanRead, operationsView,
+    });
+    for (const [name, where] of filters) {
+      if (!names.includes(name)) continue;
+      const { rows } = await client.query(
+        `SELECT * FROM ${relation(name)} WHERE ${where} ORDER BY _sequence`, [inboxUserId],
+      );
+      data[name] = rows.map(row => decodeRow(name, row));
+    }
+    return data;
+  }
   if (floorplanRead && names.includes("floor_plans")) {
     const related = await loadRows(client, {
       auditLimit, retainReadingPhotoHistory,
@@ -92,10 +125,33 @@ export function normalizedData(data) {
     throw new Error(`Unknown collections: ${unknown.join(", ")}`);
   return normalized;
 }
-export async function flushRows(client, before, after, { onTableChange } = {}) {
+const deliveryHistory = new Set(["notification_deliveries", "notification_attempts"]);
+export async function flushRows(client, before, after, { onTableChange, appendDeliveriesOnly = false } = {}) {
   assertBusinessReferences(after);
+  if (appendDeliveriesOnly && (before.notification_deliveries.length || before.notification_attempts.length ||
+      after.notification_attempts.length)) throw new Error("Cannot change delivery history in an append-only command");
+  return flushCollections(client, before, after, Object.keys(tables), onTableChange, appendDeliveriesOnly);
+}
+
+// Only the outbound worker owns this narrow write path. Business transactions
+// still require the complete model and all cross-collection integrity checks.
+export async function flushDeliveryJournal(client, before, after) {
+  const names = ["notification_deliveries", "notification_attempts", "audit_log"];
+  for (const name of names) {
+    if (after[name].length < before[name].length ||
+        before[name].some((row, i) => row.id !== after[name][i].id))
+      throw new Error("Cannot remove notification history");
+  }
+  if (before.notification_deliveries.length !== after.notification_deliveries.length ||
+      after.notification_deliveries.some(row => !["email", "push"].includes(row.channel)))
+    throw new Error("Only existing outbound deliveries can be updated");
+  return flushCollections(client, before, after, names);
+}
+
+async function flushCollections(client, before, after, names, onTableChange, appendDeliveriesOnly = false) {
   let written = 0;
-  for (const [name, table] of Object.entries(tables)) {
+  for (const name of names) {
+    const table = tables[name];
     const writtenBefore = written;
     const oldRows = new Map(
       before[name].map((row) => [rowKey(table, row), row]),
@@ -134,7 +190,8 @@ export async function flushRows(client, before, after, { onTableChange } = {}) {
         .join(",");
       // Immutable history uses INSERT privileges only. A duplicate identity is
       // a conflict and rolls back the transaction instead of rewriting history.
-      const appendOnly = ["audit_log", "service_acts", "handover_events", "handover_documents"].includes(name);
+      const appendOnly = (appendDeliveriesOnly && deliveryHistory.has(name)) ||
+        ["audit_log", "service_acts", "handover_events", "handover_documents"].includes(name);
       const conflict = appendOnly ? "" : ` ON CONFLICT (${keyColumns.map((c) => quote(c.sql)).join(",")}) DO UPDATE SET ${update}`;
       await client.query(
         `INSERT INTO ${relation(name)} (${table.columns.map((c) => quote(c.sql)).join(",")}) VALUES ${values}${conflict}`,

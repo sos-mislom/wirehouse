@@ -1,4 +1,5 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
+import { warmRoutes } from "./warmRoutes";
 import { useWorkspace } from "../../app/WorkspaceContext";
 
 const Overview = lazy(() =>
@@ -14,14 +15,14 @@ const Portfolio = lazy(() =>
 const Leases = lazy(() =>
   import("../leases/Leases").then((module) => ({ default: module.Leases })),
 );
-const Service = lazy(() =>
-  import("../tickets/Service").then((module) => ({ default: module.Service })),
-);
-const TenantChat = lazy(() =>
+const loadService = () =>
+  import("../tickets/Service").then((module) => ({ default: module.Service }));
+const Service = lazy(loadService);
+const loadTenantChat = () =>
   import("../tenants/TenantChat").then((module) => ({
     default: module.TenantChat,
-  })),
-);
+  }));
+const TenantChat = lazy(loadTenantChat);
 const Admin = lazy(() =>
   import("../administration/Admin").then((module) => ({
     default: module.Admin,
@@ -30,6 +31,7 @@ const Admin = lazy(() =>
 export function Section() {
   const { activeWorkspaceSection, isTenant, canManagePortfolio, t } =
     useWorkspace();
+  useEffect(() => isTenant ? warmRoutes([[loadService, loadTenantChat]]) : undefined, [isTenant]);
 
   if (activeWorkspaceSection === "overview") {
     return <Overview />;

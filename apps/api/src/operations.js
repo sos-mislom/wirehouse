@@ -924,7 +924,7 @@ export function addWorkLog(db, user, ticketId, body) {
     return record;
   });
 }
-export function getOperations(db, user, { includeFloorplans = true } = {}) {
+export function getOperations(db, user, { includeFloorplans = true, includeAudit = true } = {}) {
   // The same unit/property may occur in hundreds of records. Access decisions
   // belong to this actor and this snapshot only.
   const properties = new Map(), units = new Map();
@@ -1049,7 +1049,7 @@ export function getOperations(db, user, { includeFloorplans = true } = {}) {
           ),
         }))
     : [];
-  result.audit = hasPermission(user, "audit.read")
+  result.audit = includeAudit && hasPermission(user, "audit.read")
     ? db.data.audit_log.slice(-200).reverse().map(publicAuditEvent)
     : [];
   return result;

@@ -18,8 +18,8 @@ const Context = createContext<QueryClient | null>(null);
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
-      new QueryClient((token, path, signal) =>
-        apiRequest(path, { token, signal }),
+      new QueryClient((token, path, signal, onRevision) =>
+        apiRequest(path, { token, signal, onRevision }),
       ),
   );
   useEffect(() => () => client.dispose(), [client]);

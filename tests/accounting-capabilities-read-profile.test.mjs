@@ -51,7 +51,7 @@ async function capabilities(f, { id = sourceId, key = token, method = "GET", env
 
 test("Only the exact machine capabilities path gets the three-table read profile", () => {
   assert.deepEqual(readCollectionsFor(pathname), ["users", "accounting_sources", "integration_reports"]);
-  const workspace = readCollectionsFor("/api/dashboard/overview");
+  const workspace = readCollectionsFor("/api/integrations/accounting");
   for (const path of [
     pathname + "/", pathname + "/extra", pathname + "-extra",
     pathname.replace("/capabilities", "/messages"),

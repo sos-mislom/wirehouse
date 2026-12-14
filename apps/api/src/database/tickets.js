@@ -42,9 +42,20 @@ import {
   ticketSlaHoursByPriority,
 } from "./constants.js";
 
+function countsByTicket(rows, visible = (_row) => true) {
+  const counts = new Map();
+  for (const row of rows)
+    if (visible(row)) counts.set(row.ticket_id, (counts.get(row.ticket_id) ?? 0) + 1);
+  return counts;
+}
+
 export class TicketsDatabase extends LeasesDatabase {
   listTickets(filters = {}) {
+    const comments = countsByTicket(this.data.ticket_comments,
+      row => !filters.actor || canReadCommentAudience(filters.actor, row));
+    const attachments = countsByTicket(this.data.ticket_attachments);
     const rows = this.data.tickets
+      .filter(ticket => !filters.id || ticket.id === filters.id)
       .filter((ticket) =>
         filters.propertyId ? ticket.property_id === filters.propertyId : true,
       )
@@ -64,12 +75,8 @@ export class TicketsDatabase extends LeasesDatabase {
         const assignedTo = ticket.assigned_to
           ? this.getById("users", ticket.assigned_to)
           : null;
-        const commentCount = this.data.ticket_comments.filter(
-          (comment) => comment.ticket_id === ticket.id,
-        ).length;
-        const attachmentCount = this.data.ticket_attachments.filter(
-          (attachment) => attachment.ticket_id === ticket.id,
-        ).length;
+        const commentCount = comments.get(ticket.id) ?? 0;
+        const attachmentCount = attachments.get(ticket.id) ?? 0;
 
         return {
           ...ticket,

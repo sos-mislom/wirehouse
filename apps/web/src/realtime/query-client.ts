@@ -1,6 +1,7 @@
 import {
   resourcesForPath,
   type RealtimeResource,
+  type RealtimeCursor,
 } from "../../../../packages/contracts/src/realtime.ts";
 import {
   isRequestCancelled,
@@ -19,11 +20,14 @@ type Entry = {
   pending?: Promise<unknown>;
   abort?: AbortController;
   generation: number;
+  revision?: string;
+  requestedAt?: number;
+  startupRevision?: string;
   attempts: number;
   retry?: ReturnType<typeof setTimeout>;
   touched: number;
 };
-type Read = <T>(token: string, path: string, signal: AbortSignal) => Promise<T>;
+type Read = <T>(token: string, path: string, signal: AbortSignal, onRevision: (revision: string) => void) => Promise<T>;
 
 // Shared by several screens and covered by the server's resource invalidations.
 const sharedRegisters = new Set([
@@ -126,15 +130,21 @@ export class QueryClient {
     e.retry = undefined;
     this.queued.delete(e);
     const generation = e.generation;
+    e.requestedAt = Date.now();
+    e.revision = undefined;
+    e.startupRevision = undefined;
     const abort = new AbortController();
+    let revision: string | undefined;
     let cancelled = false;
     e.abort = abort;
     e.stale = false;
     this.publish(e, { ...e.snapshot, loading: true });
     const pending = Promise.resolve()
-      .then(() => this.read(e.token, e.path, abort.signal))
+      .then(() => this.read(e.token, e.path, abort.signal, value => { revision = value; }))
       .then((data) => {
         if (abort.signal.aborted) throw new RequestCancelledError();
+        e.revision = revision;
+        if (e.startupRevision && e.startupRevision !== revision) e.generation++;
         e.attempts = 0;
         e.errorStatus = undefined;
         if (generation === e.generation && sharedRegisters.has(e.path.split("?")[0])) {
@@ -199,7 +209,9 @@ export class QueryClient {
     e.pending = pending;
     return pending;
   }
-  invalidate(token: string, resources?: readonly RealtimeResource[]) {
+  invalidate(token: string, resources?: readonly RealtimeResource[], startup?: RealtimeCursor) {
+    const now = Date.now();
+    const earliest = Math.max(now - 15_000, new Date(now).setUTCHours(0, 0, 0, 0));
     for (const e of this.entries.values()) {
       if (
         e.token !== token ||
@@ -207,6 +219,16 @@ export class QueryClient {
           !resourcesForPath(e.path).some((r) => resources.includes(r)))
       )
         continue;
+      // Only a fresh, session-local response from the exact handshake snapshot
+      // can replace the initial resync. Unversioned/offline data is revalidated.
+      if (startup && !e.stale && e.requestedAt && e.requestedAt >= earliest && e.requestedAt <= now) {
+        const revision = `${startup.epoch}:${startup.revision}`;
+        if (e.revision === revision) continue;
+        if (e.pending && !e.revision) {
+          e.startupRevision = revision;
+          continue;
+        }
+      }
       e.stale = true;
       e.reuseUntil = 0;
       e.generation++;

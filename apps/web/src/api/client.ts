@@ -87,6 +87,7 @@ export async function apiRequest<T>(
     method?: string;
     body?: unknown;
     signal?: AbortSignal;
+    onRevision?: (revision: string) => void;
     // Set by the offline queue when it resends a saved command.
     idempotencyKey?: string;
     fromOutbox?: boolean;
@@ -186,7 +187,11 @@ export async function apiRequest<T>(
         undefined, errorCorrelation(response, payload),
       );
     }
-    if (method === "GET") saveResponse(path, options.token, payload);
+    if (method === "GET") {
+      saveResponse(path, options.token, payload);
+      const revision = response.headers.get("X-Workspace-Revision");
+      if (revision) options.onRevision?.(revision);
+    }
     return payload as T;
   } catch (error) {
     const failure = withErrorCorrelation(normalizeRequestError(error, options.signal), traceId);
