@@ -362,7 +362,7 @@ export function createAuthRoutes({
         const code = config.tenantOtpCode ?? createOtpCode(),
           delivery = await deliverTenantOtp({ user, phone, code });
         if (!delivery.delivered && !config.allowOtpWithoutDelivery) {
-          serviceUnavailable(response, "Доставка кода пока недоступна");
+          serviceUnavailable(response, "Не получилось отправить код. Попробуйте позже или войдите по паролю.");
           return true;
         }
         authChallenges.saveOtp({ phone, code, channels: delivery.channels });

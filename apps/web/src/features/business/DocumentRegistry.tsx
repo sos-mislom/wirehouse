@@ -46,6 +46,7 @@ export function DocumentRegistry({
   onTargetClose?: () => void;
 }) {
   const { session, overview, operations, tickets } = useWorkspace(),
+    isTenant = session.user.role === "tenant",
     { token, user } = session;
   const transfer = useFileTransfer(`${sessionIdentity(token)}/documents`);
   const path = targetOnly && targetDocumentId ? `/api/documents/${targetDocumentId}` :
@@ -150,7 +151,7 @@ export function DocumentRegistry({
       <Feedback {...resource} />
       <p>{doc.links.map(linkLabel).join("; ")}</p>
       <p className="field-hint">
-        {doc.source==="one_c" ? "1С" : "bytrix"} · Версия {doc.sourceVersion??doc.version??1} · {doc.accessLevel==="staff" ? "Сотрудникам" : "По правам записи"} · {" "}
+        {!isTenant && <>{doc.source==="one_c" ? "1С" : "bytrix"} · Версия {doc.sourceVersion??doc.version??1} · {doc.accessLevel==="staff" ? "Сотрудникам" : "По правам записи"} · {" "}</>}
         {doc.sizeBytes ? `${(doc.sizeBytes / 1024).toFixed(1)} КБ · ` : ""}
         {date(doc.createdAt)}{doc.authorName ? " · " + doc.authorName : ""}
       </p>
@@ -192,6 +193,9 @@ export function DocumentRegistry({
         <>
           <Register
             title="Документы"
+            empty={hasPermission(user, "documents.write")
+              ? "Документов пока нет. Добавьте первый кнопкой «+»."
+              : "Документов пока нет. Здесь появятся договоры, акты и другие файлы по вашему помещению."}
             action={
               hasPermission(user, "documents.write") && (
                 <IconButton
@@ -204,7 +208,17 @@ export function DocumentRegistry({
               )
             }
             rows={resource.data.items.filter(
-              (d) => !category || d.category === category,
+              (d) =>
+                (!category || d.category === category) &&
+                // A tenant's photos from tickets stay in the ticket; here the
+                // tenant sees contracts, acts and other paperwork.
+                !(
+                  isTenant &&
+                  !entityType &&
+                  d.category === "photo" &&
+                  d.links.length > 0 &&
+                  d.links.every((l) => l.entityType === "tickets")
+                ),
             )}
             searchText={(d) => [
               d.name, d.category, categoryLabels[d.category as keyof typeof categoryLabels],
@@ -234,9 +248,10 @@ export function DocumentRegistry({
                 render: (d) =>
                   d.links.map((l) => <small key={l.id}>{linkLabel(l)}</small>),
               },
-              {
-                key:"version",label:"Источник / версия",render:(d)=><span>{d.source==="one_c"?"1С":"bytrix"} · {d.version??1}</span>, optional:true,
-              },
+              // Accounting source and revision are bookkeeping details for staff.
+              ...(isTenant ? [] : [{
+                key:"version",label:"Источник / версия",render:(d: (typeof resource.data.items)[number])=><span>{d.source==="one_c"?"1С":"bytrix"} · {d.version??1}</span>, optional:true,
+              }]),
               {
                 key: "date",
                 label: "Добавлен",

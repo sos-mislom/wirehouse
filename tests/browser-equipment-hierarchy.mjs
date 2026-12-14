@@ -178,7 +178,8 @@ test(
       .click();
     await page
       .getByRole("dialog")
-      .getByText("Система: Наружное освещение", { exact: true })
+      .locator(".equipment-facts > div", { hasText: "Система" })
+      .getByText("Наружное освещение", { exact: true })
       .waitFor();
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 960 });

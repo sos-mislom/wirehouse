@@ -60,7 +60,11 @@ export function HandoverWorkspace() {
         rows={page.error ? [] : page.items}
         pagination={page}
         searchable={false}
-        empty="Осмотров пока нет."
+        empty={session.user.role === "tenant"
+          ? "Осмотров пока нет. Управляющая компания назначит осмотр при приёмке или возврате помещения и пришлёт уведомление."
+          : writable
+            ? "Осмотров пока нет. Назначьте осмотр кнопкой «+» при приёмке или возврате помещения."
+            : "Осмотров пока нет."}
         onSelect={(row) => setSelected(row.id)}
         action={
           writable && (

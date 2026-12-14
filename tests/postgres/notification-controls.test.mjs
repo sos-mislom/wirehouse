@@ -217,8 +217,8 @@ test(
     });
     const base = `http://127.0.0.1:${port}`;
     let ready = false;
-    const deadline = Date.now() + 30000;
-    while (Date.now() < deadline) {
+    const deadline = performance.now() + 30000;
+    while (performance.now() < deadline) {
       if (child.exitCode !== null)
         assert.fail(`Fixture API exited: ${error.slice(-1000)}`);
       try {

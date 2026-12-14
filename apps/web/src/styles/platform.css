@@ -200,7 +200,7 @@
   font-size: 16px;
 }
 .structure-node-header > h5 {
-  font-size: 15px;
+  font-size: 16px;
 }
 .structure-node-header > h6 {
   font-size: 14px;
@@ -220,7 +220,7 @@
 }
 .structure-units span {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 12px;
 }
 .plan-workspace {
   display: grid;
@@ -260,7 +260,7 @@
 .plan-upload {
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
   max-width: 220px;
 }
 .plan-upload input {
@@ -298,7 +298,7 @@
 }
 .forecast-detail dt {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 12px;
 }
 .forecast-detail dd {
   margin: 0;

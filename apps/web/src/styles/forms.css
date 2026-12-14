@@ -28,7 +28,7 @@
   background: var(--surface-muted);
   color: var(--ink-soft);
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .chip-button:hover {

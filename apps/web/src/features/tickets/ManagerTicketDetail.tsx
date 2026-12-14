@@ -56,7 +56,7 @@ function readView(key: string): View {
 }
 
 export function ManagerTicketDetail() {
-  const { selectedTicket, session, t } = useWorkspace();
+  const { selectedTicket, session, setManagerScreen, ticketFrom } = useWorkspace();
   return selectedTicket ? (
     <TicketRecord
       key={`${session.user.id}:${selectedTicket.id}`}
@@ -64,7 +64,13 @@ export function ManagerTicketDetail() {
     />
   ) : (
     <section className="mvp-page ticket-record">
-      <div className="empty-state">{t.hints.ticketEmpty}</div>
+      <div className="empty-state ticket-not-found" role="status">
+        <strong>Заявка не найдена</strong>
+        <p>Её могли удалить, или у вас нет к ней доступа.</p>
+        <Button variant="primary" onClick={() => setManagerScreen(ticketFrom || "tickets")}>
+          К списку заявок
+        </Button>
+      </div>
     </section>
   );
 }
@@ -116,6 +122,35 @@ export function TicketRecord({
   const storageKey = `wirehouse.ticket.view.v2:${session.user.id}:${ticket.id}`;
   const [view, setView] = useState<View>(() => readView(storageKey));
   const recordFrame = useRef<HTMLElement>(null);
+  // On a phone the header stays on top while the work scrolls; once the
+  // user scrolls it folds to the number, status and a one-line title.
+  const [headerFolded, setHeaderFolded] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 760px)");
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      // Fold only when the page stays scrollable after folding, so it
+      // cannot bounce between the two states at the end of a short card.
+      const room =
+        document.documentElement.scrollHeight - window.innerHeight > 320;
+      setHeaderFolded((folded) =>
+        !query.matches ? false : folded ? y > 4 : y > 48 && room,
+      );
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    query.addEventListener("change", update);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      query.removeEventListener("change", update);
+    };
+  }, [ticket.id]);
   const messageBody = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const followMessages = useRef(true);
@@ -232,17 +267,8 @@ export function TicketRecord({
         views[1],
       ]
     : isTenant
-      ? [
-          views[0],
-          views[2],
-          views[3],
-          views[8],
-          views[4],
-          views[1],
-          views[5],
-          views[6],
-          views[7],
-        ]
+      ? // Links between tickets and work costs are internal to the service team.
+        [views[0], views[2], views[3], views[8], views[4], views[1], views[5]]
       : views;
   const items = orderedViews
     .map((item) => ({
@@ -289,7 +315,10 @@ export function TicketRecord({
       ref={recordFrame}
       data-record-view={view}
     >
-      <header className="workspace-record-header ticket-record-header">
+      <header
+        className="workspace-record-header ticket-record-header"
+        data-folded={headerFolded && view !== "discussion" ? "" : undefined}
+      >
         <div className="ticket-record-heading">
           <IconButton
             label={managerUi.back}
@@ -326,6 +355,7 @@ export function TicketRecord({
           label="Разделы заявки"
           items={items}
           mobilePrimary={["work", "files", "discussion"]}
+          mobileScroll
           value={view}
           onChange={(id) => {
             setView(id as View);
@@ -352,9 +382,9 @@ export function TicketRecord({
                 )
               }
               workFooter={
-                isWorker ? (
+                isWorker && ticket.checklistItems.length > 0 ? (
                   <section className="ticket-work-checklist">
-                    <h3>{ticket.checklistItems.length ? "Срок и чек-лист" : "Срок"}</h3>
+                    <h3>Чек-лист</h3>
                     <TicketOperationsBlock
                       ticket={ticket}
                       workflow={model.resource.data}
@@ -396,7 +426,7 @@ export function TicketRecord({
                 <dt>{t.fields.tenant}</dt>
                 <dd>{ticket.tenantName ?? "—"}</dd>
               </div>
-              {ticket.createdByName && (
+              {ticket.createdByName && !isTenant && (
                 <div>
                   <dt>{locale === "ru" ? "Зарегистрировал" : "Registered by"}</dt>
                   <dd>{ticket.createdByName}</dd>
@@ -408,7 +438,7 @@ export function TicketRecord({
                   <dd>{model.resource.data.accountNumber}</dd>
                 </div>
               )}
-              {!(canEditTicket && canAssignTickets && model.resource.data.routing && isOpenTicket(ticket.status)) && <div>
+              {!isTenant && !(canEditTicket && canAssignTickets && model.resource.data.routing && isOpenTicket(ticket.status)) && <div>
                 <dt>{t.fields.priority}</dt>
                 <dd>
                   {
@@ -418,7 +448,7 @@ export function TicketRecord({
                   }
                 </dd>
               </div>}
-              {(!canAssignTickets || !model.resource.data.routing) && (
+              {(!canAssignTickets || !model.resource.data.routing) && !(isWorker && ticket.assignedTo === session.user.id) && (
                 <div>
                   <dt>{locale === "ru" ? "Исполнитель" : "Assignee"}</dt>
                   <dd>{ticket.assignedToName || "Не назначен"}</dd>
@@ -426,14 +456,17 @@ export function TicketRecord({
               )}
             </dl>
             <TicketControl ticket={ticket} mode="timing" canAcknowledge={model.resource.data.capabilities.execute} onAcknowledge={()=>model.execute("acknowledge")} />
-            {canEditTicket && canAssignTickets && (
+            {/* A closed or cancelled ticket is final: no reassignment. */}
+            {canEditTicket && canAssignTickets && !["closed", "rejected"].includes(ticket.status) && (
               <TicketRoutingEditor ticket={ticket} workflow={model.resource.data.item}
+                loading={model.resource.loading}
                 options={model.resource.data.routing} onSaved={async () => { await model.resource.load(); await refreshWorkspace(ticket.id); }}/>
             )}
-            {!isWorker && (
+            {/* The tenant already sees the deadlines above; the checklist is the team's. */}
+            {!isWorker && !isTenant && (ticket.checklistItems.length > 0 || model.resource.data.capabilities.planWork) && (
               <>
                 <div className="register-heading">
-                  <h3>{ticket.checklistItems.length ? "Срок и чек-лист" : "Срок"}</h3>
+                  <h3>Чек-лист</h3>
                   {model.resource.data.capabilities.planWork && <IconButton label="Изменить план работы"
                     onClick={() => { setView("conditions"); window.scrollTo({ top: 0, behavior: "instant" }); }}>
                     <ActionIcon name="edit" />
@@ -475,6 +508,7 @@ export function TicketRecord({
             discussionComments.map((comment) => (
               <article
                 className={`comment-card mvp-chat-message conversation-message${comment.authorId === session.user.id ? " mvp-chat-message--outgoing conversation-message--outgoing" : ""}`}
+                data-audience={isTenant ? undefined : comment.audience}
                 key={comment.id}
                 id={`ticket-comment-${comment.id}`}
                 tabIndex={-1}

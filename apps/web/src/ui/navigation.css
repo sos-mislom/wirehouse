@@ -7,7 +7,7 @@
   padding: 0 16px 16px;
 }
 .mvp-brand strong {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 20px;
 }
 .workspace-navigation-groups {
@@ -80,15 +80,19 @@
   min-width: 0;
   gap: 2px;
 }
+.mvp-user__identity strong,
+.mvp-user__identity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mvp-user__identity strong {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 18px;
-  overflow-wrap: anywhere;
 }
 .mvp-user__identity small {
   font-size: 12px;
   line-height: 16px;
-  overflow-wrap: anywhere;
 }
 .mobile-app-bar h1 {
   flex: 1;
@@ -135,7 +139,7 @@
   }
   .mvp-nav-button {
     min-height: 44px;
-    font-size: 15px;
+    font-size: 14px;
   }
   .mvp-user {
     grid-template-columns: minmax(0, 1fr) var(--ui-control-height);

@@ -1,3 +1,4 @@
+import { brand } from "../../projectData";
 import { useEffect, useState, type CSSProperties } from "react";
 
 /**
@@ -39,7 +40,7 @@ export function LoginSitePlan() {
       </div>
       <div className="login-visual__text">
         <strong>bytrix</strong>
-        <span>Аренда и эксплуатация складской недвижимости</span>
+        <span>{brand.ru.tagline}</span>
       </div>
     </div>
   );

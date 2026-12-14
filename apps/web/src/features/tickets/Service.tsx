@@ -1,3 +1,4 @@
+import { TicketStatus } from "./TicketStatus";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { registerNativeBackHandler } from "../../platform/native-back";
@@ -6,7 +7,7 @@ import { hasPermission } from "../../../../../packages/contracts/src/permissions
 import { TenantChat } from "../tenants/TenantChat";
 import { WorkerMeters } from "../operations/WorkerMeters";
 import { ticketStatusOptions } from "../../projectData";
-import { getSlaState, getTicketStatusLabel } from "../../shared/format";
+import { getSlaState } from "../../shared/format";
 import { localDay } from "../../shared/calendar";
 import { slaState } from "../../../../../packages/contracts/src/domain";
 import { scheduleEvents, TicketSchedule } from "./TicketSchedule";
@@ -39,6 +40,7 @@ export function Service() {
     setTicketFilter,
     ticketFilter,
     filteredTickets,
+    openTicketCount,
     selectedTicketId,
     setSelectedTicketId,
     tickets,
@@ -89,7 +91,8 @@ export function Service() {
     {
       id: "list",
       label: isWorker ? "Задания" : "Мои заявки",
-      count: filteredTickets.length,
+      // Same rule as the menu badge: open tickets this role can see.
+      count: openTicketCount,
     },
     ...(canCreate ? [{ id: "create", label: "Создать заявку" }] : []),
     ...(canReadings ? [{ id: "readings", label: "Показания" }] : []),
@@ -99,7 +102,7 @@ export function Service() {
       label: "Уведомления",
       count: overview.notifications.filter((item) => item.unread).length,
     },
-    ...(isWorker ? [{ id: "messengers", label: "Связь" }] : []),
+    ...(isWorker ? [{ id: "messengers", label: "Чат" }] : []),
   ];
   const activeView = items.some((item) => item.id === view) ? view : "list";
   useEffect(() => {
@@ -154,9 +157,10 @@ export function Service() {
                 value={ticketFilter}
                 onChange={setTicketFilter}
                 options={[
+                  { value: "open", label: locale === "ru" ? "Открытые" : "Open" },
                   {
                     value: "all",
-                    label: locale === "ru" ? "Все статусы" : "All",
+                    label: locale === "ru" ? "Все, включая закрытые" : "All, closed included",
                   },
                   ...ticketStatusOptions.map((status) => ({
                     value: status,
@@ -208,7 +212,6 @@ export function Service() {
             <TicketSchedule events={scheduleEvents(filteredTickets, scheduleDay)} day={scheduleDay} setDay={setScheduleDay} onOpen={openTask} />
           ) : <Register
             title={isWorker ? "Мои задания" : "Мои заявки"}
-            action={isWorker && <Button onClick={()=>selectView("handovers")}>Осмотры помещений</Button>}
             rows={visibleTickets}
             searchText={(ticket) =>
               `${ticket.number} ${ticket.title} ${ticket.propertyName ?? ""} ${ticket.unitNumber ?? ""}`
@@ -224,7 +227,7 @@ export function Service() {
                   ? "No assigned tasks."
                   : "No requests yet."
             }
-            filtersActive={ticketFilter !== "all"}
+            filtersActive={ticketFilter !== (isWorker ? "open" : "all")}
             filters={isWorker ? undefined : statusFilter}
             columns={[
               {
@@ -242,16 +245,14 @@ export function Service() {
                         {ticket.propertyName ? ` · ${ticket.propertyName}` : ""}
                       </span>
                       <div className="service-ticket-mobile-status">
-                        <span
-                          className={`status-pill status-pill--${ticket.status}`}
-                        >
-                          {getTicketStatusLabel(ticket.status, locale)}
-                        </span>
-                        <span
-                          className={`status-pill status-pill--${getSlaState(ticket, locale).tone}`}
-                        >
-                          {getSlaState(ticket, locale).label}
-                        </span>
+                        <TicketStatus ticket={ticket} locale={locale} />
+                        {!getSlaState(ticket, locale).finished && (
+                          <span
+                            className={`status-pill status-pill--${getSlaState(ticket, locale).tone}`}
+                          >
+                            {getSlaState(ticket, locale).label}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -268,9 +269,7 @@ export function Service() {
                 key: "status",
                 label: "Статус",
                 render: (ticket) => (
-                  <span className={`status-pill status-pill--${ticket.status}`}>
-                    {getTicketStatusLabel(ticket.status, locale)}
-                  </span>
+                  <TicketStatus ticket={ticket} locale={locale} />
                 ),
               },
               {
@@ -382,7 +381,7 @@ export function Service() {
         navHost &&
         createPortal(
           <nav
-            className={`mobile-primary-nav personal-primary-nav worker-primary-nav${canReadings ? "" : " worker-primary-nav--two"}`}
+            className={`mobile-primary-nav personal-primary-nav worker-primary-nav${canReadings ? " worker-primary-nav--four" : ""}`}
             aria-label="Разделы сотрудника"
           >
             <Button
@@ -405,10 +404,22 @@ export function Service() {
                 }
                 onClick={() => selectView("readings")}
               >
-                <NavigationIcon name="agenda" />
+                <NavigationIcon name="readings" />
                 <span>Показания</span>
               </Button>
             )}
+            <Button
+              variant="plain"
+              aria-current={
+                !serviceRecordId && activeView === "handovers"
+                  ? "page"
+                  : undefined
+              }
+              onClick={() => selectView("handovers")}
+            >
+              <NavigationIcon name="handovers" />
+              <span>Осмотры</span>
+            </Button>
             <Button
               variant="plain"
               aria-current={
@@ -419,7 +430,7 @@ export function Service() {
               onClick={() => selectView("messengers")}
             >
               <NavigationIcon name="chat" />
-              <span>Связь</span>
+              <span>Чат</span>
             </Button>
           </nav>,
           navHost,

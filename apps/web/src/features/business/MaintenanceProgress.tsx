@@ -205,6 +205,7 @@ export function MaintenanceProgress() {
       {view === "tasks" ? (
         <Register
           title="Задания ППР"
+          empty="За выбранный период заданий ППР нет. Задания появляются по графикам на вкладке «Графики»; проверьте даты и объект в фильтре."
           rows={resource.data.items.map((i) => ({ ...i, id: i.ticketId }))}
           selectedId={selected}
           onSelect={(i) => {
@@ -238,7 +239,7 @@ export function MaintenanceProgress() {
             {
               key: "status",
               label: "Статус",
-              render: (i) => getTicketStatusLabel(i.status, locale),
+              render: (i) => <span className={`status-pill status-pill--${i.status}`}>{getTicketStatusLabel(i.status, locale)}</span>,
             },
             {
               key: "plan",

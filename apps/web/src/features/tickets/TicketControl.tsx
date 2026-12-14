@@ -4,6 +4,8 @@ import { apiRequest } from "../../api/client";
 import { Button, IconButton, Input, Select, Textarea } from "../../ui";
 import { ActionIcon, Feedback, useResource } from "../business/shared";
 import type { Ticket } from "../../shared/types";
+import { formatDuration } from "../../shared/format";
+import { isOpenTicket } from "../../../../../packages/contracts/src/domain.js";
 import type {
   TicketRelations,
   TicketSla,
@@ -101,7 +103,7 @@ export function TicketControl({
         <>
           <div className="section-heading">
             <h3>Сроки</h3>
-            {staff && !editingDeadline && (
+            {staff && !editingDeadline && !["closed", "rejected"].includes(ticket.status) && (
               <IconButton
                 label="Изменить срок"
                 onClick={() => {
@@ -123,7 +125,7 @@ export function TicketControl({
                   </dt>
                   <dd>
                     {clock === "reaction" && !sla?.tracking
-                      ? "Не отслеживалась"
+                      ? "Не задан"
                       : date(metric?.dueAt ?? null)}
                     {metric?.finishedAt && (
                       <span className="field-hint">
@@ -133,12 +135,13 @@ export function TicketControl({
                         : {date(metric.finishedAt)}
                       </span>
                     )}
-                    {metric?.overdue && (
+                    {/* An open overdue completion is already in the ticket header. */}
+                    {metric?.overdue && (metric.finishedAt || clock === "reaction" || !isOpenTicket(ticket.status)) && (
                       <span className="ticket-clock-breach">
-                        Просрочено{" "}
-                        {metric.overdueMinutes >= 1440
-                          ? `${Math.round(metric.overdueMinutes / 144) / 10} дн.`
-                          : `${Math.ceil(metric.overdueMinutes / 60)} ч`}
+                        {metric.finishedAt ||
+                        (clock === "completion" && !isOpenTicket(ticket.status))
+                          ? `${clock === "reaction" ? "Ответили" : "Выполнено"} с опозданием на ${formatDuration(metric.overdueMinutes / 60, "ru")}`
+                          : `Просрочено ${formatDuration(metric.overdueMinutes / 60, "ru")}`}
                       </span>
                     )}
                   </dd>

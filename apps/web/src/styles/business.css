@@ -15,12 +15,12 @@
 }
 .register-heading h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 16px;
 }
 .register-heading h3 small {
   margin-left: 6px;
   color: var(--ink-soft);
-  font-size: 0.85rem;
+  font-size: 12px;
   font-weight: 400;
 }
 .register-search {
@@ -232,7 +232,7 @@
   margin: 0;
   min-width: 0;
   flex: 0 1 200px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--ink-soft);
 }
@@ -247,7 +247,7 @@
 .filter-search > label {
   margin: 0;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--ink-soft);
 }
@@ -392,7 +392,7 @@ button.active-filter:focus-visible {
 }
 .disclosure-heading > h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -469,7 +469,7 @@ button.active-filter:focus-visible {
 }
 .business-stats dt {
   color: var(--ink-soft);
-  font-size: 0.85rem;
+  font-size: 12px;
 }
 .business-stats dd {
   margin: 0;
@@ -538,7 +538,7 @@ button.active-filter:focus-visible {
   flex: 1 1 160px;
 }
 .billing-page .mvp-metric strong {
-  font-size: 22px;
+  font-size: 28px;
 }
 .billing-page .mvp-metric small {
   margin-top: 2px;
@@ -546,7 +546,7 @@ button.active-filter:focus-visible {
 .billing-page .mvp-metric span {
   text-transform: none;
   letter-spacing: normal;
-  font-size: 0.85rem;
+  font-size: 12px;
 }
 .billing-page .billing-grid {
   grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
@@ -570,7 +570,7 @@ button.active-filter:focus-visible {
   border-block: 1px solid var(--line);
 }
 .ticket-workflow h3 {
-  font-size: 1rem;
+  font-size: 16px;
   margin: 0;
 }
 .work-proof-grid {
@@ -602,7 +602,7 @@ button.active-filter:focus-visible {
 }
 .work-proof-grid h4 {
   margin: 0 0 8px;
-  font-size: 1rem;
+  font-size: 16px;
 }
 .work-proof-files {
   display: grid;
@@ -701,7 +701,7 @@ button.active-filter:focus-visible {
     padding: 5px 0;
     border-bottom: 0;
     grid-template-columns: minmax(76px, 0.75fr) minmax(0, 1.25fr);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
   }
   .data-register .register-table tbody tr:not(.register-details-row) {
@@ -716,7 +716,7 @@ button.active-filter:focus-visible {
   .data-register .register-table td.register-cell--primary {
     display: block;
     padding: 0 0 8px;
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.45;
     font-weight: 600;
     text-align: left;
@@ -759,7 +759,7 @@ button.active-filter:focus-visible {
   }
   .active-filter {
     min-height: 44px;
-    font-size: 13px;
+    font-size: 12px;
   }
   .filter-search-control > .ui-control {
     padding-inline-end: 44px;
@@ -814,8 +814,8 @@ button.active-filter:focus-visible {
 @media (max-width: 760px) {
   .ticket-record .ticket-workflow .ticket-work-summary {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px 16px;
   }
   .ticket-record .ticket-workflow .ticket-work-contacts .business-stats {
     display: grid;

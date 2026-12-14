@@ -25,6 +25,8 @@ export function chatMessagesForTickets(
   targets: Ticket[],
   comments: TicketComment[],
   tenant: boolean,
+  /** Whose screen this is: only their own messages sit on the right. */
+  viewerId?: string,
 ): ChatMessage[] {
   const byId = new Map(targets.map(ticket => [ticket.id, ticket]));
   const messages: ChatMessage[] = [];
@@ -41,7 +43,9 @@ export function chatMessagesForTickets(
       audience: comment.audience,
       content: comment.content,
       createdAt: comment.createdAt,
-      direction: (tenant ? comment.authorRole === 'tenant' : comment.authorRole !== 'tenant')
+      direction: (viewerId && comment.authorId
+        ? comment.authorId === viewerId
+        : tenant ? comment.authorRole === 'tenant' : comment.authorRole !== 'tenant')
         ? 'outgoing' : 'incoming',
     });
   }

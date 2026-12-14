@@ -102,7 +102,7 @@ export function TicketWorkTerms({
         </p>
       )}
       <label className="work-account">
-        Лицевой счет
+        Лицевой счёт
         <Select
           name="accountId"
           required={paid}
@@ -110,7 +110,7 @@ export function TicketWorkTerms({
           disabled={busy}
           onChange={(e) => setDraft({ ...draft, accountId: e.target.value })}
         >
-          <option value="">Без ЛС</option>
+          <option value="">Без лицевого счёта</option>
           {eligible.map((a) => (
             <option key={a.id} value={a.id}>
               {a.number} ·{" "}

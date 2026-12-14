@@ -2,6 +2,7 @@ import {
   forwardRef,
   useId,
   useState,
+  useSyncExternalStore,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -10,6 +11,8 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import "./ui.css";
+import { READ_OFFLINE_MESSAGE } from "../api/read-errors";
+import { serverConnection } from "../platform/server-connection";
 import "./form-layout.css";
 export { Checkbox } from "./Checkbox";
 
@@ -70,6 +73,27 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     );
   },
 );
+/** A page's main action: icon and text on desktop, icon only where the
+ * header is compact. The accessible name always matches the visible text. */
+export const PageAction = forwardRef<
+  HTMLButtonElement,
+  Omit<ButtonProps, "aria-label" | "title"> & { label: string; icon: ReactNode }
+>(function PageAction({ label, icon, className = "", ...props }, ref) {
+  return (
+    <Button
+      {...props}
+      ref={ref}
+      aria-label={label}
+      title={label}
+      className={`ui-page-action ${className}`}
+    >
+      <span className="ui-page-action__icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="ui-page-action__text">{label}</span>
+    </Button>
+  );
+});
 export const Input = forwardRef<
   HTMLInputElement,
   InputHTMLAttributes<HTMLInputElement>
@@ -163,9 +187,20 @@ type MessageProps = {
 function VisibleMessage({ message, className, role, onDismiss }: MessageProps) {
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
+  // The request id helps support, not the person reading the message: keep it
+  // out of the sentence and behind a small "Для поддержки" disclosure.
+  const [text, reference] = message.split("\nКод обращения: ");
   return (
     <div className={`${className} ui-message`}>
-      <span role={role}>{message}</span>
+      <span role={role}>
+        {text}
+        {reference && (
+          <details className="ui-message__reference">
+            <summary>Для поддержки</summary>
+            <small>Код обращения: {reference}</small>
+          </details>
+        )}
+      </span>
       <IconButton
         className="ui-message__close"
         label={document.documentElement.lang === "en" ? "Dismiss message" : "Закрыть сообщение"}
@@ -183,6 +218,18 @@ function VisibleMessage({ message, className, role, onDismiss }: MessageProps) {
 }
 
 export function DismissibleMessage(props: MessageProps) {
+  const connection = useSyncExternalStore(
+    serverConnection.subscribe,
+    serverConnection.get,
+  );
+  // One «Нет связи» notice explains the outage. A whole-page banner adds
+  // nothing to it; a block that stayed empty says quietly why.
+  if (props.message?.includes(READ_OFFLINE_MESSAGE) && connection === "offline")
+    return props.className.split(" ").includes("banner") ? null : (
+      <p className="ui-offline-pending" role="status">
+        Загрузится, когда появится связь.
+      </p>
+    );
   return props.message ? <VisibleMessage key={props.message} {...props} /> : null;
 }
 

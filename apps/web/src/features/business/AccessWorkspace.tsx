@@ -1,3 +1,4 @@
+import { formatPhone } from "../../shared/format";
 import { localDay } from "../../shared/calendar";
 import { useState, type FormEvent } from "react";
 import type { Assignment } from "../../../../../packages/contracts/src/access";
@@ -39,7 +40,7 @@ const scopeNames = {
   property: "Объект",
   unit: "Помещение",
   lease: "Договор",
-  account: "Лицевой счет",
+  account: "Лицевой счёт",
 };
 function scopePermissions(
   role: keyof typeof roles,
@@ -215,7 +216,7 @@ export function AccessWorkspace() {
                 a.report?.userName??users.find((u) => u.id === a.userId)?.full_name ??
                 "Учетная запись",
             },
-            {key:'phone',label:'Телефон',render:a=>a.report?.phone??'—',optional:true},
+            {key:'phone',label:'Телефон',render:a=>formatPhone(a.report?.phone),optional:true},
             {key:'party',label:'Контрагент',render:a=>a.report?.tenantName??'—',optional:true},
             {
               key: "role",

@@ -114,7 +114,10 @@ export function useWorkspaceState() {
     (initialRoute.tab as TenantDetailTab) || "info",
   );
   const [ticketFilter, setTicketFilter] = useWorkspaceViewState<TicketFilter>(
-    `wirehouse.ticket-status:${session?.user.id ?? ""}`, "all", ["all", ...ticketStatusOptions], "local",
+    `wirehouse.ticket-status:${session?.user.id ?? ""}`,
+    session?.user.role === "worker" ? "open" : "all",
+    ["all", "open", ...ticketStatusOptions],
+    "local",
   );
   const [ticketHistory, setTicketHistory] = useState<TicketHistoryEvent[]>([]);
   const [tenantSearch, setTenantSearch] = useState("");

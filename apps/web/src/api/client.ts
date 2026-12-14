@@ -9,6 +9,7 @@ import {
   normalizeRequestError,
   validationMessage,
   withErrorCorrelation,
+  READ_OFFLINE_MESSAGE,
 } from "./read-errors";
 import { errorCorrelation, newRequestTrace, wireApiPath } from "./request-trace";
 import {
@@ -227,6 +228,20 @@ export async function apiRequest<T>(
     if (failure instanceof ApiError && ["NETWORK_ERROR", "REQUEST_TIMEOUT", "INVALID_RESPONSE"].includes(failure.code)
       && (typeof navigator === "undefined" || navigator.onLine !== false))
       reportClientDiagnostic("network_exhausted", options.token ? accessIdentity(options.token) : null);
+    // Reads get their own wording, so a screen can tell «data not loaded»
+    // (covered by the offline notice) from «your action was not saved».
+    if (
+      method === "GET" &&
+      failure instanceof ApiError &&
+      ["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(failure.code)
+    )
+    {
+      // Keep a support reference line if the message carries one.
+      const reference = failure.message.indexOf("\n");
+      failure.message =
+        READ_OFFLINE_MESSAGE +
+        (reference >= 0 ? failure.message.slice(reference) : "");
+    }
     throw failure;
   }
 }

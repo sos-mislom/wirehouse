@@ -1,5 +1,6 @@
 import { parseJsonBody } from "../http/body.js";
 import { ticketCatalogFor, saveTicketType } from "../domain/ticket-catalog.js";
+import { contextCan } from "../domain/context-access.js";
 export function createTicketCatalogRoutes({ db, requireAuth, ok, json }) {
   return async (request, response, url) => {
     if (!/^\/api\/ticket-types(?:\/|$)/.test(url.pathname)) return false;
@@ -15,11 +16,13 @@ export function createTicketCatalogRoutes({ db, requireAuth, ok, json }) {
           });
           return true;
         }
+        const propertyId = url.searchParams.get("propertyId");
         ok(response, {
-          items: ticketCatalogFor(db, actor, {
-            all,
-            propertyId: url.searchParams.get("propertyId"),
-          }),
+          items: ticketCatalogFor(db, actor, { all, propertyId }),
+          // Settings view: say why a property's list is empty instead of "0".
+          ...(all && propertyId
+            ? { configurable: contextCan(db, actor, "services.write", "properties", propertyId) }
+            : {}),
         });
         return true;
       }

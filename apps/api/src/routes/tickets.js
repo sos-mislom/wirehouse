@@ -3,7 +3,7 @@ import { saveTicketWorkRequirements } from "../domain/ticket-work-requirements.j
 import { defaultTicketPriority } from "../../../../packages/contracts/src/ticket-catalog.ts";
 import { searchTickets } from "../domain/ticket-search.js";
 import crypto from "node:crypto";
-import { canReadDocument, registerDocument } from "../domain/documents.js";
+import { canReadDocument } from "../domain/documents.js";
 import { decodeDocumentUpload } from "../services/document-upload.js";
 import { validateUploadedFile } from "../services/file-scanner.js";
 import { decodeAttachmentUpload } from "../services/attachment-upload.js";
@@ -171,38 +171,37 @@ export function createTicketsRoutes({
             content: body.initialComment.trim(),
             audience: resolveCommentAudience(user),
           });
+        // Initial photos are ordinary ticket attachments: the ticket card,
+        // the mobile app and the download route all read ticket_attachments.
+        // Storing them only as linked documents left them invisible.
         for (const photo of photos) {
-          const storedName =
-              crypto.randomUUID() +
-              path.extname(sanitizeFilename(photo.input.fileName)),
-            key = fileStorage.keyFor("documents", storedName);
+          const fileName = sanitizeFilename(photo.input.fileName),
+            storedName = crypto.randomUUID() + (path.extname(fileName) || ".bin"),
+            key = ticketAttachmentPathFor(storedName);
+          if (!ensureTicketAttachmentWithinStorage(key))
+            throw Object.assign(new Error("Недопустимое имя файла"), { status: 400 });
           await fileStorage.put({
             key,
             content: photo.content,
             contentType: photo.input.mimeType,
           });
           newFiles.push(key);
-          registerDocument(
-            db,
-            user,
-            {
-              name: photo.input.fileName,
-              category: "photo",
-              mimeType: photo.input.mimeType,
-              links: [
-                {
-                  entityType: "tickets",
-                  entityId: createdRecord.id,
-                  phase: "general",
-                },
-              ],
+          const attachment = db.createTicketAttachment({
+            ticketId: createdRecord.id,
+            fileName,
+            storedName,
+            mimeType: photo.input.mimeType,
+            mediaType: inferMediaType(photo.input.mimeType),
+            sizeBytes: photo.content.length,
+            uploadedBy: user.id,
+          });
+          const document = db.getById("entity_documents", attachment.id);
+          if (document)
+            Object.assign(document, {
+              sha256: photo.sha256,
               capturedAt: photo.input.capturedAt ?? null,
               captureLocalTime: photo.input.captureLocalTime ?? null,
-            },
-            storedName,
-            photo.content.length,
-            { sha256: photo.sha256 },
-          );
+            });
         }
         const ticket = getTicketForUser(user, createdRecord.id);
         await notifyTicketEvent({

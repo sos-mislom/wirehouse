@@ -121,7 +121,7 @@ export const statusNames: Record<string, string> = {
   closed: "Закрыта",
   resolved: "Решена",
   rejected: "Отменена",
-  waiting_tenant: "Ожидание",
+  waiting_tenant: "Ожидает арендатора",
   deferred: "Отложена",
 };
 

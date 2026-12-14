@@ -193,7 +193,7 @@
   border-color: var(--danger);
 }
 .lease-line[data-state="expired"] .lease-line__end small {
-  color: var(--danger);
+  color: var(--danger-ink);
   font-weight: 600;
 }
 .lease-line[data-state="preparing"] .lease-line__rail {

@@ -129,3 +129,16 @@
     -webkit-line-clamp: 1;
   }
 }
+
+/* The address wraps instead of "Логопарк Се…"; the status has its own line. */
+.tenant-chat .personal-chat-list .list-row p {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+.tenant-chat .personal-chat-list .list-row > div:first-child {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+}

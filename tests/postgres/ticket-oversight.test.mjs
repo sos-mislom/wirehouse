@@ -171,7 +171,7 @@ test(
       "SLA gate: reciprocal links and ACL passed; waiting for actual scheduler",
     );
     let events = [];
-    for (const deadline = Date.now() + 85000; Date.now() < deadline;) {
+    for (const deadline = performance.now() + 85000; performance.now() < deadline;) {
       events = (
         await pg.pool.query(
           "SELECT id,audience FROM warehouse.notification_events WHERE type='ticket_sla_breached' AND entity_id=$1",

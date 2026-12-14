@@ -17,6 +17,7 @@ export function WorkspaceTabs({
   idPrefix,
   className = "",
   mobilePrimary,
+  mobileScroll = false,
 }: {
   label: string;
   items: readonly WorkspaceTab[];
@@ -25,6 +26,8 @@ export function WorkspaceTabs({
   idPrefix?: string;
   className?: string;
   mobilePrimary?: readonly string[];
+  /** On phones keep every tab in one scrolling row instead of «…». */
+  mobileScroll?: boolean;
 }) {
   const generatedId = useId();
   const prefix = idPrefix ?? generatedId;
@@ -41,7 +44,9 @@ export function WorkspaceTabs({
   );
   const [moreOpen, setMoreOpen] = useState(false);
   const focusSelection = useRef(false);
-  const compact = mobile && items.length > 3;
+  const scroll = mobile && mobileScroll && items.length > 3;
+  const compact = mobile && items.length > 3 && !mobileScroll;
+  const [edges, setEdges] = useState({ start: false, end: false });
   const primaryIds = [
     ...new Set(mobilePrimary ?? items.slice(0, 3).map((item) => item.id)),
   ]
@@ -86,6 +91,23 @@ export function WorkspaceTabs({
     else if (own.right > box.right)
       list.scrollLeft += own.right - box.right + 16;
   }, [current, compact]);
+  // A fade marks the side where more tabs are hidden.
+  useEffect(() => {
+    const list = bar.current;
+    if (!scroll || !list) return;
+    const update = () =>
+      setEdges({
+        start: list.scrollLeft > 4,
+        end: list.scrollLeft + list.clientWidth < list.scrollWidth - 4,
+      });
+    update();
+    list.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      list.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [scroll, items.length]);
   const moreIcon = (
     <svg
       width="20"
@@ -109,7 +131,9 @@ export function WorkspaceTabs({
   const list = (
     <div
       ref={bar}
-      className={`ui-workspace-tabs ${className}`}
+      className={`ui-workspace-tabs${scroll ? " ui-workspace-tabs--scroll" : ""} ${className}`}
+      data-more-start={scroll && edges.start ? "" : undefined}
+      data-more-end={scroll && edges.end ? "" : undefined}
       role="tablist"
       aria-label={label}
     >
@@ -131,11 +155,11 @@ export function WorkspaceTabs({
           aria-label={
             compact && selectedSecondary?.id === item.id
               ? `Ещё: ${accessibleLabel(item)}`
-              : compact && item.mobileLabel
+              : (compact || scroll) && item.mobileLabel
                 ? accessibleLabel(item)
                 : undefined
           }
-          title={compact ? item.label : undefined}
+          title={compact || scroll ? item.label : undefined}
           aria-haspopup={
             compact && selectedSecondary?.id === item.id ? "dialog" : undefined
           }
@@ -171,7 +195,7 @@ export function WorkspaceTabs({
         >
           {compact && selectedSecondary?.id === item.id && moreIcon}
           <span className="ui-workspace-tab__label">
-            {compact ? (item.mobileLabel ?? item.label) : item.label}
+            {compact || scroll ? (item.mobileLabel ?? item.label) : item.label}
           </span>
           {item.count !== undefined && (
             <span className="ui-workspace-tab__count">{item.count}</span>

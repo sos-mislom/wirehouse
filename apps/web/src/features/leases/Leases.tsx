@@ -13,8 +13,7 @@ import {
   formatDate,
   formatDateTime,
   getCollectionBasisLabel,
-  supportedFileHint,
-} from "../../shared/format";
+  supportedFileHint, formatPercent } from "../../shared/format";
 import { documentCategoryOptions } from "../../shared/navigation";
 import { Badge, Button, IconButton, Input, Select } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
@@ -188,7 +187,8 @@ export function Leases() {
               <div className="list-row" key={lease.id}>
                 <div>
                   <strong>{lease.contractNumber}</strong>
-                  <NativeContractType value={lease.contractType} />
+                  {/* The 1С contract kind is an accounting detail for staff. */}
+                  {!isTenant && <NativeContractType value={lease.contractType} />}
                   <p>
                     {isTenant ? (
                       <>
@@ -407,7 +407,7 @@ export function Leases() {
               <span>
                 {ui.collectionRate} · {overview.finance.collectionPeriodLabel}
               </span>
-              <strong>{overview.finance.collectionRate}%</strong>
+              <strong>{formatPercent(overview.finance.collectionRate, locale)}</strong>
               <small title="Фактически оплачено / начислено за указанный месяц">
                 {getCollectionBasisLabel(overview.finance, locale)}
               </small>

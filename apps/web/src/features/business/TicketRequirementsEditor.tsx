@@ -66,9 +66,9 @@ export function TicketRequirementsEditor({ ticket, workflow, busy, onSave }: {
       </fieldset>
       <fieldset disabled={busy || stale}>
         <legend>Обязательные фотографии</legend>
-        <Checkbox checked={values.before} disabled={started && !workflow.requireBeforePhoto}
+        <Checkbox name="before" checked={values.before} disabled={started && !workflow.requireBeforePhoto}
           onChange={event => setDraft({ ...values, before: event.target.checked })}>До начала работ</Checkbox>
-        <Checkbox checked={values.after} onChange={event => setDraft({ ...values, after: event.target.checked })}>После выполнения</Checkbox>
+        <Checkbox name="after" checked={values.after} onChange={event => setDraft({ ...values, after: event.target.checked })}>После выполнения</Checkbox>
       </fieldset>
       {draft && (
         <>

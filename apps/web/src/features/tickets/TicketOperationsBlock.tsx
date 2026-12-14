@@ -54,12 +54,17 @@ export function TicketOperationsBlock({
         />
       ) : null}
       <div className="ticket-ops-summary">
-        <span className={`status-pill status-pill--${slaState.tone}`}>
-          {slaState.label}
-        </span>
-        <strong>
-          {ticket.slaDueAt ? formatDateTime(ticket.slaDueAt, locale) : "—"}
-        </strong>
+        {/* Inside the ticket card the deadline is already in the header and «Сроки». */}
+        {includeContext && (
+          <>
+            <span className={`status-pill status-pill--${slaState.tone}`}>
+              {slaState.label}
+            </span>
+            <strong>
+              {ticket.slaDueAt ? formatDateTime(ticket.slaDueAt, locale) : "—"}
+            </strong>
+          </>
+        )}
         {ticket.checklistItems.length > 0 && <small>
           {completedCount}/{ticket.checklistItems.length}{" "}
           {locale === "ru" ? "пунктов" : "items"}
@@ -79,7 +84,9 @@ export function TicketOperationsBlock({
                   disabled={itemKey in pendingChecklistItems || busyAction === `ticket-checklist-${item.id}`}
                   onChange={() => void toggleChecklistItem(ticket.id, item)}
                 >
-                  {item.label}
+                  <span className={item.required ? "required-label" : undefined}>
+                    {item.label}
+                  </span>
                 </Checkbox>
               ) : (
                 <span className="checklist-result">
@@ -89,7 +96,9 @@ export function TicketOperationsBlock({
                     {completed ? "✓" : "·"}
                   </span>
                   <span>
-                    {item.label}
+                    <span className={item.required ? "required-label" : undefined}>
+                      {item.label}
+                    </span>
                     {item.completedByName && <small>{item.completedByName}</small>}
                   </span>
                 </span>

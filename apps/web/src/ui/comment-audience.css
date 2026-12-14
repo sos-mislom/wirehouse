@@ -10,3 +10,18 @@
   font-weight: 400;
   line-height: 18px;
 }
+
+/* Two visibly different modes: a staff-only note is amber, both while it is
+   typed and in the thread, so it is never mistaken for a reply to the tenant. */
+.conversation-compose:has(.conversation-audience option[value="internal"]:checked) textarea {
+  border-color: var(--warning-line);
+  background: var(--warning-soft);
+}
+.conversation-message[data-audience="internal"] {
+  background: var(--warning-soft);
+  box-shadow: inset 3px 0 0 var(--warning-line);
+}
+.conversation-message[data-audience="internal"] .conversation-audience-label {
+  color: var(--warning-ink);
+  font-weight: 600;
+}

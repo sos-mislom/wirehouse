@@ -187,17 +187,17 @@ const capture = async (page, options) => {
 try {
   server.listen(5173, "127.0.0.1");
   await once(server, "listening");
-  const startup = Date.now();
+  const startup = performance.now();
   let healthStatus = null, healthError = null, healthAttempts = 0;
   for (let ready = false; !ready;) {
     if (
       child.exitCode !== null ||
       child.signalCode !== null ||
-      Date.now() - startup > 90_000
+      performance.now() - startup > 90_000
     )
       throw Error("Browser API fixture startup failed: " + JSON.stringify({
         pid: child.pid, exitCode: child.exitCode, signalCode: child.signalCode,
-        elapsedMs: Date.now() - startup, healthAttempts, healthStatus, healthError,
+        elapsedMs: Math.round(performance.now() - startup), healthAttempts, healthStatus, healthError,
       }));
     healthAttempts++;
     ready = await fetch("http://127.0.0.1:3001/health", {
@@ -213,7 +213,7 @@ try {
     if (!ready) await new Promise((r) => setTimeout(r, 100));
   }
   console.info("Browser fixture API health passed:", JSON.stringify({
-    elapsedMs: Date.now() - startup, healthAttempts, healthStatus,
+    elapsedMs: Math.round(performance.now() - startup), healthAttempts, healthStatus,
   }));
   browser = await chromium.launch({ headless: true });
   const watchPage = (opened) => {
@@ -257,12 +257,13 @@ try {
     };
   });
   async function navigateManager(label) {
-    const menu = page.getByRole("button", { name: "Меню", exact: true });
+    const menu = page.getByRole("button", { name: "Ещё разделы", exact: true });
     if (await menu.isVisible()) await menu.click();
-    const nav = page.locator("#workspace-navigation");
-    const button = nav.getByRole("button", {
+    // Section list only: the account card in the sidebar is also "Профиль".
+    const nav = page.locator("#workspace-navigation").locator(".mvp-nav-button");
+    const button = nav.filter({ visible: true }).and(page.getByRole("button", {
       name: new RegExp("^" + label + "(?: |$)"),
-    });
+    }));
     assert.equal(
       await button.isVisible(),
       true,
@@ -304,11 +305,11 @@ try {
   );
   await loginPage.goto("http://127.0.0.1:5173");
   await loginPage
-    .getByRole("tab", { name: "По телефону", exact: true })
+    .getByRole("tab", { name: "Арендатор", exact: true })
     .click();
   assert.equal(
     await loginPage
-      .getByRole("tab", { name: "По телефону", exact: true })
+      .getByRole("tab", { name: "Арендатор", exact: true })
       .getAttribute("aria-selected"),
     "true",
   );
@@ -377,10 +378,8 @@ try {
     .getByRole("heading", { name: "Сроки и работы", exact: true })
     .waitFor();
   await page.getByLabel("Период", { exact: true }).selectOption("90");
-  await page
-    .locator(".renewal-editor .disclosure-heading h3")
-    .first()
-    .waitFor();
+  // Renewal opens in a side panel from the compact agenda row.
+  await page.getByRole("button", { name: /^Продление: / }).first().click();
   await page.getByLabel("Следующий шаг", { exact: true }).first().waitFor();
   await page
     .getByLabel("Следующий шаг", { exact: true })
@@ -396,17 +395,9 @@ try {
     .click();
   await page.getByText("Решение сохранено", { exact: true }).waitFor();
   await page.reload();
-  await page
-    .locator(".renewal-editor .disclosure-heading h3")
-    .first()
-    .waitFor();
-  assert.match(
-    await page
-      .locator(".renewal-editor .disclosure-heading h3")
-      .first()
-      .innerText(),
-    /Обсуждаем условия/,
-  );
+  const renewal = page.getByRole("button", { name: /^Продление: / }).first();
+  await renewal.waitFor();
+  assert.match(await renewal.innerText(), /Обсуждаем условия/);
   const calendar = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Скачать календарь", exact: true })
@@ -865,6 +856,12 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await navigateManager("Заявки");
   await page.locator(".kanban-ticket").first().waitFor();
+  // The status picker opens on request instead of sitting on every card.
+  await page
+    .locator(".kanban-ticket")
+    .first()
+    .getByRole("button", { name: /^Сменить статус / })
+    .click();
   await page
     .locator(".kanban-ticket select")
     .first()
@@ -877,23 +874,24 @@ try {
     .getByRole("row")
     .filter({ has: page.getByText("Электрик", { exact: true }) })
     .click();
-  const workerCard = page
+  // The user panel opens straight in the edit form.
+  await page
     .getByRole("dialog", { name: "Электрик", exact: true })
-    .locator(".operation-card");
-  await workerCard.getByRole("button", { name: "Изменить" }).click();
+    .getByLabel("Имя *", { exact: true })
+    .waitFor();
   await page.getByLabel("Имя *", { exact: true }).fill("Электрик обновлён");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await page.getByRole("heading", { name: "Электрик обновлён" }).waitFor();
+  // Saving closes the panel and the table shows the new name.
+  await page.getByText("Изменения сохранены", { exact: true }).waitFor();
   await page
-    .getByRole("button", { name: "Закрыть панель", exact: true })
-    .click();
+    .getByRole("row")
+    .filter({ has: page.getByText("Электрик обновлён", { exact: true }) })
+    .waitFor();
   await page
     .getByRole("row")
     .filter({ has: page.getByText("Иван", { exact: true }) })
     .click();
-  const tenantCard = page
-    .getByRole("dialog", { name: "Иван", exact: true })
-    .locator(".operation-card");
+  const tenantCard = page.getByRole("dialog", { name: "Иван", exact: true });
   const invitedTenant = f.db.getTenantPortalUser(f.tenant.id);
   const invitationResponse = page.waitForResponse((response) =>
     /\/api(?:\/v1)?\/integrations\/link-code$/.test(new URL(response.url()).pathname) &&
@@ -934,10 +932,10 @@ try {
   await page
     .getByRole("button", { name: "Закрыть панель", exact: true })
     .click();
-  await page.getByRole("button", { name: "Меню", exact: true }).click();
+  await page.getByRole("button", { name: "Ещё разделы", exact: true }).click();
   assert.equal(
     await page
-      .locator(".mobile-app-bar")
+      .locator(".mobile-primary-nav")
       .getByRole("button", { name: "Закрыть меню", exact: true })
       .getAttribute("aria-expanded"),
     "true",
@@ -945,11 +943,11 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(
     await page
-      .getByRole("button", { name: "Меню", exact: true })
+      .getByRole("button", { name: "Ещё разделы", exact: true })
       .getAttribute("aria-expanded"),
     "false",
   );
-  await page.getByRole("button", { name: "Меню", exact: true }).click();
+  await page.getByRole("button", { name: "Ещё разделы", exact: true }).click();
   await navigateManager("Платежи");
   await page.getByRole("heading", { name: "Платежи", exact: true }).waitFor();
   await capture(page, { path: ".deploy/billing-mobile.png", fullPage: true });
@@ -976,12 +974,12 @@ try {
       "Импорт / экспорт",
       "Профиль",
     ]) {
-      await page.getByRole("button", { name: "Меню", exact: true }).click();
+      await page.getByRole("button", { name: "Ещё разделы", exact: true }).click();
       await navigateManager(section);
       await page.waitForTimeout(100);
       assert.equal(
         await page
-          .getByRole("button", { name: "Меню", exact: true })
+          .getByRole("button", { name: "Ещё разделы", exact: true })
           .getAttribute("aria-expanded"),
         "false",
       );
@@ -1029,7 +1027,7 @@ try {
   await quickNav.getByRole("button", { name: "Главная", exact: true }).click();
   await page.getByRole("heading", { name: "Главная", exact: true }).waitFor();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await quickNav.getByRole("button", { name: "Заявки", exact: true }).click();
+  await quickNav.getByRole("button", { name: /^(?:\d+\+?\s*)?Заявки$/ }).click();
   await page.getByRole("heading", { name: "Заявки", exact: true }).waitFor();
   assert.equal(
     await page.evaluate(() => scrollY),
@@ -1044,7 +1042,7 @@ try {
       .getAttribute("aria-pressed"),
     "true",
   );
-  await quickNav.getByRole("button", { name: "Чат", exact: true }).click();
+  await quickNav.getByRole("button", { name: /^(?:\d+\+?\s*)?Чат$/ }).click();
   await page.getByRole("button", { name: "К списку чатов" }).click();
   assert.equal(await page.locator(".chat-thread-pane").isVisible(), true);
   assert.equal(
@@ -1053,7 +1051,7 @@ try {
   );
   await page.locator(".mvp-thread").first().click();
   assert.equal(await page.locator(".chat-conversation-pane").isVisible(), true);
-  await page.getByRole("button", { name: "Меню", exact: true }).click();
+  await page.getByRole("button", { name: "Ещё разделы", exact: true }).click();
   assert.equal(await page.locator(".mvp-main").getAttribute("inert"), "");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForFunction(
@@ -1128,7 +1126,7 @@ try {
     .getByRole("button", { name: "Отправить на проверку", exact: true })
     .click();
   await workerPage
-    .getByText("Показание отправлено инженеру на проверку", { exact: true })
+    .getByText("Показание отправлено на проверку", { exact: true })
     .waitFor();
   assert.ok(
     await workerPage.evaluate(
@@ -1518,7 +1516,7 @@ try {
     .first()
     .click();
   await page
-    .getByRole("combobox", { name: "Решение инженера", exact: true })
+    .getByRole("combobox", { name: "Решение по показанию", exact: true })
     .selectOption("false");
   assert.equal(
     await page
@@ -1528,7 +1526,7 @@ try {
     "Rejecting a normal reading requires a reason before submission",
   );
   await page
-    .getByRole("combobox", { name: "Решение инженера", exact: true })
+    .getByRole("combobox", { name: "Решение по показанию", exact: true })
     .selectOption("true");
   await page
     .getByRole("button", { name: "Сохранить решение", exact: true })
@@ -1785,7 +1783,7 @@ try {
   assert.equal(proofTicketResponse.status(), 201);
   const proofTicket = (await proofTicketResponse.json()).item;
   await page.reload();
-  await page.getByRole("button", { name: "Меню", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Ещё разделы", exact: true }).waitFor();
   await navigateManager("Заявки");
   const ticketSearch = page.getByRole("searchbox", {
     name: "Поиск по номеру, тексту, помещению, заявителю",
@@ -1905,7 +1903,7 @@ try {
 
   assert.equal(
     await termsPanel
-      .getByRole("combobox", { name: "Лицевой счет", exact: true })
+      .getByRole("combobox", { name: "Лицевой счёт", exact: true })
       .evaluate((e) => e.required),
     true,
   );
@@ -2081,8 +2079,14 @@ try {
   await proofPanel
     .getByRole("button", { name: "Принять результат", exact: true })
     .click();
+  // The status lives in the ticket header; the work block no longer repeats it.
   await proofPanel
-    .getByRole("heading", { name: "Результат принят", exact: true })
+    .getByRole("button", { name: "Принять результат", exact: true })
+    .waitFor({ state: "hidden" });
+  await tenantPage
+    .locator(".ticket-record-header")
+    .getByText("Выполнена", { exact: true })
+    .first()
     .waitFor();
   await openWorkspaceTab(tenantPage, "Фото");
   await tenantPage

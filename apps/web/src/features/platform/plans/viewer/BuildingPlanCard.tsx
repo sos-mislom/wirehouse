@@ -126,7 +126,21 @@ export function BuildingPlanCard(props: Props) {
           </IconButton>
         )}
       </div>
-      {plan ? (
+      {plan && plan.isDefault && !plan.hasImage && (plan.geometryCounts?.shapes ?? 0) <= 1 ? (
+        // A generated base scheme without a drawing used to fill the card with
+        // an empty frame; say so briefly and leave the space to the figures.
+        <div className="building-plan-card__empty building-plan-card__empty--base">
+          <p>План ещё не загружен. Пока доступна базовая схема.</p>
+          <div className="mvp-actions">
+            {props.onEdit && (
+              <Button variant="primary" onClick={() => props.onEdit?.(plan as unknown as FloorPlan)}>
+                Загрузить план
+              </Button>
+            )}
+            <Button onClick={openPlan}>Открыть схему</Button>
+          </div>
+        </div>
+      ) : plan ? (
         <>
           <button
             type="button"

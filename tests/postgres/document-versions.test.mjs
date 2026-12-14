@@ -24,7 +24,7 @@ test("Document files, immutable versions, source replay and session-bound grants
  let logs="";child.stdout.on("data",d=>logs+=d);child.stderr.on("data",d=>logs+=d);
  t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,"exit");}await pg.cleanup();});
  const base=`http://127.0.0.1:${port}`;
- for(let ready=false,deadline=Date.now()+30000;!ready;){if(child.exitCode!==null||Date.now()>deadline)throw Error(logs.slice(-2500));ready=await fetch(base+"/health").then(r=>r.ok).catch(()=>false);if(!ready)await new Promise(r=>setTimeout(r,100));}
+ for(let ready=false,deadline=performance.now()+30000;!ready;){if(child.exitCode!==null||performance.now()>deadline)throw Error(logs.slice(-2500));ready=await fetch(base+"/health").then(r=>r.ok).catch(()=>false);if(!ready)await new Promise(r=>setTimeout(r,100));}
  const token=user=>createFixtureAccessToken({sub:user.id,role:user.role},secret);
  const call=async(route,user,method="GET",body,key)=>{const r=await fetch(base+route,{method,headers:{"Content-Type":"application/json",...(user?{Authorization:`Bearer ${typeof user==="string"?user:token(user)}`} :{}),...(key?{"Idempotency-Key":key}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return{status:r.status,body:await r.json(),replayed:r.headers.get("idempotent-replayed")};};
  const pdf=label=>Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% ${label}\n%%EOF\n`);

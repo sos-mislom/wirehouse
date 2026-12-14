@@ -66,6 +66,17 @@
   animation: ticket-path-stop 260ms ease-out both;
   animation-delay: calc(var(--i) * 90ms);
 }
+/* Skipped step: hollow grey ring, not the filled "passed" dot. */
+.ticket-path__station[data-state="skipped"] .ticket-path__dot {
+  border-color: var(--neutral-300);
+  border-style: dashed;
+  background: var(--surface);
+}
+.ticket-path__station[data-state="skipped"] .ticket-path__label,
+.ticket-path__station[data-state="skipped"] .ticket-path__time {
+  color: var(--neutral-600);
+  font-weight: 500;
+}
 .ticket-path__station[data-state="current"] .ticket-path__dot {
   width: calc(var(--dot) + 6px);
   height: calc(var(--dot) + 6px);
@@ -89,7 +100,7 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 18px;
   font-weight: 600;
   color: var(--ink);
@@ -137,7 +148,7 @@
   margin: 0 0 0 calc(50% - 10px);
   padding-left: 12px;
   border-left: 2px dashed var(--neutral-300);
-  font-size: 13px;
+  font-size: 12px;
   color: var(--neutral-700);
 }
 .ticket-path__branch-dot {
@@ -159,7 +170,7 @@
   margin: 0;
   padding-top: 10px;
   border-top: 1px solid var(--neutral-100);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -172,7 +183,7 @@
   color: var(--warning-ink);
 }
 .ticket-path__sla[data-tone="critical"] {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 @keyframes ticket-path-draw {

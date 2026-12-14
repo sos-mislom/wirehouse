@@ -1,8 +1,10 @@
+import { SystemStatus } from "../administration/SystemStatus";
 import { lazy, useEffect } from "react";
 import { canAccessManagerScreen } from "../../shared/manager-screen-access";
 import { Agenda } from "../../Agenda";
 import { requestBillingView } from "../billing/billing-view";
 import { useWorkspace } from "../../app/WorkspaceContext";
+import { Button } from "../../ui";
 const Operations = lazy(() =>
   import("../operations/Operations").then((module) => ({
     default: module.Operations,
@@ -244,5 +246,19 @@ export function ManagerScreen() {
     return <ManagerImport />;
   }
 
-  return <ManagerProfile />;
+  if (managerScreen === "profile") return <ManagerProfile />;
+  if (managerScreen === "system") return <SystemStatus />;
+
+  // An unknown or outdated link used to open the profile without a word.
+  return (
+    <section className="mvp-page">
+      <div className="empty-state ticket-not-found" role="status">
+        <strong>Страница не найдена</strong>
+        <p>Ссылка устарела или набрана с ошибкой.</p>
+        <Button variant="primary" onClick={() => setManagerScreen("dashboard")}>
+          На главную
+        </Button>
+      </div>
+    </section>
+  );
 }

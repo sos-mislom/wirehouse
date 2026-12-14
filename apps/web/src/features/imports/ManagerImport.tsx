@@ -124,16 +124,17 @@ export function ManagerImport() {
                       </p>
                     </div>
                     <div className="mvp-list-aside import-actions">
-                      <IconButton
-                        label={`${locale === "ru" ? "Скачать шаблон" : "Download template"}: ${managerUi.nav[templateId]}`}
+                      <Button
+                        aria-label={`${locale === "ru" ? "Скачать шаблон" : "Download template"}: ${managerUi.nav[templateId]}`}
                         onClick={() => void downloadImportTemplate(templateId)}
                         type="button"
                       >
                         <ActionIcon name="download" />
-                      </IconButton>
-                      <IconButton
-                        label={`${locale === "ru" ? "Загрузить и проверить" : "Upload and preview"}: ${managerUi.nav[templateId]}`}
-                        disabled={busyAction === `import-${templateId}`}
+                        {locale === "ru" ? "Скачать шаблон" : "Download template"}
+                      </Button>
+                      <Button
+                        aria-label={`${locale === "ru" ? "Загрузить и проверить" : "Upload and preview"}: ${managerUi.nav[templateId]}`}
+                        busy={busyAction === `import-${templateId}`}
                         onClick={() =>
                           document
                             .getElementById(`import-file-${templateId}`)
@@ -141,7 +142,8 @@ export function ManagerImport() {
                         }
                       >
                         <ActionIcon name="upload" />
-                      </IconButton>
+                        {locale === "ru" ? "Загрузить и проверить" : "Upload and preview"}
+                      </Button>
                       <Input
                         id={`import-file-${templateId}`}
                         hidden
@@ -459,10 +461,10 @@ function ExportList({ inTabs = false }: { inTabs?: boolean }) {
         <ResponsiveTable className="mvp-table">
           <thead>
             <tr>
-              <th>{ui.exports}</th>
-              <th>{ui.scope}</th>
+              <th>{locale === "ru" ? "Выгрузка" : "Export"}</th>
+              <th>{locale === "ru" ? "Содержимое" : "Contents"}</th>
               <th>{ui.cadence}</th>
-              <th>Status</th>
+              <th>{locale === "ru" ? "Статус" : "Status"}</th>
               <th>{locale === "ru" ? "Обновлено" : "Updated"}</th>
               <th>{t.fields.document}</th>
             </tr>

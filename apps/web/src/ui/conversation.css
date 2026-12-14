@@ -116,7 +116,7 @@
   gap: 8px;
   color: var(--ui-muted);
 }
-.conversation-body .conversation-send-state--failed { color: var(--danger); }
+.conversation-body .conversation-send-state--failed { color: var(--danger-ink); }
 .conversation-send-state button {
   min-height: 32px;
   padding: 4px 8px;

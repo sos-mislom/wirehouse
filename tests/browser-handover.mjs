@@ -428,19 +428,34 @@ test(
         .evaluate((img) => img.decode());
       await shot(role + "-defect");
       await page.goto(origin + "/?role=" + role + "&inbox");
-      const scheduled = page.getByRole("button", {
-        name: /Назначен осмотр помещения/,
+      // Same-day updates about one handover are grouped into one card: the
+      // newest («готово к передаче») on top, the scheduling note counted in it.
+      const grouped = page.getByRole("button", {
+        name: /Помещение готово к передаче.*ещё 1 обновление/s,
       });
-      await scheduled.waitFor();
-      await page
-        .getByRole("button", { name: /Помещение готово к передаче/ })
-        .waitFor();
+      await grouped.waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: /Назначен осмотр помещения/ })
+          .count(),
+        0,
+      );
       await page.screenshot({ path: path.join(dir, role + "-inbox.png") });
-      await scheduled.click();
+      await grouped.click();
       await detail
         .getByText(/Ключи переданы ·/)
         .first()
         .waitFor();
+      // Opening the card also marks the grouped scheduling note as read.
+      for (
+        let attempt = 0;
+        attempt < 50 &&
+        !f.db
+          .listNotificationsForUser(actors[role].id)
+          .some((row) => row.type === "handover_scheduled" && !row.unread);
+        attempt++
+      )
+        await page.waitForTimeout(100);
       assert.ok(
         f.db
           .listNotificationsForUser(actors[role].id)

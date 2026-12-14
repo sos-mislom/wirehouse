@@ -36,7 +36,7 @@
 }
 .ticket-record-title h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 600;
   line-height: 1.35;
   white-space: normal;
@@ -96,7 +96,7 @@
 }
 .ticket-filter-result {
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .ticket-filter-result strong {
@@ -155,9 +155,29 @@
   font-size: 14px;
   font-weight: 600;
 }
+/* Folded «Закрыты»: a narrow strip with its count and «Показать». */
+@media (min-width: 1081px) {
+  @container workspace (min-width: 821px) {
+    .ticket-list-page .kanban-board:has(> [data-folded]) {
+      grid-template-columns: repeat(6, minmax(232px, 1fr)) 128px;
+    }
+  }
+}
+.ticket-list-page .kanban-column .kanban-fold {
+  min-height: 32px;
+  padding: 0;
+  font-size: 14px;
+}
+.ticket-list-page .kanban-ticket .kanban-status-change {
+  justify-self: start;
+  min-height: 32px;
+  padding: 0;
+  font-size: 14px;
+  color: var(--ui-muted);
+}
 .ticket-list-page .kanban-column h3 small {
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -165,7 +185,7 @@
   margin: 0;
   padding-block: 12px;
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .ticket-list-page .kanban-ticket {
@@ -232,7 +252,7 @@
   min-width: 0;
   max-width: 100%;
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ticket-record [hidden] {
   display: none !important;
@@ -269,12 +289,12 @@
 .ticket-record h4 small {
   margin-left: 6px;
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
 }
 .ticket-record .ticket-description {
   margin: 0 0 20px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -291,7 +311,7 @@
 }
 .ticket-context-facts dt {
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 .ticket-context-facts dd {
   margin: 0;
@@ -315,7 +335,7 @@
   margin-bottom: 12px;
 }
 .ticket-record .ticket-ops-summary strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 .ticket-record .checklist {
   gap: 4px;
@@ -336,12 +356,12 @@
   gap: 8px;
   margin-block: 16px;
 }
-.ticket-record .ticket-workflow > .ticket-execute-actions:has(> .ui-icon-button) {
+.ticket-record .ticket-workflow > .ticket-execute-actions:has(> .ui-icon-button, > .ui-button--secondary) {
   display: flex;
   flex-flow: row nowrap;
   align-items: center;
 }
-.ticket-record .ticket-execute-actions > .ui-icon-button {
+.ticket-record .ticket-execute-actions > :is(.ui-icon-button, .ui-button--secondary) {
   flex: none;
 }
 @media (max-width: 1080px) {
@@ -377,7 +397,7 @@
 }
 .ticket-record .comment-meta time {
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 .ticket-record .ticket-status-history,
 .ticket-record .attachment-block,
@@ -649,4 +669,64 @@
   .ticket-create-context > .split-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Closing is final: the confirmation replaces the button in place. */
+.ticket-close-confirm {
+  display: grid;
+  gap: 8px;
+  flex-basis: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--neutral-50, #f6f7f9);
+}
+.ticket-close-confirm > p {
+  margin: 0;
+}
+
+/* Photo being sent: preview and progress in its own block. */
+.work-proof-pending {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.work-proof-pending > img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  opacity: 0.7;
+}
+.work-proof-pending > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Phone: while the work scrolls the header keeps only who/what and the tabs. */
+@media (max-width: 760px) {
+  /* The deadline stays: it is what the worker checks while working. */
+  .ticket-record-header[data-folded] .ticket-path__line,
+  .ticket-record-header[data-folded] .ticket-record-location {
+    display: none;
+  }
+  .ticket-record-header[data-folded] > .ticket-path {
+    margin-bottom: 4px;
+  }
+  .ticket-record-header[data-folded] .ticket-record-title h2 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ticket-record-header[data-folded] .ticket-record-heading {
+    padding-bottom: 4px;
+  }
+}
+.ticket-record .ticket-execute-actions > .ticket-pause-action {
+  margin-inline-start: 16px;
+}
+
+/* «Чек-лист» follows the routing fields: give it the same air as «Сроки». */
+.ticket-work-context > .register-heading {
+  margin-block-start: 20px;
 }

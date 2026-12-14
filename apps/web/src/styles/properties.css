@@ -13,7 +13,7 @@
 .property-card strong,
 .comment-card strong {
   display: block;
-  font-size: 1rem;
+  font-size: 16px;
 }
 
 .lease-node small {
@@ -124,12 +124,13 @@
 
 .area-split-segment--occupied,
 .area-split-dot--occupied {
-  background: var(--primary-500);
+  background: var(--line-500);
 }
 
+/* Same meaning as the unit board: occupied green, vacant grey. */
 .area-split-segment--vacant,
 .area-split-dot--vacant {
-  background: var(--success);
+  background: var(--neutral-300);
 }
 
 .area-split-segment--maintenance,
@@ -174,7 +175,7 @@
 .area-split-item strong,
 .area-type-chip strong {
   display: block;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }

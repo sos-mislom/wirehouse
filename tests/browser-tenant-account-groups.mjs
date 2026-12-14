@@ -312,7 +312,7 @@ test(
         locale: "ru-RU",
       });
       await page.goto(vite.resolvedUrls.local[0]);
-      await page.getByRole("tab", { name: "По телефону" }).click();
+      await page.getByRole("tab", { name: "Арендатор" }).click();
       await page.getByRole("button", { name: "Войти с паролем" }).click();
       await page.locator('input[name="phone"]').fill(actor.phone);
       await page.locator('input[name="password"]').fill(password);

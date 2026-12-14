@@ -41,7 +41,7 @@
 .inline-save-hint {
   align-self: center;
   color: var(--ink-muted);
-  font-size: 0.82rem;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -89,7 +89,7 @@
 .attachment-card small,
 .attachment-hint {
   color: var(--ink-muted);
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 
 .attachment-hint {
@@ -300,4 +300,21 @@
   background: var(--surface-muted);
   color: var(--ink-soft);
   text-align: center;
+}
+
+/* Missing record or unknown link: say what happened and offer the way back. */
+.empty-state.ticket-not-found {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 48px auto 0;
+  padding: 32px 24px;
+}
+.empty-state.ticket-not-found > strong {
+  color: var(--ink);
+  font-size: 20px;
+}
+.empty-state.ticket-not-found > p {
+  margin: 0 0 8px;
 }

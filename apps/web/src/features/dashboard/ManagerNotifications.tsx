@@ -1,5 +1,5 @@
 import { useWorkspace } from "../../app/WorkspaceContext";
-import { IconButton } from "../../ui";
+import { PageAction } from "../../ui";
 import { NotificationList } from "./NotificationList";
 import { ActionIcon } from "../business/ActionIcon";
 import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
@@ -16,13 +16,12 @@ export function ManagerNotifications() {
           <WorkspaceHeaderActions>
             <NotificationSettingsControls />
             {overview.notifications.some((item) => item.unread) ? (
-            <IconButton
-              label={locale === "ru" ? "Отметить прочитанными" : "Mark as read"}
+            <PageAction
+              label={locale === "ru" ? "Прочитать все" : "Mark all as read"}
               onClick={() => void markAllNotificationsRead()}
               type="button"
-            >
-              <ActionIcon name="check" />
-            </IconButton>
+              icon={<ActionIcon name="check" />}
+            />
             ) : null}
           </WorkspaceHeaderActions>
       </div>

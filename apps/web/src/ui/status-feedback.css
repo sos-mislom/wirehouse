@@ -1,13 +1,16 @@
 /* Status feedback never changes the height of the current working pane.
    Validation errors and form-level feedback retain their inline placement. */
+/* Outside a conversation, feedback sits in the bottom corner so it never
+   covers the page title it is about (e.g. "Заявка создана"). */
 :is(.workspace-main, .mvp-main) > .banner--notice {
   position: fixed;
   z-index: 90;
-  top: var(--status-feedback-top, calc(env(safe-area-inset-top, 0px) + 76px));
-  inset-inline: 16px;
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  inset-inline: auto 24px;
   width: fit-content;
   max-width: min(420px, calc(100vw - 32px));
-  margin: 0 auto;
+  margin: 0;
   padding: 8px 12px;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
@@ -15,7 +18,18 @@
   font-size: 14px;
   line-height: 20px;
 }
+:is(.workspace-main, .mvp-main)[data-feedback-anchored] > .banner--notice {
+  top: var(--status-feedback-top, calc(env(safe-area-inset-top, 0px) + 76px));
+  bottom: auto;
+  inset-inline: 16px;
+  margin: 0 auto;
+}
 @media (max-width: 760px) {
+  :is(.workspace-main, .mvp-main):not([data-feedback-anchored]) > .banner--notice {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+    inset-inline: 8px;
+    margin: 0 auto;
+  }
   :is(.workspace-main, .mvp-main) > .banner--notice.ui-message {
     inset-inline: 8px;
     max-width: calc(100vw - 16px);

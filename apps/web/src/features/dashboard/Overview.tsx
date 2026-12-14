@@ -1,3 +1,4 @@
+import { TicketStatus } from "../tickets/TicketStatus";
 import { isCriticalTicket } from "../../../../../packages/contracts/src/domain";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { ForecastChart } from "../../ForecastChart";
@@ -9,8 +10,7 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
-  getCollectionBasisLabel,
-} from "../../shared/format";
+  getCollectionBasisLabel, formatPercent } from "../../shared/format";
 import { Button } from "../../ui";
 export function Overview() {
   const {
@@ -55,7 +55,7 @@ export function Overview() {
           <div className="metrics-grid">
             <div className="metric-panel">
               <span>{t.metrics.occupancy}</span>
-              <strong>{overview.occupancyRate}%</strong>
+              <strong>{formatPercent(overview.occupancyRate, locale)}</strong>
               <small title="Занятая / общая арендопригодная площадь">
                 {formatArea(overview.totals.occupied_area, locale)} /{" "}
                 {formatArea(overview.totals.total_rentable_area, locale)}
@@ -65,7 +65,7 @@ export function Overview() {
               <span>
                 {ui.collectionRate} · {overview.finance.collectionPeriodLabel}
               </span>
-              <strong>{overview.finance.collectionRate}%</strong>
+              <strong>{formatPercent(overview.finance.collectionRate, locale)}</strong>
               <small title="Фактически оплачено / начислено за указанный месяц">
                 {getCollectionBasisLabel(overview.finance, locale)}
               </small>
@@ -93,7 +93,7 @@ export function Overview() {
                 {formatCompactMoney(overview.finance.noi, locale)}
               </strong>
               <small>
-                {ui.opex}: {overview.finance.opexRatio}%
+                {ui.opex}: {formatPercent(overview.finance.opexRatio, locale)}
               </small>
             </div>
             <div className="metric-panel">
@@ -127,7 +127,7 @@ export function Overview() {
               <span>
                 {ui.collectionRate} · {overview.finance.collectionPeriodLabel}
               </span>
-              <strong>{overview.finance.collectionRate}%</strong>
+              <strong>{formatPercent(overview.finance.collectionRate, locale)}</strong>
             </div>
             <div className="summary-chip">
               <span>{ui.arrears}</span>
@@ -141,7 +141,7 @@ export function Overview() {
             </div>
             <div className="summary-chip">
               <span>{ui.opex}</span>
-              <strong>{overview.finance.opexRatio}%</strong>
+              <strong>{formatPercent(overview.finance.opexRatio, locale)}</strong>
             </div>
           </div>
         </article>
@@ -340,13 +340,7 @@ export function Overview() {
                       ]
                     }
                   </span>
-                  <span className={`status-pill status-pill--${ticket.status}`}>
-                    {
-                      t.ticketStatuses[
-                        ticket.status as keyof typeof t.ticketStatuses
-                      ]
-                    }
-                  </span>
+                  <TicketStatus ticket={ticket} locale={locale} />
                 </div>
                 <strong>{ticket.title}</strong>
                 <p>
@@ -399,7 +393,7 @@ export function Overview() {
               </div>
               <div className="property-stat-meta">
                 <small>
-                  {property.occupancy}% {t.metrics.occupancy.toLowerCase()}
+                  {formatPercent(property.occupancy, locale)} {t.metrics.occupancy.toLowerCase()}
                 </small>
                 <small>
                   {property.openTicketCount}{" "}

@@ -32,6 +32,8 @@ export function useViewportSpace(
         const top = `${Math.ceil(conversation.getBoundingClientRect().top + 4)}px`;
         if (workspace.style.getPropertyValue("--status-feedback-top") !== top)
           workspace.style.setProperty("--status-feedback-top", top);
+        // Anchored to the conversation; elsewhere feedback sits in a corner.
+        workspace.dataset.feedbackAnchored = "";
       }
     };
     const observer = new ResizeObserver(measure);
@@ -77,7 +79,10 @@ export function useViewportSpace(
           "--status-feedback-top",
           previousFeedbackTop,
         );
-      else workspace?.style.removeProperty("--status-feedback-top");
+      else {
+        workspace?.style.removeProperty("--status-feedback-top");
+        if (workspace) delete workspace.dataset.feedbackAnchored;
+      }
     };
   }, [reference, active]);
 }

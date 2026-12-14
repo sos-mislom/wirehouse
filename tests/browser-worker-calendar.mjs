@@ -148,13 +148,10 @@ test(
       // Warm the actual card and workflow cache needed to reopen the assignment offline.
       await rows.getByText(planned.title, { exact: true }).first().click();
       await page.locator(".ticket-record").waitFor();
+      // On a phone every ticket section is a tab in one scrolling row.
       await page
         .locator(".ticket-record")
-        .getByRole("button", { name: "Ещё", exact: true })
-        .click();
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Документы", exact: true })
+        .getByRole("tab", { name: "Документы", exact: true })
         .click();
       await page
         .locator(".ticket-documents-panel")

@@ -30,6 +30,7 @@ export function canAccessManagerScreen(user: Subject, screen: ManagerScreen, ove
     case "billing": return hasPermission(user, "finance.read");
     case "staff": return ["users", "access", "audit"].some((tab) => canAccessStaffTab(user, tab));
     case "staff-add": return hasPermission(user, "users.manage");
+    case "system": return user.role === "admin";
     case "import": return canUseImport(user, overview) ||
       (hasPermission(user, "imports.write") && Boolean(overview?.exports?.length));
     case "property-add":

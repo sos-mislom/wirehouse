@@ -255,7 +255,7 @@
     border-radius: var(--radius-sm);
     justify-content: center;
     text-align: center;
-    font-size: 0.74rem;
+    font-size: 12px;
   }
   .nav-button--active {
     border-left: 0;
@@ -293,7 +293,7 @@
 
   .mvp-metric strong,
   .workspace-kpi strong {
-    font-size: 22px;
+    font-size: 20px;
   }
 
   .mvp-grid,
@@ -438,7 +438,7 @@
   overflow-wrap: anywhere;
 }
 .mvp-metric strong {
-  font-size: 26px;
+  font-size: 28px;
 }
 .mvp-list-row {
   flex-wrap: wrap;
@@ -461,12 +461,12 @@
   background: #fff0ed;
 }
 .lease-expired small {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .field-hint {
   display: block;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.55;
   margin: 6px 0;
 }
@@ -506,11 +506,6 @@
   .notifications-page {
     max-width: 1080px;
     margin-inline: 0 auto;
-  }
-}
-@media (max-width: 1360px) and (min-width: 821px) {
-  .kanban-board {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 1080px) {
@@ -588,7 +583,7 @@
     padding: 10px 20px;
     justify-content: space-between;
     text-align: left;
-    font-size: 15px;
+    font-size: 14px;
     border-radius: 0;
     border-left: 3px solid transparent;
     background: transparent;
@@ -643,7 +638,7 @@
   }
   .mvp-page-header h2,
   .mvp-detail-head h2 {
-    font-size: 24px;
+    font-size: 28px;
   }
   .mvp-page {
     gap: 16px;
@@ -671,7 +666,7 @@
     padding: 12px;
   }
   .mvp-metric strong {
-    font-size: 22px;
+    font-size: 20px;
   }
   .mvp-metric span {
     font-size: 12px;
@@ -782,7 +777,7 @@
   .responsive-table td::before {
     content: attr(data-label);
     color: var(--ink-muted);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.6;
     overflow-wrap: normal;
   }
@@ -815,7 +810,9 @@
     display: none;
   }
   .kanban-board {
+    grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: auto;
     overflow: visible;
     gap: 12px;
   }
@@ -833,7 +830,7 @@
     cursor: default;
   }
   .kanban-ticket .text-button {
-    font-size: 15px;
+    font-size: 14px;
   }
   .kanban-ticket select {
     font-size: 16px;
@@ -843,7 +840,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .finance-value strong {
-    font-size: 15px;
+    font-size: 16px;
   }
   .finance-value span {
     font-size: 12px;
@@ -931,7 +928,7 @@
   color: var(--ink-soft);
 }
 .forecast-month strong {
-  font-size: 22px;
+  font-size: 20px;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -1084,7 +1081,7 @@
   min-height: 44px;
 }
 .auth-form .auth-delivery-hint {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
   margin: 0;
   color: var(--ink-muted);
@@ -1097,13 +1094,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .auth-connect-link > span {
   color: var(--ink-muted);
 }
 .auth-connect-link .text-button {
-  font-size: 13px;
+  font-size: 14px;
   min-height: 36px;
   padding: 0;
 }

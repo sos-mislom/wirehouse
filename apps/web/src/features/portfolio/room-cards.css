@@ -1,8 +1,8 @@
 .room-cards { display: grid; gap: 16px; }
 .room-card { min-width: 0; }
 .room-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.room-card__head h3 { margin: 0; font-size: 18px; line-height: 26px; }
-.room-card__head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 13px; }
+.room-card__head h3 { margin: 0; font-size: 20px; line-height: 26px; }
+.room-card__head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 14px; }
 .room-card__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
 .room-card__facts > div { min-width: 0; }
 .room-card__address { grid-column: 1 / -1; }

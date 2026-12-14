@@ -143,16 +143,16 @@ test(
           );
         }
         assert.equal(
-          await page
-            .locator(".manager-page-actions")
-            .evaluate((e) => e.getBoundingClientRect().height),
+          await page.locator(".manager-page-actions").count(),
           0,
           "No separate action band on the dashboard",
         );
-        assert.equal(await header.getByRole("button").count(), 3);
+        // Notifications and account; sections moved to the bottom bar's "Ещё".
+        assert.equal(await header.getByRole("button").count(), 2);
         const signal = header.locator(".server-connection-indicator");
         assert.equal(await signal.evaluate((e) => e.tagName), "SPAN");
-        assert.ok((await signal.boundingBox()).width <= 18);
+        // Hidden while the server answers; at most 18px when it is shown.
+        assert.ok(((await signal.boundingBox())?.width ?? 0) <= 18);
         const children = await header
           .locator(".account-profile-controls")
           .evaluate((e) => [...e.children].map((x) => x.className));
@@ -194,11 +194,10 @@ test(
           assert.ok(
             await title.evaluate((e) => e.scrollWidth <= e.clientWidth),
           );
-          assert.ok(
-            await page
-              .locator(".manager-page-actions")
-              .evaluate((e) => e.getBoundingClientRect().height === 0),
-            "Empty toolbar consumes no space",
+          assert.equal(
+            await page.locator(".manager-page-actions").count(),
+            0,
+            "Page actions stay in the page, not in a band above it",
           );
           assert.equal(
             await page.locator(".mvp-page-header h2:visible").count(),

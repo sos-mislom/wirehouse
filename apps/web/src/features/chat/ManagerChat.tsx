@@ -146,6 +146,7 @@ export function ManagerChat() {
                       ? "mvp-chat-message conversation-message"
                       : "mvp-chat-message mvp-chat-message--outgoing conversation-message conversation-message--outgoing"
                   }
+                  data-audience={message.audience}
                   key={message.id}
                 >
                   <strong className="conversation-author">

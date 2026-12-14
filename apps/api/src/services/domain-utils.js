@@ -40,7 +40,7 @@ export function createDomainUtilsService({}) {
     waiting_tenant: "Ожидает арендатора",
     resolved: "Решена",
     closed: "Закрыта",
-    rejected: "Отклонена",
+    rejected: "Отменена",
   };
 
   const translateStatus = (status) => statusLabels[status] ?? status;

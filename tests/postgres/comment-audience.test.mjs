@@ -78,8 +78,8 @@ test(
       await pg.cleanup();
     });
     const base = `http://127.0.0.1:${port}`;
-    for (let ready = false, deadline = Date.now() + 30000; !ready;) {
-      if (child.exitCode !== null || Date.now() > deadline) throw Error(output);
+    for (let ready = false, deadline = performance.now() + 30000; !ready;) {
+      if (child.exitCode !== null || performance.now() > deadline) throw Error(output);
       ready = await fetch(`${base}/health`)
         .then((r) => r.ok)
         .catch(() => false);

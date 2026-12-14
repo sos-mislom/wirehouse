@@ -58,7 +58,7 @@ textarea {
 .primary-button--compact {
   padding: 6px 10px;
   border-radius: var(--radius-md);
-  font-size: 0.82rem;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -75,7 +75,7 @@ textarea {
 .secondary-button--compact {
   padding: 6px 10px;
   border-radius: var(--radius-md);
-  font-size: 0.82rem;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -90,7 +90,7 @@ textarea {
 .text-button {
   border: 0;
   background: transparent;
-  color: var(--danger);
+  color: var(--danger-ink);
   padding: 0;
 }
 
@@ -149,7 +149,7 @@ textarea {
 
 .tenant-onboarding strong {
   display: block;
-  font-size: 0.95rem;
+  font-size: 16px;
   font-weight: 650;
 }
 

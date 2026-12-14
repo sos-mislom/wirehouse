@@ -83,7 +83,10 @@ test('Readings expose safe reviewer errors, exact delivery filters and matching 
   const page=await browser.newPage({viewport:{width:390,height:844},locale:'ru-RU'});page.setDefaultTimeout(10000);
   try{
    await page.goto(`${origin}/?${query}`);await page.getByRole('region',{name:'Показания',exact:true}).getByRole('row').filter({hasText:'Водомер А-102'}).click();
-   const detail=page.getByRole('dialog',{name:'Водомер А-102',exact:true});await detail.waitFor();await detail.getByText('Ошибка передачи',{exact:true}).waitFor();
+   const detail=page.getByRole('dialog',{name:'Водомер А-102',exact:true});await detail.waitFor();
+   // Tenants see the outcome in their own words; 1С delivery states stay with staff.
+   if(query==='role=tenant'){await detail.getByText('Передаётся в расчёт',{exact:true}).waitFor();assert.equal(await detail.getByText('Ошибка передачи',{exact:true}).count(),0);assert.equal(await page.getByText(/1С/).count(),0,'No 1С wording for tenants');}
+   else await detail.getByText('Ошибка передачи',{exact:true}).waitFor();
    assert.equal(await detail.getByLabel('Причина отказа 1С').count(),0);assert.equal(await page.getByText(safeMessage,{exact:true}).count(),0);
   }finally{await page.close();}
  });

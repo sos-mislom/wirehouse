@@ -7,6 +7,7 @@ import { formatArea, formatDate } from "../../shared/format";
 import { copy, type Locale } from "../../projectData";
 import type { Lease, Property, Unit } from "../../shared/types";
 import { personalAccountTitle } from "../billing/personal-account-title";
+import { financeHiddenProperties } from "../leases/FinanceAccessNotice";
 import "./room-cards.css";
 
 const empty: AccountingWorkspace = { sources: [], accounts: [], statements: [], links: [] };
@@ -22,19 +23,20 @@ export function RoomCards({ unitId }: { unitId?: string }) {
   const accountState: AccountState = !canReadAccounts ? "restricted" : query.error ? "error"
     : query.loading && !query.hasData ? "loading" : "ready";
   const units = unitId ? overview.units.filter(unit => unit.id === unitId) : overview.units;
+  const leasesHidden = new Set(financeHiddenProperties(overview, session.user.role).map(p => p.id));
   return <div className="room-cards">
     {units.length ? units.map(unit => <RoomCard key={unit.id} unit={unit}
       property={overview.properties.find(property => property.id === unit.propertyId)}
       leases={overview.leases.filter(lease => lease.unitId === unit.id)}
       accounts={accountState === "ready" ? query.data.accounts : []}
-      accountState={accountState} locale={locale} />)
+      accountState={accountState} locale={locale} leasesHidden={leasesHidden.has(unit.propertyId)} />)
       : <p className="empty-state">Нет доступных помещений</p>}
   </div>;
 }
 
-export function RoomCard({ unit, property, leases, accounts, accountState, locale }: {
+export function RoomCard({ unit, property, leases, accounts, accountState, locale, leasesHidden = false }: {
   unit: Unit; property?: Property; leases: Lease[]; accounts: PersonalAccount[];
-  accountState: AccountState; locale: Locale;
+  accountState: AccountState; locale: Locale; leasesHidden?: boolean;
 }) {
   const titleId = useId(), t = copy[locale];
   // Join only exact record identities. Equal room, contract or account numbers
@@ -66,7 +68,9 @@ export function RoomCard({ unit, property, leases, accounts, accountState, local
         <div><strong>{lease.contractNumber}</strong>
           <small>{formatDate(lease.startDate, locale)} — {formatDate(lease.endDate, locale)}</small></div>
         <span>{t.leaseStages[lease.stage as keyof typeof t.leaseStages] ?? lease.stage}</span>
-      </li>)}</ul> : <p className="room-card__empty">Нет доступных договоров</p>}
+      </li>)}</ul> : <p className="room-card__empty">{leasesHidden
+        ? "Нет доступа к договорам этого объекта. Доступ выдаёт администратор."
+        : "Договоров нет"}</p>}
     </section>
     <section className="room-card__links" aria-label="Лицевые счета помещения" aria-busy={accountState === "loading" || undefined}>
       <h4>Лицевые счета</h4>

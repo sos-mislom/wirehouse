@@ -1,3 +1,4 @@
+import { TicketStatus } from "../../tickets/TicketStatus";
 import { useWorkspace } from "../../../app/WorkspaceContext";
 import { ResponsiveTable } from "../../../ResponsiveTable";
 import { formatDate } from "../../../shared/format";
@@ -42,11 +43,7 @@ export function TenantTicketsTab() {
                   }
                 </td>
                 <td>
-                  {
-                    t.ticketStatuses[
-                      ticket.status as keyof typeof t.ticketStatuses
-                    ]
-                  }
+                  <TicketStatus ticket={ticket} locale={locale} />
                 </td>
                 <td>{formatDate(ticket.updatedAt, locale)}</td>
               </tr>

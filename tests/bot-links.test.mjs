@@ -161,8 +161,8 @@ test("Webhook authentication, verified enrollment, OTP delivery, login and repla
   });
   const base = `http://127.0.0.1:${port}`;
   let ready=false;
-  const deadline=Date.now()+60000;
-  while(Date.now()<deadline) {
+  const deadline=performance.now()+60000;
+  while(performance.now()<deadline) {
     try {
       if ((await fetch(base + "/health",{signal:AbortSignal.timeout(2000)})).ok) {ready=true;break;}
     } catch {}

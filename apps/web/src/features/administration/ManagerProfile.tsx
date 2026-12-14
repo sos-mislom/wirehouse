@@ -9,8 +9,9 @@ import {
 } from "../../../../../packages/contracts/src/permissions";
 import "./management-mobile.css";
 import { useState } from "react";
+import { countLabel, formatPhone } from "../../shared/format";
+import { roleNames } from "../operations/shared";
 import { SessionManager } from "../auth/SessionManager";
-import { OperationalMonitoring } from "./OperationalMonitoring";
 export function ManagerProfile() {
   const [setupPassword, setSetupPassword] = useState("");
   const {
@@ -30,10 +31,13 @@ export function ManagerProfile() {
   const [view, setView] = useWorkspaceViewState(
     `wirehouse.profile.view:${session.user.id}`,
     "profile",
-    session.user.role === "admin"
-      ? ["profile", "access", "security", "messengers", "monitoring"] as const
-      : ["profile", "access", "security", "messengers"] as const,
+    ["profile", "access", "security", "messengers"] as const,
   );
+  const permissionCount = countLabel(session.user.permissions.length, [
+    "действие",
+    "действия",
+    "действий",
+  ]);
   return (
     <section className="mvp-page manager-profile-page">
       <div className="mvp-page-header">
@@ -48,7 +52,7 @@ export function ManagerProfile() {
         value={view}
         onChange={(next) =>
           setView(
-            next === "security" || next === "messengers" || next === "access" || (next === "monitoring" && session.user.role === "admin")
+            next === "security" || next === "messengers" || next === "access"
               ? next
               : "profile",
           )
@@ -58,10 +62,8 @@ export function ManagerProfile() {
           { id: "access", label: "Доступ" },
           { id: "security", label: "Безопасность" },
           { id: "messengers", label: "Мессенджеры" },
-          ...(session.user.role === "admin" ? [{ id: "monitoring", label: "Мониторинг" }] : []),
         ]}
       />
-      {view === "monitoring" && session.user.role === "admin" && <article className="mvp-card" role="tabpanel" id="profile-views-panel-monitoring" aria-labelledby="profile-views-tab-monitoring"><OperationalMonitoring token={session.token} /></article>}
       <article
         className="mvp-card"
         hidden={view !== "messengers"}
@@ -90,16 +92,27 @@ export function ManagerProfile() {
           </div>
           <div className="mvp-info-row">
             <span>{managerUi.phoneOptional}</span>
-            <strong>{session.user.phone ?? "—"}</strong>
+            <strong>{formatPhone(session.user.phone)}</strong>
           </div>
           <div className="mvp-info-row">
-            <span>{managerUi.profileScope}</span>
+            <span>Роль</span>
+            <strong>{roleNames[session.user.role] ?? session.user.role}</strong>
+          </div>
+          <div className="mvp-info-row">
+            <span>Права</span>
             <strong>
-              {session.user.permissions.length} разрешённых действий
+              <Button
+                variant="text"
+                className="profile-access-link"
+                type="button"
+                onClick={() => setView("access")}
+              >
+                {permissionCount}
+              </Button>
             </strong>
           </div>
           <div className="mvp-info-row">
-            <span>{managerUi.objectScope}</span>
+            <span>Объект</span>
             <strong>
               {session.user.propertyId
                 ? overview.properties.find(
@@ -126,7 +139,11 @@ export function ManagerProfile() {
         id="profile-views-panel-access"
         aria-labelledby="profile-views-tab-access"
       >
-        <h3>Доступные действия · {session.user.permissions.length}</h3>
+        <h3>Что вам доступно · {permissionCount}</h3>
+        <p className="profile-card-hint">
+          Права зависят от роли. Если чего-то не хватает, обратитесь к
+          администратору.
+        </p>
         <ul className="profile-permissions-list">
           {session.user.permissions.map((permission) => (
             <li key={permission}>
@@ -150,6 +167,11 @@ export function ManagerProfile() {
                 ? managerUi.totpEnabled
                 : managerUi.totpDisabled}
             </h3>
+            <p className="profile-card-hint">
+              {session.user.totpEnabled
+                ? "При входе, кроме пароля, нужен код из приложения-аутентификатора."
+                : "Защита входа кодом из приложения-аутентификатора. Чтобы подключить, введите текущий пароль."}
+            </p>
           </div>
         </div>
 
@@ -164,7 +186,7 @@ export function ManagerProfile() {
             }}
           >
             <label>
-              <span>{t.auth.password}</span>
+              <span>Текущий пароль</span>
               <Input
                 type="password"
                 autoComplete="current-password"
@@ -192,7 +214,7 @@ export function ManagerProfile() {
               <Input readOnly value={totpSetup.secret} />
             </label>
             <label>
-              <span>{t.auth.mfaCode}</span>
+              <span>Код из приложения-аутентификатора</span>
               <Input
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -222,7 +244,7 @@ export function ManagerProfile() {
           <form className="auth-form" onSubmit={handleTotpDisable}>
             <p className="auth-inline-copy">{managerUi.totpDisableHint}</p>
             <label>
-              <span>{t.auth.password}</span>
+              <span>Текущий пароль</span>
               <Input
                 name="password"
                 onChange={(event) =>
@@ -239,7 +261,7 @@ export function ManagerProfile() {
               />
             </label>
             <label>
-              <span>{t.auth.mfaCode}</span>
+              <span>Код из приложения-аутентификатора</span>
               <Input
                 inputMode="numeric"
                 autoComplete="one-time-code"

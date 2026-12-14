@@ -83,7 +83,10 @@
   color: var(--neutral-600);
 }
 .dashboard-workspace .dash-status__tab[data-alert] b {
-  color: var(--danger);
+  color: var(--danger-ink);
+}
+.dashboard-workspace .dash-status__tab[data-wait] b {
+  color: var(--warning-ink);
 }
 .dashboard-workspace .dash-status__tab[aria-pressed="true"] {
   border-color: var(--primary-500);
@@ -141,11 +144,11 @@
   min-height: 32px;
   margin-right: -8px;
   padding-inline: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .dashboard-workspace .dash-side__empty {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--neutral-700);
 }
 .dashboard-workspace .dash-props,
@@ -223,13 +226,13 @@
   flex: none;
 }
 .dashboard-workspace .dash-leases strong {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .dashboard-workspace .dash-leases__when {
   text-align: right;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -311,32 +314,34 @@
   min-width: 0;
 }
 .dashboard-page.dashboard-workspace .dashboard-ticket-copy strong {
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 600;
 }
 .dashboard-page.dashboard-workspace .dashboard-ticket-number {
   color: var(--neutral-600);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 400;
 }
 .dashboard-page.dashboard-workspace .dashboard-ticket-urgent {
   margin-left: 8px;
-  color: var(--danger);
+  color: var(--danger-ink);
   font-weight: 600;
 }
 .dashboard-page.dashboard-workspace .dashboard-ticket-assignee {
   font-size: 14px;
   color: var(--ink);
 }
+/* Waiting for someone, not a failure: amber like other waiting states, so
+   red stays for urgent and overdue only. */
 .dashboard-page.dashboard-workspace .dashboard-ticket-assignee[data-empty] {
-  color: var(--danger);
+  color: var(--warning-ink);
   font-weight: 500;
 }
 .dashboard-page.dashboard-workspace .dashboard-ticket-sla {
   justify-self: end;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--neutral-700);
   font-variant-numeric: tabular-nums;
 }
@@ -346,7 +351,7 @@
 }
 .dashboard-page.dashboard-workspace
   .dashboard-ticket-sla[data-tone="critical"] {
-  color: var(--danger);
+  color: var(--danger-ink);
   font-weight: 600;
 }
 .dashboard-page.dashboard-workspace .dashboard-tickets > .empty-state {
@@ -409,7 +414,7 @@
   min-width: 0;
   padding-left: 2px;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--neutral-700);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -443,10 +448,7 @@
   }
   .dashboard-workspace .dashboard-ticket-head,
   .dashboard-page.dashboard-workspace .dashboard-ticket-list > button {
-    grid-template-columns: minmax(0, 1fr) 130px 70px 130px;
-  }
-  .dashboard-workspace .metro-mini__label {
-    display: none;
+    grid-template-columns: minmax(0, 1fr) 120px 160px 120px;
   }
 }
 @container workspace (max-width: 620px) {
@@ -462,6 +464,22 @@
   }
   .dashboard-workspace .dash-status::-webkit-scrollbar {
     display: none;
+  }
+  /* Fade the edge that has more chips behind it: the strip scrolls. */
+  .dashboard-workspace .dash-status[data-more-end] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  .dashboard-workspace .dash-status[data-more-start] {
+    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+  }
+  .dashboard-workspace .dash-status[data-more-start][data-more-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 40px,
+      #000 calc(100% - 40px),
+      transparent
+    );
   }
   .dashboard-workspace .dash-status__tab {
     flex: none;
@@ -492,7 +510,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: 12px;
   }
   .dashboard-page.dashboard-workspace
     .dashboard-ticket-list
@@ -545,4 +563,20 @@
   .dashboard-workspace .dash-status__tab {
     transition: none;
   }
+}
+
+/* Admin: open system signals, with a way to the system status page. */
+.dashboard-system-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--warning-line);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  font-weight: 600;
 }

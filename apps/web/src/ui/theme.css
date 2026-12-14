@@ -130,14 +130,14 @@ h4 {
 .mvp-page-header h2,
 .workspace-header h1,
 .surface-head h2 {
-  font-size: 26px;
+  font-size: 28px;
   line-height: 32px;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
 .ticket-record-title h2,
 .workspace-record-header h2 {
-  font-size: 24px;
+  font-size: 28px;
   line-height: 30px;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -240,7 +240,7 @@ a:focus-visible {
 .filter-search > label,
 .filter-bar label > span,
 .auth-form label > span {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--neutral-700);
 }
@@ -284,7 +284,7 @@ a:focus-visible {
   padding: 0;
   border-radius: 0;
   background: transparent !important;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -297,14 +297,58 @@ a:focus-visible {
   border-radius: 50%;
   background: var(--surface);
 }
-.status-pill--new {
-  color: var(--ink);
+/* One status → one colour (tokens.css, "Status colours"). A filled dot means
+   the work is moving or finished; a hollow dot means it has not started. */
+.status-pill--new,
+.status-pill--draft,
+.status-pill--scheduled,
+.status-pill--info {
+  color: var(--status-new);
 }
+.status-pill--accepted,
 .status-pill--in_progress,
-.status-pill--accepted {
-  color: var(--line-600);
+.status-pill--neutral {
+  color: var(--status-work);
 }
-.status-pill--in_progress::before {
+.status-pill--waiting_tenant,
+.status-pill--deferred,
+.status-pill--warning,
+.status-pill--late,
+.status-pill--attention,
+.status-pill--prolongation,
+.status-pill--maintenance,
+.status-pill--pending {
+  color: var(--status-wait);
+}
+.status-pill--completed,
+.status-pill--resolved,
+.status-pill--success,
+.status-pill--ready,
+.status-pill--active,
+.status-pill--occupied,
+.status-pill--paid,
+.status-pill--stable {
+  color: var(--status-done);
+}
+.status-pill--closed,
+.status-pill--rejected,
+.status-pill--terminated,
+.status-pill--vacant,
+.status-pill--muted {
+  color: var(--status-closed);
+}
+.status-pill--critical,
+.status-pill--overdue,
+.status-pill--danger {
+  color: var(--status-late);
+}
+.status-pill--in_progress::before,
+.status-pill--accepted::before,
+.status-pill--completed::before,
+.status-pill--resolved::before,
+.status-pill--closed::before,
+.status-pill--critical::before,
+.status-pill--overdue::before {
   background: currentColor;
 }
 /* Badge — тоже статус, поэтому станция: кружок цвета тона + подпись. */
@@ -315,7 +359,7 @@ a:focus-visible {
   padding: 0;
   border-radius: 0;
   background: transparent !important;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -332,19 +376,19 @@ a:focus-visible {
   color: var(--neutral-700);
 }
 .ui-badge--success {
-  color: var(--line-600);
+  color: var(--status-done);
 }
 .ui-badge--success::before {
   background: currentColor;
 }
 .ui-badge--warning {
-  color: var(--warning-ink);
+  color: var(--status-wait);
 }
 .ui-badge--danger {
-  color: var(--danger-ink);
+  color: var(--status-late);
 }
 .ui-badge--info {
-  color: var(--link-hover);
+  color: var(--status-new);
 }
 
 /* Канбан заявок: колонка — станция пути; занятая колонка — графитовая. */
@@ -367,7 +411,20 @@ a:focus-visible {
   background: var(--surface);
 }
 .ticket-list-page .kanban-column:has(.kanban-ticket) > h3::before {
-  border-color: var(--line-500);
+  border-color: var(--status-work);
+}
+.ticket-list-page .kanban-column[data-status="new"]:has(.kanban-ticket) > h3::before {
+  border-color: var(--status-new);
+}
+.ticket-list-page .kanban-column[data-status="waiting_tenant"]:has(.kanban-ticket) > h3::before,
+.ticket-list-page .kanban-column[data-status="deferred"]:has(.kanban-ticket) > h3::before {
+  border-color: var(--status-wait);
+}
+.ticket-list-page .kanban-column[data-status="completed"]:has(.kanban-ticket) > h3::before {
+  border-color: var(--status-done);
+}
+.ticket-list-page .kanban-column[data-status="closed"]:has(.kanban-ticket) > h3::before {
+  border-color: var(--status-closed);
 }
 
 /* ---------- Заявки: канбан ---------- */
@@ -430,7 +487,7 @@ a:focus-visible {
   background: transparent;
 }
 .login-brand strong {
-  font-size: 22px;
+  font-size: 20px;
   line-height: 28px;
   letter-spacing: -0.03em;
 }
@@ -443,7 +500,7 @@ a:focus-visible {
 }
 .login-title p {
   color: var(--ink);
-  font-size: 26px;
+  font-size: 28px;
   line-height: 32px;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -463,7 +520,8 @@ a:focus-visible {
 @media (min-width: 900px) {
   .auth-shell--mvp {
     display: grid;
-    grid-template-columns: minmax(380px, 47%) minmax(0, 1fr);
+    /* The form, not the decoration, is the larger half. */
+    grid-template-columns: minmax(340px, 40%) minmax(0, 1fr);
     align-items: center;
     justify-items: center;
     min-height: 100vh;
@@ -525,7 +583,11 @@ a:focus-visible {
     color: var(--neutral-800);
   }
   .login-card {
-    width: min(380px, calc(100% - 64px));
+    width: min(440px, calc(100% - 64px));
+    padding: 40px;
+    border-radius: var(--radius-2xl);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(16, 24, 40, 0.08));
   }
 }
 @media (max-width: 899px) {
@@ -565,7 +627,7 @@ a:focus-visible {
   .mvp-page-header h2,
   .workspace-header h1,
   .surface-head h2 {
-    font-size: 22px;
+    font-size: 20px;
     line-height: 28px;
   }
   /* Название раздела уже в верхней панели — на странице не повторяем. */

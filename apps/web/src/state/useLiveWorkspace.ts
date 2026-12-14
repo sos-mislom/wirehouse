@@ -81,9 +81,13 @@ export function useLiveWorkspace(m: WorkspaceModel) {
     m.setOperations,
     m.setError,
   );
-  const threadOpen = m.isManagerShell
-    ? m.managerScreen === "ticket-detail"
-    : ["service", "chat"].includes(m.activeWorkspaceSection);
+  // A link to a missing or inaccessible ticket shows "not found"; asking the
+  // server for its thread only added a "no permission" error on top.
+  const threadOpen =
+    (m.isManagerShell
+      ? m.managerScreen === "ticket-detail"
+      : ["service", "chat"].includes(m.activeWorkspaceSection)) &&
+    m.tickets.some((ticket) => ticket.id === m.selectedTicketId);
   useEffect(() => {
     m.setTicketComments([]);
     m.setTicketAttachments([]);
@@ -205,6 +209,6 @@ export function useLiveWorkspace(m: WorkspaceModel) {
     m.setChatBusy(chat.loading && !chat.hasData);
   }, [chat.loading, chat.hasData, m.setChatBusy]);
   useEffect(() => {
-    m.setChatMessages(chatMessagesForTickets(chatTargets, chat.data?.items ?? [], m.isTenant));
-  }, [chatTargets, chat.data, m.isTenant, m.setChatMessages]);
+    m.setChatMessages(chatMessagesForTickets(chatTargets, chat.data?.items ?? [], m.isTenant, m.session?.user.id));
+  }, [chatTargets, chat.data, m.isTenant, m.session?.user.id, m.setChatMessages]);
 }

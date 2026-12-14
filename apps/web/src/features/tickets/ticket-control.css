@@ -20,7 +20,7 @@
   gap: 4px;
 }
 .ticket-clock-breach {
-  color: var(--danger);
+  color: var(--danger-ink);
   font-size: 12px;
   line-height: 18px;
 }

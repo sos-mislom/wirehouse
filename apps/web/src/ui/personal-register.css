@@ -45,3 +45,20 @@
     white-space: nowrap;
   }
 }
+
+/* Search is the only control (the worker's status filter sits above the
+   list): the table-view button shares the search row instead of standing
+   alone on a row of its own. */
+@media (max-width: 760px) {
+  .personal-register
+    .filter-bar-main:has(> .filter-bar-actions):has(> .filter-bar-controls > .filter-search:only-child)
+    > .filter-bar-controls
+    > .filter-search:first-child {
+    grid-column: 1;
+  }
+  .personal-register
+    .filter-bar-main:has(> .filter-bar-controls > .filter-search:only-child)
+    > .filter-bar-actions {
+    grid-row: 1;
+  }
+}

@@ -1,0 +1,43 @@
+.push-permission-card {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  margin-block: 0 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--surface);
+}
+.push-permission-card > svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.push-permission-card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.push-permission-card p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+.push-permission-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+.push-permission-card {
+  margin-bottom: 0;
+}
+.push-permission-card__actions .text-button {
+  padding-inline: 0;
+}

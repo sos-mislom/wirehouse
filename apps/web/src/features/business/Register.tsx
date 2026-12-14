@@ -246,8 +246,11 @@ export function Register<T extends { id: string }>({
         </div>
       )}
       {pending && !pageRows.length ? (
-        <div className="register-loading" role="status">
-          Загрузка записей…
+        <div className="register-loading ui-skeleton-block" role="status">
+          <span className="ui-sr-only">Загрузка записей…</span>
+          {[0, 1, 2, 3, 4].map((row) => (
+            <i className="ui-skeleton" aria-hidden="true" key={row} />
+          ))}
         </div>
       ) : pageRows.length ? (
         <div className="mvp-table-wrap">

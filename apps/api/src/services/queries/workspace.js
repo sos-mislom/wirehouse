@@ -8,6 +8,10 @@ import {
   isOpenTicket,
 } from "../../../../../packages/contracts/src/domain.js";
 
+// "1 объект", "3 объекта", "11 объектов": export scopes are read by people.
+const countRu = (count, [one, few, many]) =>
+  `${count} ${count % 100 >= 11 && count % 100 <= 14 ? many : count % 10 === 1 ? one : count % 10 >= 2 && count % 10 <= 4 ? few : many}`;
+
 export function createWorkspaceQueries(deps) {
   const {
     activeLeaseStages,
@@ -204,7 +208,7 @@ export function createWorkspaceQueries(deps) {
         name: "Реестр аренды",
         format: "XLSX",
         cadence: "По запросу",
-        scope: `${scoped.tenants.length} арендаторов / ${scoped.leases.length} договоров`,
+        scope: `${countRu(scoped.tenants.length, ["арендатор", "арендатора", "арендаторов"])} / ${countRu(scoped.leases.length, ["договор", "договора", "договоров"])}`,
         status: "ready",
         updatedAt: latestLeaseUpdate,
       },
@@ -213,7 +217,8 @@ export function createWorkspaceQueries(deps) {
         name: "Отчёт по заявкам",
         format: "XLSX",
         cadence: "По запросу",
-        scope: `${scopedTickets.length} заявок в контуре`,
+        // All tickets, closed included: say so, the menu counts only open ones.
+        scope: `${countRu(scopedTickets.length, ["заявка", "заявки", "заявок"])}, включая закрытые`,
         status: "ready",
         updatedAt: latestTicketUpdate,
       },
@@ -222,7 +227,7 @@ export function createWorkspaceQueries(deps) {
         name: "План доходов и расходов",
         format: "XLSX",
         cadence: "По запросу",
-        scope: `${scoped.properties.length} объекта`,
+        scope: countRu(scoped.properties.length, ["объект", "объекта", "объектов"]),
         status: "ready",
         updatedAt: latestLeaseUpdate,
       },
@@ -231,7 +236,7 @@ export function createWorkspaceQueries(deps) {
         name: "Реестр счетов и оплат",
         format: "XLSX",
         cadence: "По запросу",
-        scope: `${scopedInvoices.length} счетов`,
+        scope: countRu(scopedInvoices.length, ["счёт", "счёта", "счетов"]),
         status: "ready",
         updatedAt: latestBillingUpdate,
       },

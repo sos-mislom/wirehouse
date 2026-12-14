@@ -72,11 +72,11 @@
     display: none;
   }
   .ticket-record .ticket-workflow .ticket-work-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px 16px;
   }
   .ticket-record .ticket-work-summary dd {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 18px;
   }
   .ticket-record .ticket-work-checklist {

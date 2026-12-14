@@ -1,3 +1,4 @@
+import { formatFileSize } from "../../shared/format";
 import { DismissibleMessage } from "../../ui";
 import { localDay } from "../../shared/calendar";
 import { ActionIcon } from "./ActionIcon";
@@ -16,7 +17,7 @@ import "./readings-photo.css";
 import "../../ui/personal-register.css";
 import "./readings-personal.css";
 import { ReadingFilters } from "./ReadingFilters";
-import { matchesReadingDelivery, readingDeliveryLabels, readingDeliveryStatus } from "./reading-delivery";
+import { matchesReadingDelivery, readingDeliveryLabels, readingDeliveryStatus, tenantReadingDeliveryLabel } from "./reading-delivery";
 import { isRequestCancelled } from "../../api/read-errors";
 import { cameraAccept } from "../../platform/photo";
 import { PhotoSourceSheet } from "../../platform/PhotoSourceSheet";
@@ -54,6 +55,33 @@ const readingUnits = {
   water: "м³",
   heating: "Гкал",
 } as const;
+type ReadingRow = { id: string; meterId: string; status: string; createdAt: string; value: number; previous: number; consumption?: number | null };
+const used = (row: ReadingRow) =>
+  row.consumption ?? Number((row.value - row.previous).toFixed(3));
+const amount = (value: number) =>
+  value.toLocaleString("ru-RU", { maximumFractionDigits: 3 });
+/** Say what the anomaly is compared with, as the server does: the last
+ * accepted consumption of the same meter. */
+function anomalyDetail(current: ReadingRow, rows: ReadingRow[], unit: string) {
+  const last = rows
+    .filter(
+      (row) =>
+        row.meterId === current.meterId &&
+        row.id !== current.id &&
+        row.status === "accepted" &&
+        row.createdAt < current.createdAt,
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const now = used(current);
+  const suffix = unit ? ` ${unit}` : "";
+  if (!last) return `Расход ${amount(now)}${suffix} заметно отличается от обычного для прибора.`;
+  const before = used(last);
+  if (before <= 0)
+    return `Расход ${amount(now)}${suffix}, в прошлый раз расхода не было.`;
+  const change = Math.round(((now - before) / before) * 100);
+  return `Расход ${amount(now)}${suffix} — на ${Math.abs(change)} % ${change < 0 ? "меньше" : "больше"}, чем в прошлый раз (${amount(before)}${suffix}).`;
+}
+const SUBMITTED_NOTICE = "Показание отправлено на проверку";
 const reviewLabels = { pending: "На проверке", accepted: "Принято", rejected: "Отклонено" } as const;
 const readingEventTime = (value: string) => new Date(value).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 type Meter = {
@@ -220,20 +248,11 @@ export function ReadingPhotoField({ required }: { required: boolean }) {
         </label>
         {file && (
           <div className="reading-photo-meta">
-            <span>{file.name}</span>
+            {/* Camera file names are technical; size is what the limit is about. */}
+            <span title={file.name}>
+              Фото прибора · {formatFileSize(file.size, "ru")}
+            </span>
             <div className="reading-photo-actions">
-              <IconButton
-                label="Скачать выбранную фотографию"
-                onClick={() => {
-                  void deliverFile(file, file.name).catch(() =>
-                    setError(
-                      "Не удалось сохранить фотографию. Попробуйте ещё раз.",
-                    ),
-                  );
-                }}
-              >
-                <ActionIcon name="download" />
-              </IconButton>
               <IconButton
                 label="Убрать фотографию прибора"
                 onClick={() => {
@@ -289,7 +308,7 @@ export function ReadingPhotoField({ required }: { required: boolean }) {
         className={error ? "reading-photo-error" : "field-hint"}
         role={error ? "alert" : undefined}
       >
-        {error || "JPG, PNG или WebP · до 12 МБ"}
+        {error || "Цифры счётчика должны быть видны целиком · JPG, PNG или WebP до 12 МБ"}
       </small>
     </div>
   );
@@ -414,6 +433,70 @@ function StoredReadingPhoto({
     </div>
   );
 }
+/** The new value with live feedback: previous value, consumption, and a
+ * clear error when it is below the previous one, before anything is sent. */
+function ReadingValueField({
+  previous,
+  unit,
+  unitId,
+  onBelowPrevious,
+}: {
+  previous: number;
+  unit: string;
+  unitId: string;
+  onBelowPrevious: (below: boolean) => void;
+}) {
+  const [raw, setRaw] = useState("");
+  const hintId = `${unitId}-hint`;
+  const value = raw.trim() === "" ? NaN : Number(raw.replace(",", "."));
+  const entered = Number.isFinite(value);
+  const below = entered && value < previous;
+  const number = (n: number) =>
+    n.toLocaleString("ru-RU", { maximumFractionDigits: 3 });
+  const suffix = unit ? ` ${unit}` : "";
+  return (
+    <label>
+      <span>
+        Новое показание
+        {unit && (
+          <>
+            {" "}
+            · <span id={unitId}>{unit}</span>
+          </>
+        )}
+      </span>
+      <Input
+        aria-label="Новое показание"
+        aria-describedby={unit ? `${unitId} ${hintId}` : hintId}
+        aria-invalid={below || undefined}
+        name="value"
+        type="number"
+        min={previous}
+        required
+        step="any"
+        inputMode="decimal"
+        value={raw}
+        onChange={(event) => {
+          setRaw(event.target.value);
+          const next = Number(event.target.value.replace(",", "."));
+          onBelowPrevious(event.target.value.trim() !== "" && Number.isFinite(next) && next < previous);
+        }}
+      />
+      <small
+        id={hintId}
+        className={below ? "reading-photo-error" : "field-hint"}
+        role={below ? "alert" : undefined}
+      >
+        {below
+          ? `Меньше предыдущего показания (${number(previous)}${suffix}). Проверьте цифры на приборе.`
+          : entered
+            ? `Предыдущее ${number(previous)}${suffix} · расход ${number(Number((value - previous).toFixed(3)))}${suffix}`
+            : `Предыдущее ${number(previous)}${suffix}`}
+      </small>
+    </label>
+  );
+}
+
 export function ReadingsWorkspace({
   workerId,
   initialMeterId = "",
@@ -452,7 +535,7 @@ export function ReadingsWorkspace({
     [periodDates, setPeriodDates] = useState(() =>
       monthBounds(localDay().slice(0, 7)),
     ),
-    [reviewAccepted, setReviewAccepted] = useState(true),
+    [reviewAccepted, setReviewAccepted] = useState<boolean | null>(null),
     [status, setStatus] = useState(""),
     [delivery, setDelivery] = useState("");
   const canSubmit = hasPermission(user, "readings.submit");
@@ -506,7 +589,7 @@ export function ReadingsWorkspace({
   }, [readingNotification?.requestId]);
   useEffect(() => {
     queuedPhoto.current=null;
-    setReviewAccepted(true);
+    setReviewAccepted(null);
     setReviewDirty(false);
     setPhotoEditing(false);
     setPhotoDirty(false);
@@ -572,6 +655,7 @@ export function ReadingsWorkspace({
   const monthAlreadyAccepted = Boolean(
     readingMonth && latest && latest.period >= readingMonth,
   );
+  const [valueBelowPrevious, setValueBelowPrevious] = useState(false);
   const sendBlocked = Boolean(existingSubmission || monthAlreadyAccepted || sourceConflict);
   const accountRequired = meter?.scope !== "common" && (user.role === "tenant" || Boolean(meter?.sourceId));
   const measurementUnit = meter?.resource ? readingUnits[meter.resource] : "";
@@ -625,7 +709,7 @@ export function ReadingsWorkspace({
           throw error;
         }
         form.reset();
-      }, "Показание отправлено инженеру на проверку")
+      }, SUBMITTED_NOTICE)
       .then((saved) => {
         if (saved) {
           setDirty(false);
@@ -675,6 +759,9 @@ export function ReadingsWorkspace({
           <>
             <Register
               title="Показания"
+              empty={canSubmit
+                ? "Показаний пока нет. Нажмите «Прикрепить показания», чтобы передать первое."
+                : "Показаний пока нет. Они появятся, когда арендаторы или исполнители передадут их в открытом периоде."}
               toolbarAction={submitAction}
               exportOptions={{token,kind:'readings',filters:{status,delivery,...(workerId?{workerId}: {})}}}
               filtersActive={Boolean(status || delivery)}
@@ -697,7 +784,7 @@ export function ReadingsWorkspace({
                   (!status || s.status === status) &&
                   matchesReadingDelivery(s, delivery) &&
                   (!workerId || meters.some((m) => m.id === s.meterId)),
-              )}
+              ).sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
               selectedId={selected}
               onSelect={(s) => setSelected(s.id)}
               searchText={(s) =>
@@ -750,12 +837,12 @@ export function ReadingsWorkspace({
                     </>
                   ),
                 },
-                {
+                ...(user.role === "tenant" ? [] : [{
                   key: "delivery",
                   label: "Передача в 1С",
                   optional: true,
-                  render: (s) => <span className="reading-delivery" data-state={readingDeliveryStatus(s)}>{readingDeliveryLabels[readingDeliveryStatus(s)]}</span>,
-                },
+                  render: (s: (typeof data.submissions)[number]) => <span className="reading-delivery" data-state={readingDeliveryStatus(s)}>{readingDeliveryLabels[readingDeliveryStatus(s)]}</span>,
+                }]),
                 {
                   key: "date",
                   label: "Отправлено",
@@ -766,6 +853,7 @@ export function ReadingsWorkspace({
               filters={
                 <div className="readings-status-control" data-active={status || delivery ? true : undefined}>
                 <ReadingFilters
+                  showDelivery={user.role !== "tenant"}
                   status={status}
                   delivery={delivery}
                   onChange={selection => { setStatus(selection.status); setDelivery(selection.delivery); }}
@@ -860,24 +948,50 @@ export function ReadingsWorkspace({
             </Button>
           ) : undefined}
         >
-          <Feedback error={resource.error} notice={resource.notice} />
+          <Feedback
+            error={resource.error}
+            notice={current.status !== "pending" && resource.notice === SUBMITTED_NOTICE ? "" : resource.notice}
+          />
           {resource.notice === QUEUED_MESSAGE && <DismissibleMessage message="Сохранено на телефоне. Отправится при подключении." className="notice" role="status" />}
+          {current.status === "rejected" && (
+            <div className="notice notice--error reading-rejected" role="status">
+              <strong>Показание отклонено</strong>
+              {current.reason && <p>Решение: {current.reason}</p>}
+              {canSubmit && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const startsOn = data.periods.find((p) => p.id === current.periodId)?.startsOn;
+                    resource.setError("");
+                    resource.setNotice("");
+                    setMeterId(current.meterId);
+                    if (startsOn) setReadingMonth(startsOn.slice(0, 7));
+                    setDirty(false);
+                    setSelected("");
+                    setPanel("send");
+                  }}
+                >
+                  Передать заново
+                </Button>
+              )}
+            </div>
+          )}
           <dl className="business-stats">
             <div>
               <dt>Единица измерения</dt>
-              <dd>{meterMeasurementLabel(data.meters.find(m => m.id === current.meterId)?.measurementUnit)}</dd>
+              <dd>{((label) => user.role === "tenant" ? label.replace(/ в 1С$/, "") : label)(meterMeasurementLabel(data.meters.find(m => m.id === current.meterId)?.measurementUnit))}</dd>
             </div>
             <div>
               <dt>Предыдущее</dt>
-              <dd>{current.previous}</dd>
+              <dd>{amount(current.previous)}</dd>
             </div>
             <div>
               <dt>Новое</dt>
-              <dd>{current.value}</dd>
+              <dd>{amount(current.value)}</dd>
             </div>
             <div>
               <dt>Расход</dt>
-              <dd>{current.consumption ?? Number((current.value - current.previous).toFixed(3))}</dd>
+              <dd>{amount(used(current))}</dd>
             </div>
           </dl>
           <ol className="reading-status-events" aria-label="Статусы показания">
@@ -890,9 +1004,9 @@ export function ReadingsWorkspace({
               <span>{reviewLabels[current.status]}</span>
               {current.status !== "pending" && current.reviewedAt && <time dateTime={current.reviewedAt}>{readingEventTime(current.reviewedAt)}</time>}
             </li>
-            {current.status === "accepted" && current.sourceId && (
+            {current.status === "accepted" && current.sourceId && (user.role !== "tenant" || tenantReadingDeliveryLabel(readingDeliveryStatus(current))) && (
               <li>
-                <span className="reading-delivery" data-state={readingDeliveryStatus(current)}>{readingDeliveryLabels[readingDeliveryStatus(current)]}</span>
+                <span className="reading-delivery" data-state={readingDeliveryStatus(current)}>{user.role === "tenant" ? tenantReadingDeliveryLabel(readingDeliveryStatus(current)) : readingDeliveryLabels[readingDeliveryStatus(current)]}</span>
                 {readingDeliveryStatus(current) === "transferred" && current.accountingTransferredAt && <time dateTime={current.accountingTransferredAt}>{readingEventTime(current.accountingTransferredAt)}</time>}
               </li>
             )}
@@ -903,8 +1017,9 @@ export function ReadingsWorkspace({
           {current.anomaly && (
             <p className="notice">
               Отклонение расхода.{" "}
+              {anomalyDetail(current, data.submissions, ((m) => (m?.resource ? readingUnits[m.resource] : ""))(data.meters.find((m) => m.id === current.meterId)))}{" "}
               {current.status === "pending"
-                ? "Решение требует обоснования инженера."
+                ? "Решение требует обоснования проверяющего."
                 : current.status === "accepted"
                   ? "Показание принято."
                   : "Показание отклонено."}
@@ -1063,7 +1178,7 @@ export function ReadingsWorkspace({
               </div>
             )}
           </section>
-          {current.reason && <p>Решение: {current.reason}</p>}
+          {current.reason && current.status !== "rejected" && <p>Решение: {current.reason}</p>}
           {current.status === "pending" &&
             !photoEditing &&
             hasPermission(user, "readings.review") && (
@@ -1097,15 +1212,18 @@ export function ReadingsWorkspace({
                 }}
               >
                 <label>
-                  Решение инженера
+                  Решение по показанию
                   <Select
                     name="accepted"
-                    aria-label="Решение инженера"
-                    value={String(reviewAccepted)}
+                    aria-label="Решение по показанию"
+                    required
+                    value={reviewAccepted === null ? "" : String(reviewAccepted)}
                     onChange={(e) =>
-                      setReviewAccepted(e.target.value === "true")
+                      setReviewAccepted(e.target.value === "" ? null : e.target.value === "true")
                     }
                   >
+                    {/* No preselected decision: an unnoticed default accepted anomalies into accounting. */}
+                    <option value="">Выберите решение</option>
                     <option value="true">Принять</option>
                     <option value="false">
                       Отклонить и запросить повторный ввод
@@ -1116,7 +1234,7 @@ export function ReadingsWorkspace({
                   Обоснование
                   <Textarea
                     name="reason"
-                    required={current.anomaly || !reviewAccepted}
+                    required={current.anomaly || reviewAccepted === false}
                     maxLength={10000}
                   />
                 </label>
@@ -1332,7 +1450,7 @@ export function ReadingsWorkspace({
                       : "Показание за этот месяц уже принято"}
                   </strong>
                   <p>
-                    {sourceConflict ? "Инженеру нужно сверить последнее подтверждённое значение прибора." : existingSubmission
+                    {sourceConflict ? "Проверяющему нужно сверить последнее подтверждённое значение прибора." : existingSubmission
                       ? `${existingSubmission.previous} → ${existingSubmission.value}. Повторно отправлять его не нужно.`
                       : "Выберите другой прибор или следующий открытый месяц."}
                   </p>
@@ -1356,7 +1474,7 @@ export function ReadingsWorkspace({
                 {meter.integrationStatus === "pending" && (
                   <p className="field-hint">
                     Прибор регистрируется в 1С. Показание можно отправить
-                    сейчас; инженер сможет принять его после подтверждения
+                    сейчас; его примут после подтверждения
                     регистрации.
                   </p>
                 )}
@@ -1366,17 +1484,21 @@ export function ReadingsWorkspace({
                     администратору.
                   </p>
                 )}
-                <p className="field-hint">
-                  Предыдущее показание: {latest?.value ?? meter.initialValue}
-                  {measurementUnit ? ` ${measurementUnit}` : ""}.{" "}
-                  {period?.photoRequired ? "Фотография обязательна." : ""}
-                  {nativeLatest && latest === nativeLatest ? ` Подтверждено в 1С: ${readingMonthLabel(nativeLatest.period).toLocaleLowerCase("ru-RU")}.` : ""}
-                </p>
+                {(period?.photoRequired || (nativeLatest && latest === nativeLatest)) && (
+                  <p className="field-hint">
+                    {[
+                      period?.photoRequired ? "Фотография обязательна." : "",
+                      nativeLatest && latest === nativeLatest
+                        ? `${user.role === "tenant" ? "Учтено в расчёте" : "Подтверждено в 1С"}: ${readingMonthLabel(nativeLatest.period).toLocaleLowerCase("ru-RU")}.`
+                        : "",
+                    ].filter(Boolean).join(" ")}
+                  </p>
+                )}
                 {meter.scope === "common" ? <Input name="accountId" type="hidden" value="" /> : <label>
-                  Лицевой счет
+                  Лицевой счёт
                   <Select
                     name="accountId"
-                    aria-label="Лицевой счет"
+                    aria-label="Лицевой счёт"
                     required={accountRequired}
                     defaultValue={
                       accountRequired && availableAccounts.length === 1
@@ -1386,8 +1508,8 @@ export function ReadingsWorkspace({
                   >
                     <option value="">
                       {accountRequired
-                        ? "Выберите ЛС"
-                        : "Без ЛС: внутренний учет"}
+                        ? "Выберите лицевой счёт"
+                        : "Без лицевого счёта"}
                     </option>
                     {availableAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -1402,28 +1524,13 @@ export function ReadingsWorkspace({
                     </small>
                   )}
                 </label>}
-                <label>
-                  <span>
-                    Новое показание
-                    {measurementUnit && (
-                      <>
-                        {" "}
-                        · <span id={readingUnitId}>{measurementUnit}</span>
-                      </>
-                    )}
-                  </span>
-                  <Input
-                    aria-label="Новое показание"
-                    aria-describedby={
-                      measurementUnit ? readingUnitId : undefined
-                    }
-                    name="value"
-                    type="number"
-                    min={latest?.value ?? meter.initialValue}
-                    required
-                    step="any"
-                  />
-                </label>
+                <ReadingValueField
+                  key={`${meter.id}:${latest?.value ?? meter.initialValue}`}
+                  previous={latest?.value ?? meter.initialValue}
+                  unit={measurementUnit}
+                  unitId={readingUnitId}
+                  onBelowPrevious={setValueBelowPrevious}
+                />
                 <ReadingPhotoField required={Boolean(period?.photoRequired)} />
                 <FileTransferProgress state={transfer.state} />
               </Fragment>
@@ -1437,6 +1544,7 @@ export function ReadingsWorkspace({
                   disabled={
                     !meter ||
                     !period ||
+                    valueBelowPrevious ||
                     (accountRequired && !availableAccounts.length)
                   }
                 >

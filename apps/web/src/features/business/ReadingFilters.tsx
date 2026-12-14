@@ -20,7 +20,7 @@ const deliveryOptions = [
 ];
 type Selection = { status: string; delivery: string };
 
-export function ReadingFilters({ status, delivery, onChange }: Selection & { onChange: (selection: Selection) => void }) {
+export function ReadingFilters({ status, delivery, onChange, showDelivery = true }: Selection & { onChange: (selection: Selection) => void; showDelivery?: boolean }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Selection>({ status, delivery });
   const current = reviewOptions.find(option => option.value === status)?.label ?? reviewOptions[0].label;
@@ -38,7 +38,7 @@ export function ReadingFilters({ status, delivery, onChange }: Selection & { onC
   return <div className="service-status-filter">
     <div className="readings-filter-controls">
       {reviewSelect(status, value => onChange({ status: value, delivery }))}
-      {deliverySelect(delivery, value => onChange({ status, delivery: value }))}
+      {showDelivery && deliverySelect(delivery, value => onChange({ status, delivery: value }))}
     </div>
     <Button className="service-status-filter__chip" aria-label={label} aria-haspopup="dialog" aria-expanded={open}
       onClick={() => { setDraft({ status, delivery }); setOpen(true); }}>
@@ -48,7 +48,7 @@ export function ReadingFilters({ status, delivery, onChange }: Selection & { onC
       footer={<Button variant="primary" className="service-status-filter__apply" onClick={() => { onChange(draft); setOpen(false); }}>Применить</Button>}>
       <div className="readings-filter-fields">
         <Field label="Статус показания">{props => reviewSelect(draft.status, value => setDraft(previous => ({ ...previous, status: value })), props.id)}</Field>
-        <Field label="Передача в 1С">{props => deliverySelect(draft.delivery, value => setDraft(previous => ({ ...previous, delivery: value })), props.id)}</Field>
+        {showDelivery && <Field label="Передача в 1С">{props => deliverySelect(draft.delivery, value => setDraft(previous => ({ ...previous, delivery: value })), props.id)}</Field>}
       </div>
     </SidePanel>}
   </div>;

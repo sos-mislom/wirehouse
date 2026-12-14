@@ -66,3 +66,63 @@
     width: 100%;
   }
 }
+
+/* Profile: keep labels next to their values and forms at reading width. */
+.manager-profile-page > .mvp-card {
+  max-width: 760px;
+}
+@media (min-width: 601px) {
+  .manager-profile-page .mvp-info-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+    justify-content: start;
+    align-items: center;
+  }
+}
+.manager-profile-page .mvp-info-row > strong {
+  text-align: left;
+}
+.manager-profile-page .profile-access-link {
+  min-height: 0;
+  padding: 0;
+  font-weight: 600;
+  color: var(--ui-accent, inherit);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.manager-profile-page .profile-card-hint {
+  margin: 6px 0 0;
+  color: var(--ui-muted);
+  max-width: 60ch;
+}
+.manager-profile-page .auth-form,
+.manager-profile-page .account-profile-action {
+  max-width: 420px;
+}
+.manager-profile-page .auth-form > .ui-button,
+.manager-profile-page .account-profile-action {
+  justify-self: start;
+  width: auto;
+  padding-inline: 20px;
+}
+.manager-profile-page #profile-views-panel-security {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.manager-profile-page #profile-views-panel-security[hidden] {
+  display: none;
+}
+.manager-profile-page #profile-views-panel-security > .auth-form {
+  width: 100%;
+}
+@media (min-width: 900px) {
+  .manager-profile-page .profile-permissions-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+  .manager-profile-page .profile-permissions-list li:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}

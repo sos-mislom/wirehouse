@@ -61,9 +61,12 @@ export function Feedback({
         <DismissibleMessage message={notice} className="notice" role="status" />
       )}
       {loading && (
-        <p className="field-hint" role="status">
-          Загружаем данные…
-        </p>
+        <div className="ui-skeleton-block" role="status">
+          <span className="ui-sr-only">Загружаем данные…</span>
+          <i className="ui-skeleton" aria-hidden="true" />
+          <i className="ui-skeleton" aria-hidden="true" />
+          <i className="ui-skeleton ui-skeleton--short" aria-hidden="true" />
+        </div>
       )}
     </>
   );

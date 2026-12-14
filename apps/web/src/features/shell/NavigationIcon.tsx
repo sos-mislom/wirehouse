@@ -11,10 +11,14 @@ type Name =
   | "staff"
   | "import"
   | "profile"
+  | "system"
   | "billing"
   | "chat"
   | "logout"
   | "menu"
+  | "more"
+  | "readings"
+  | "handovers"
   | "close"
   | "forward";
 const paths: Record<Name, string> = {
@@ -36,8 +40,12 @@ const paths: Record<Name, string> = {
     "M4 21v-2a5 5 0 0 1 10 0v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM16 10h6M19 7v6M17 18h5",
   import: "M4 3h10l4 4v4M4 3v18h8M13 3v5h5M14 16h8m-3-3 3 3-3 3",
   profile: "M4 21v-2a8 8 0 0 1 16 0v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
+  system: "M3 12h4l3-7 4 14 3-7h4",
   logout: "M10 4H4v16h6M10 12h11m-4-4 4 4-4 4",
   menu: "M4 6h16M4 12h16M4 18h16",
+  readings: "M3 18a9 9 0 0 1 18 0M12 18l4-5M6.5 13h.01M12 9.5h.01M17.5 13h.01M8 21h8",
+  handovers: "M9 3h6v3H9ZM9 4.5H5V21h14V4.5h-4M8.5 13.5l2.5 2.5 4.5-5",
+  more: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z",
   close: "m6 6 12 12M18 6 6 18",
 };
 export function NavigationIcon({ name }: { name: Name }) {

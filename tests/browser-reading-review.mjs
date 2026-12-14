@@ -113,7 +113,7 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
         }
         const action = panel.getByRole("button", { name: "Сохранить решение", exact: true });
         if (status === "pending") {
-          await panel.getByText("Решение требует обоснования инженера.", { exact: false }).waitFor();
+          await panel.getByText("Решение требует обоснования проверяющего.", { exact: false }).waitFor();
           const box = await action.boundingBox(); assert.ok(box && box.y >= 0 && box.y + box.height <= 844.01, "Review action is visible before scrolling the photo/form body");
           assert.equal(await action.evaluate(el => el.closest('.ui-side-panel__footer') !== null), true);
           assert.equal(await panel.locator('.ui-side-panel__body').evaluate(el => el.scrollTop), 0);
@@ -123,15 +123,21 @@ test("Reading review keeps its mobile action visible and accepted anomalies reta
           assert.equal(requests.length, 0, "Blank anomaly reason is still blocked by native HTML validation");
           assert.equal(await explanation.evaluate(el => el.validity.valueMissing), true);
           await explanation.fill(reason);
+          const decision = panel.getByRole("combobox", { name: "Решение по показанию", exact: true });
+          assert.equal(await decision.inputValue(), "", "No decision is preselected for an anomalous reading");
+          await action.click();
+          assert.equal(requests.length, 0, "Saving without an explicit decision is blocked");
+          assert.equal(await decision.evaluate(el => el.validity.valueMissing), true);
+          await decision.selectOption("true");
           await page.screenshot({ path: path.join(directory, `pending-action-${width}.png`), fullPage: true });
           await action.click();
           await panel.getByText("Решение: " + reason, { exact: true }).waitFor();
-          assert.equal(await action.count(), 0); assert.equal(await panel.getByText(/Решение требует обоснования инженера/).count(), 0);
+          assert.equal(await action.count(), 0); assert.equal(await panel.getByText(/Решение требует обоснования проверяющего/).count(), 0);
           assert.deepEqual(requests, [{ pathname: "/api/readings/submissions/submission/review", body: { updatedAt: originalVersion, accepted: true, reason } }]);
         } else {
           assert.equal(await action.count(), 0);
-          assert.equal(await panel.getByRole("combobox", { name: "Решение инженера", exact: true }).count(), 0);
-          assert.equal(await panel.getByText(/Решение требует обоснования инженера/).count(), 0);
+          assert.equal(await panel.getByRole("combobox", { name: "Решение по показанию", exact: true }).count(), 0);
+          assert.equal(await panel.getByText(/Решение требует обоснования проверяющего/).count(), 0);
           await panel.getByText("Решение: " + reason, { exact: true }).waitFor();
           assert.ok((await panel.innerText()).includes("Отклонение расхода."));
           assert.ok((await panel.innerText()).includes(status === "accepted" ? "Показание принято." : "Показание отклонено."));

@@ -128,6 +128,8 @@ export type Ticket = {
   category: string;
   priority: string;
   status: string;
+  /** Workflow state of the work order (awaiting_acceptance, paused, …); null before work is planned. */
+  workState?: string | null;
   sourceChannel: string;
   title: string;
   description: string;
@@ -508,6 +510,8 @@ export type TenantDetail = {
 
 export type Overview = {
   canImport?: boolean;
+  /** Properties where this user may see leases, tenants and payments. */
+  financePropertyIds?: string[];
   totals: {
     property_count: number;
     total_rentable_area: number;

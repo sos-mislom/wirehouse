@@ -1,3 +1,5 @@
+import { financeHiddenProperties, financeHiddenText } from "../leases/FinanceAccessNotice";
+import { useOpenIncidents } from "../administration/useOpenIncidents";
 import { usePrivateFilters } from "../../platform/private-filters";
 import { calendarDate } from "../../shared/calendar";
 import { useState, type CSSProperties } from "react";
@@ -14,10 +16,11 @@ import {
   daysUntil,
   formatArea,
   getSlaState,
-  getTicketStatusLabel,
+  getTicketStatus,
 } from "../../shared/format";
-import { Button, IconButton, Select } from "../../ui";
+import { Button, IconButton, Select, PageAction } from "../../ui";
 import "./manager-dashboard.css";
+import { useScrollEdges } from "../../ui/useScrollEdges";
 import { ActionIcon } from "../business/ActionIcon";
 import { ActiveFilters, FilterBar, FilterSearch } from "../business/FilterBar";
 import {
@@ -54,6 +57,7 @@ function decodeFilters(value: Record<string, unknown>): DashboardFilters {
 }
 
 export function ManagerDashboard() {
+  const statusStrip = useScrollEdges<HTMLDivElement>();
   const [mobileActions, setMobileActions] = useState<HTMLDivElement | null>(
     null,
   );
@@ -66,6 +70,8 @@ export function ManagerDashboard() {
     setManagerScreen,
     openTicketDetail,
   } = useWorkspace();
+  const financeHidden = financeHiddenProperties(overview, session.user.role);
+  const openIncidents = useOpenIncidents(session.token, session.user.role === "admin");
   const storageKey = `wirehouse.dashboard.filters.v1:${session.user.id}`;
   const [filters, setFilters] = usePrivateFilters(storageKey, "sessionStorage", decodeFilters);
   const changeFilters = (patch: Partial<DashboardFilters>) => setFilters({ ...filters, ...patch });
@@ -210,20 +216,29 @@ export function ManagerDashboard() {
               )}
             </IconButton>
             {hasPermission(session.user, "tickets.write") && (
-              <IconButton
+              <PageAction
                 label="Создать заявку"
                 variant="primary"
                 onClick={() => setManagerScreen("ticket-create")}
-              >
-                <ActionIcon name="plus" />
-              </IconButton>
+                icon={<ActionIcon name="plus" />}
+              />
             )}
           </WorkspaceHeaderActions>
         </WorkspaceHeaderActionHost.Provider>
       </div>
 
+      {openIncidents > 0 && (
+        <div className="dashboard-system-alert" role="status">
+          <span>Сигналов системы, требующих внимания: {openIncidents}</span>
+          <Button variant="secondary" onClick={() => setManagerScreen("system")}>
+            Открыть
+          </Button>
+        </div>
+      )}
+
       <div className="dashboard-status-toolbar">
         <div
+          ref={statusStrip}
           className="dash-status"
           role="group"
           aria-label="Открытые заявки по статусу"
@@ -272,7 +287,7 @@ export function ManagerDashboard() {
             type="button"
             className="dash-status__tab"
             aria-pressed={filters.unassigned}
-            data-alert={unassignedCount > 0 || undefined}
+            data-wait={unassignedCount > 0 || undefined}
             data-empty={unassignedCount === 0 || undefined}
             onClick={() => changeFilters({ unassigned: !filters.unassigned })}
           >
@@ -403,7 +418,7 @@ export function ManagerDashboard() {
                         className="metro-mini"
                         style={{ "--step": step } as CSSProperties}
                         data-paused={paused || undefined}
-                        title={getTicketStatusLabel(ticket.status, locale)}
+                        title={getTicketStatus(ticket, locale).label}
                       >
                         {[0, 1, 2, 3].map((index) => (
                           <i
@@ -418,7 +433,7 @@ export function ManagerDashboard() {
                           />
                         ))}
                         <span className="metro-mini__label">
-                          {getTicketStatusLabel(ticket.status, locale)}
+                          {getTicketStatus(ticket, locale).label}
                         </span>
                       </span>
                       <small
@@ -506,9 +521,14 @@ export function ManagerDashboard() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : financeHidden.length ? null : (
               <p className="dash-side__empty">
                 В ближайшие 90 дней договоры не заканчиваются.
+              </p>
+            )}
+            {financeHidden.length > 0 && (
+              <p className="dash-side__empty">
+                {financeHiddenText(financeHidden)}
               </p>
             )}
           </section>

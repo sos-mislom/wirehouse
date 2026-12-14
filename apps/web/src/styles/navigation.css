@@ -5,7 +5,7 @@
 }
 .navigation-group-label {
   margin: 0 12px 6px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-soft);
 }
@@ -27,7 +27,7 @@
   padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-md);
-  font-size: 15px;
+  font-size: 14px;
 }
 .mvp-nav-button:hover {
   background: var(--neutral-100);
@@ -121,7 +121,7 @@
   min-height: 44px;
   padding: 10px 12px;
   color: var(--ink-soft);
-  font-size: 15px;
+  font-size: 14px;
   justify-content: flex-start;
 }
 .workspace-extra-groups {

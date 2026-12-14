@@ -42,3 +42,59 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Tenant form: one column, the question first, photos right under it. */
+.ticket-create-grid.ticket-create-grid--tenant {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 640px;
+  gap: 16px;
+}
+.ticket-create-grid--tenant > label,
+.ticket-create-visit-window {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ticket-create-what textarea {
+  min-height: 112px;
+  font-size: 16px;
+}
+.ticket-create-unit {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+.ticket-create-visit-toggle {
+  justify-self: start;
+  padding: 0;
+}
+.ticket-create-visit-window {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ticket-create-visit-window legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ticket-visit-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.ticket-visit-window label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+}
+@media (max-width: 520px) {
+  .ticket-visit-window {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ticket-visit-window label:first-child {
+    grid-column: 1 / -1;
+  }
+}

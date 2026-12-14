@@ -67,7 +67,11 @@ export function UnitBoard({
   )) {
     const key = [
       unit.propertyName ?? "",
-      unit.building ? `Корпус ${unit.building}` : "",
+      unit.building
+        ? /^корпус(\s|$)/iu.test(unit.building)
+          ? unit.building
+          : `Корпус ${unit.building}`
+        : "",
       unit.floor != null ? `${unit.floor} этаж` : "",
     ]
       .filter(Boolean)

@@ -2,7 +2,7 @@ import type {
   EntityDocument,
   TicketWorkflow,
 } from "../../../../../packages/contracts/src/business-workflows";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconButton, Input } from "../../ui";
 import { ActionIcon } from "./shared";
 import { cameraAccept } from "../../platform/photo";
@@ -18,6 +18,7 @@ export function TicketWorkPhotos({
   busy,
   onUpload,
   onDownload,
+  pending = null,
 }: {
   workflow: Omit<TicketWorkflow, "amount"> & { amount: number | null };
   documents: EntityDocument[];
@@ -25,7 +26,16 @@ export function TicketWorkPhotos({
   busy: boolean;
   onUpload: (file: File, phase: string) => void;
   onDownload: (document: EntityDocument) => void;
+  /** A photo being sent right now: shown in its block with the progress line. */
+  pending?: { phase: string; file: File; progress: ReactNode } | null;
 }) {
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (!pending?.file.type.startsWith("image/")) return setPreview("");
+    const url = URL.createObjectURL(pending.file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pending?.file]);
   const { session } = useWorkspace();
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const cameraInputs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -117,10 +127,14 @@ export function TicketWorkPhotos({
                   </IconButton>
                 )}
               </div>
-              {items.length ? (
-                files(items)
-              ) : (
+              {items.length ? files(items) : pending?.phase !== phase && (
                 <p className="field-hint">Фотографий пока нет.</p>
+              )}
+              {pending?.phase === phase && (
+                <div className="work-proof-pending">
+                  {preview && <img src={preview} alt="" />}
+                  {pending.progress}
+                </div>
               )}
               {upload && (
                 <Input

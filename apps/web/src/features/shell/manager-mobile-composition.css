@@ -1,6 +1,3 @@
-.manager-page-actions {
-  display: none;
-}
 @media (max-width: 1080px) {
   .mvp-shell > .mobile-app-bar h1 {
     margin: 0;
@@ -10,15 +7,81 @@
     text-overflow: clip;
     text-wrap: balance;
   }
-  .manager-page-actions:has(> .mvp-actions > *) {
-    display: flex;
-    justify-content: flex-end;
-    margin-block-end: 8px;
+}
+
+/* Phone and tablet navigation: one bottom bar (4 sections + "Ещё").
+   "Ещё" opens the grouped sidebar as a sheet above the bar. */
+@media (max-width: 1080px) {
+  .mobile-primary-nav.mobile-primary-nav--with-more {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    z-index: 71;
   }
-  .manager-page-actions > .mvp-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+  .mobile-primary-nav--with-more > button {
+    position: relative;
+  }
+  .mobile-primary-nav--with-more > .mobile-more-button[data-active] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .mobile-primary-nav--with-more > .mobile-more-button[data-active] svg {
+    color: var(--line-500);
+  }
+  .mobile-primary-nav__count {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+  }
+  .mvp-shell > .mvp-sidebar {
+    inset: auto 0 calc(64px + env(safe-area-inset-bottom, 0px)) 0;
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - 60px - 64px - env(safe-area-inset-bottom, 0px) - 12px);
+    padding-top: 8px;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 24px rgba(21, 23, 28, 0.16);
+    transform: translateY(calc(100% + 80px));
+    transition: transform 180ms ease, visibility 0s linear 180ms;
+  }
+  .mvp-shell > .mvp-sidebar.mobile-nav-open {
+    transform: translateY(0);
+    transition: transform 180ms ease;
+  }
+  .mvp-shell > .mvp-sidebar > .mvp-brand {
+    display: none;
+  }
+  .mvp-shell > .mvp-sidebar::before {
+    content: "";
+    align-self: center;
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin-bottom: 4px;
+    border-radius: 2px;
+    background: var(--neutral-300, #c9ccd2);
+  }
+  .mvp-shell > .mobile-nav-scrim {
+    inset: 60px 0 0;
+  }
+}
+@media (max-width: 1080px) and (prefers-reduced-motion: reduce) {
+  .mvp-shell > .mvp-sidebar,
+  .mvp-shell > .mvp-sidebar.mobile-nav-open {
+    transition: none;
+  }
+}
+@media (max-width: 374px) {
+  .mobile-primary-nav--with-more > button {
+    padding-inline: 2px;
+    font-size: 12px;
+    letter-spacing: -0.01em;
   }
 }

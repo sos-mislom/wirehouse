@@ -225,24 +225,29 @@ export function useNavigationActions(
     }
   };
 
-  const markAllNotificationsRead = async () => {
+  const markAllNotificationsRead = () =>
+    markNotificationsRead(overview?.notifications ?? []);
+  /** Mark several deliveries read at once (all, or a collapsed group). */
+  const markNotificationsRead = async (items: NotificationItem[]) => {
     if (!session || !overview) {
       return;
     }
 
-    const unread = overview.notifications.filter((item) => item.unread);
+    const unread = items.filter((item) => item.unread);
     if (unread.length === 0) {
       return;
     }
+    const ids = new Set(unread.map((item) => item.id));
 
     setOverview((current) =>
       current
         ? {
             ...current,
-            notifications: current.notifications.map((notification) => ({
-              ...notification,
-              unread: false,
-            })),
+            notifications: current.notifications.map((notification) =>
+              ids.has(notification.id)
+                ? { ...notification, unread: false }
+                : notification,
+            ),
           }
         : current,
     );
@@ -269,5 +274,6 @@ export function useNavigationActions(
     openNotificationTarget,
     openNotification,
     markAllNotificationsRead,
+    markNotificationsRead,
   };
 }

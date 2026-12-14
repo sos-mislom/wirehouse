@@ -226,11 +226,12 @@ test(
     assert.ok(ticket.preferred_visit.from);
     assert.equal(await page.getByRole("combobox", {name:"Приоритет", exact:true}).isVisible(), true);
     await page.goto(origin + "?tenant");
-    await page.getByLabel("Тип обращения", {exact:true}).selectOption({label:"Осмотр помещения"});
-    const service = page.getByRole("combobox", {name:"Услуга (необязательно)", exact:true});
-    await service.waitFor();
-    assert.equal(await service.evaluate(select => select.required), false);
+    // Tenant form: plain problem kind; optional service, priority and checklist stay with staff.
+    await page.getByLabel("Что за проблема", {exact:true}).selectOption({label:"Осмотр помещения"});
+    await page.getByLabel("Что случилось?", {exact:true}).waitFor();
+    assert.equal(await page.getByRole("combobox", {name:/^Услуга/}).count(), 0);
     assert.equal(await page.getByRole("combobox", {name:"Приоритет", exact:true}).count(), 0);
+    assert.equal(await page.getByText("Чек-лист", {exact:true}).count(), 0);
     assert.deepEqual(pageErrors, []);
     fs.writeFileSync(
       path.join(dir, "result.private.json"),

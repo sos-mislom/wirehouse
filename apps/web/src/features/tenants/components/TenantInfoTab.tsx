@@ -1,4 +1,4 @@
-import { formatArea, formatCompactMoney } from "../../../shared/format";
+import { formatArea, formatCompactMoney, formatPercent, formatPhone } from "../../../shared/format";
 import { useWorkspace } from "../../../app/WorkspaceContext";
 
 export function TenantInfoTab() {
@@ -20,7 +20,7 @@ export function TenantInfoTab() {
           </div>
           <div className="mvp-info-row">
             <span>{t.fields.phone}</span>
-            <strong>{tenantDetail.tenant.phone}</strong>
+            <strong>{formatPhone(tenantDetail.tenant.phone)}</strong>
           </div>
           <div className="mvp-info-row">
             <span>{t.fields.email}</span>
@@ -69,7 +69,7 @@ export function TenantInfoTab() {
             title="Фактически оплачено / начислено по счетам арендатора × 100%. Частичные оплаты учитываются."
           >
             <span>{ui.paymentDiscipline} ⓘ</span>
-            <strong>{tenantDetail.summary.paymentDiscipline}%</strong>
+            <strong>{formatPercent(tenantDetail.summary.paymentDiscipline, locale)}</strong>
           </article>
           <article
             className="mvp-metric"

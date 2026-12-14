@@ -10,38 +10,99 @@
   align-items: start;
 }
 .agenda-day > h3 {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   padding-top: 20px;
   font-variant-numeric: tabular-nums;
 }
 .agenda-items {
   display: grid;
-  gap: 12px;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
+/* One compact line per event; the whole line opens the record. */
 .agenda-item {
+  position: relative;
   display: grid;
-  gap: 8px;
+  grid-template-columns: 150px minmax(0, 1fr) auto auto;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 12px;
   overflow-wrap: anywhere;
 }
-.agenda-item h4 {
-  font-size: 16px;
-  font-weight: 650;
+.agenda-item + .agenda-item {
+  border-top: 1px solid var(--ui-border);
 }
-.agenda-item p,
-.agenda-kind {
+.agenda-item:hover {
+  background: var(--neutral-50);
+}
+.agenda-item h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.agenda-item__body p {
+  margin: 2px 0 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.agenda-item__amount {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agenda-item__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.agenda-item__actions > .ui-button:not(.agenda-item__open) {
+  position: relative;
+  z-index: 1;
+}
+.agenda-item__open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.agenda-day__toggle {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--danger-ink);
+  cursor: pointer;
+}
+.agenda-day__toggle::before {
+  content: "▸";
+  transition: transform 0.15s;
+}
+.agenda-day__toggle[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+.agenda-day__toggle span {
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger-soft, #fde8e6);
+  font-size: 12px;
+  text-align: center;
+}
+.renewal-editor__current {
+  margin: 0 0 12px;
   color: var(--ui-muted);
 }
-.agenda-item-heading {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
 .renewal-editor {
-  border-top: 1px solid var(--ui-border);
-  padding-top: 12px;
+  display: grid;
 }
 .renewal-editor summary {
   padding: 8px 0;
@@ -64,5 +125,28 @@
   }
   .agenda-day > h3 {
     padding-top: 0;
+  }
+  .agenda-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .agenda-item__body {
+    grid-column: 1 / -1;
+  }
+  /* Open link beside the deadline; renewal gets its own full line. */
+  .agenda-item__actions {
+    display: contents;
+  }
+  .agenda-item__when {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .agenda-item__open {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .agenda-item__actions > .ui-button:not(.agenda-item__open) {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 }

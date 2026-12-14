@@ -13,11 +13,11 @@ export async function startBusinessHttp(t,f,{env={},startupTimeoutMs=30000}={}) 
  let logs="";child.stdout.on("data",d=>logs+=d);child.stderr.on("data",d=>logs+=d);
  t.after(async()=>{if(child.exitCode===null&&child.signalCode===null){child.kill();await once(child,"exit");}await pg.cleanup();});
  const base=`http://127.0.0.1:${port}`;
- const startedAt=Date.now();let attempts=0,lastHealthStatus=null,lastHealthError=null;
+ const startedAt=performance.now();let attempts=0,lastHealthStatus=null,lastHealthError=null;
  for(let ready=false,deadline=startedAt+startupTimeoutMs;!ready;){
-  if(child.exitCode!==null||child.signalCode!==null||Date.now()>deadline)throw Error('HTTP fixture startup failed '+JSON.stringify({pid:child.pid,port,exitCode:child.exitCode,signalCode:child.signalCode,elapsedMs:Date.now()-startedAt,attempts,lastHealthStatus,lastHealthError,stdoutOrStderrPresent:Boolean(logs)}));
+  if(child.exitCode!==null||child.signalCode!==null||performance.now()>deadline)throw Error('HTTP fixture startup failed '+JSON.stringify({pid:child.pid,port,exitCode:child.exitCode,signalCode:child.signalCode,elapsedMs:Math.round(performance.now()-startedAt),attempts,lastHealthStatus,lastHealthError,stdoutOrStderrPresent:Boolean(logs)}));
   attempts++;
-  ready=await fetch(base+"/health",{signal:AbortSignal.timeout(Math.min(1500,Math.max(1,deadline-Date.now())))})
+  ready=await fetch(base+"/health",{signal:AbortSignal.timeout(Math.min(1500,Math.max(1,deadline-performance.now())))})
    .then(r=>{lastHealthStatus=r.status;lastHealthError=null;return r.ok;})
    .catch(error=>{lastHealthError=error.cause?.code??error.code??error.name;return false;});
   if(!ready)await new Promise(r=>setTimeout(r,100));

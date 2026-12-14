@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { offlineStatus } from "../../platform/offline-cache";
 import { serverConnection } from "../../platform/server-connection";
 import { IconButton } from "../../ui";
+import { connectionDetailsEvent } from "./ServerConnectionIndicator";
 import "./server-connection.css";
 
 const savedAtLabel = (savedAt: number) => {
@@ -28,6 +29,11 @@ export function OfflineBanner() {
   useEffect(() => {
     setDismissed(false);
   }, [identity]);
+  useEffect(() => {
+    const show = () => setDismissed(false);
+    window.addEventListener(connectionDetailsEvent, show);
+    return () => window.removeEventListener(connectionDetailsEvent, show);
+  }, []);
   useEffect(() => {
     if (state === "offline" && previous.current !== "offline")
       setDismissed(false);

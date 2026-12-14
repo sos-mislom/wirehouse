@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   color: var(--ink-soft);
-  font-size: 1rem;
+  font-size: 16px;
 }
 
 .auth-shell {
@@ -60,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -124,7 +124,7 @@
   display: block;
   margin-top: 16px;
   font-family: var(--display-font);
-  font-size: 1.65rem;
+  font-size: 28px;
   letter-spacing: 0.02em;
 }
 
@@ -146,7 +146,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: grid;
   align-items: end;
-  font-size: 0.84rem;
+  font-size: 14px;
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -221,13 +221,13 @@
   padding: 14px 16px;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
-  font-size: 0.94rem;
+  font-size: 14px;
 }
 
 .banner--error {
   background: var(--danger-soft);
   border-color: rgba(228, 32, 46, 0.2);
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .banner--notice {
@@ -250,7 +250,7 @@
 
 .auth-form h2 {
   font-family: var(--display-font);
-  font-size: 26px;
+  font-size: 28px;
   letter-spacing: 0.02em;
 }
 
@@ -266,6 +266,6 @@
 .form-grid span,
 .inline-form span,
 .comment-form span {
-  font-size: 0.85rem;
+  font-size: 14px;
   color: var(--ink-soft);
 }

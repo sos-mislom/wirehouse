@@ -95,6 +95,11 @@ test(
     );
     assert.equal(links.length, 1);
     assert.equal(links[0].phase, "general");
+    // The ticket card lists ticket_attachments; an initial photo must be there.
+    const attachments = await call(`/api/tickets/${ticket.id}/attachments`, f.manager, "GET");
+    assert.equal(attachments.status, 200, JSON.stringify(attachments.body));
+    assert.deepEqual(attachments.body.items.map((item) => item.fileName), ["initial.png"]);
+    assert.equal(attachments.body.items[0].id, links[0].documentId);
     assert.equal(
       state.entity_documents.find((row) => row.id === links[0].documentId)
         .sha256.length,

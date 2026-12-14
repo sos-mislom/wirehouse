@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { createMaintenanceImportRoutes } from "../apps/api/src/routes/maintenance-import.js";
 import { createDocumentsRegistryRoutes } from "../apps/api/src/routes/documents-registry.js";
 import { readDocumentTemplate } from "../apps/api/src/services/document-templates.js";
+import { maintenanceImportColumns } from "../packages/contracts/src/maintenance-import.ts";
 
 // Real production route handlers and committed files over two independent HTTP
 // origins. Authentication is a local route-test fixture; no production or DB.
@@ -73,7 +74,7 @@ try {
     const destination = path.join(directory, filename); await download.saveAs(destination); assert.equal(sha(fs.readFileSync(destination)), sha(bytes));
     if (format === "xlsx") {
       const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(bytes);
-      assert.equal(workbook.worksheets.length, 1); assert.equal(workbook.worksheets[0].columnCount, 16);
+      assert.equal(workbook.worksheets.length, 1); assert.equal(workbook.worksheets[0].columnCount, Object.keys(maintenanceImportColumns).length);
     } else {
       const expected = await readDocumentTemplate("lease-agreement", format); assert.equal(sha(bytes), expected.sha256);
       assert.equal(bytes.subarray(0, format === "pdf" ? 5 : 2).toString(), format === "pdf" ? "%PDF-" : "PK");

@@ -6,8 +6,7 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
-  paymentMethodLabel,
-} from "../../shared/format";
+  paymentMethodLabel, formatPercent } from "../../shared/format";
 import { type PaymentStatus } from "../../shared/types";
 import { Button } from "../../ui";
 export function Portfolio() {
@@ -52,7 +51,7 @@ export function Portfolio() {
               <div className="property-meta">
                 <span>{property.warehouseClass}</span>
                 <span>{formatArea(property.rentableArea, locale)}</span>
-                <span>{property.occupancy}%</span>
+                <span>{formatPercent(property.occupancy, locale)}</span>
               </div>
             </Button>
           ))}
@@ -102,7 +101,7 @@ export function Portfolio() {
                   <td>{tenant.unitLabel}</td>
                   <td>{formatCompactMoney(tenant.monthlyRent, locale)}</td>
                   <td>{formatDate(tenant.nextExpiry, locale)}</td>
-                  <td>{tenant.paymentDiscipline}%</td>
+                  <td>{formatPercent(tenant.paymentDiscipline, locale)}</td>
                   <td>{tenant.openTicketCount}</td>
                 </tr>
               ))}
@@ -147,7 +146,7 @@ export function Portfolio() {
               </div>
               <div className="summary-tile">
                 <span>{ui.paymentDiscipline}</span>
-                <strong>{tenantDetail.summary.paymentDiscipline}%</strong>
+                <strong>{formatPercent(tenantDetail.summary.paymentDiscipline, locale)}</strong>
               </div>
               <div className="summary-tile">
                 <span>{ui.arrears}</span>
@@ -220,7 +219,7 @@ export function Portfolio() {
                         <span
                           className={`status-pill status-pill--${meter.status}`}
                         >
-                          {meter.deltaPct}%
+                          {formatPercent(meter.deltaPct, locale)}
                         </span>
                         <small>{formatDateTime(meter.updatedAt, locale)}</small>
                       </div>

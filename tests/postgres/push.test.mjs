@@ -164,8 +164,8 @@ test("Push notifications reach registered Android and iOS devices after commit a
     await pg.cleanup();
   });
   const base = `http://127.0.0.1:${port}`;
-  for (let ready = false, deadline = Date.now() + 30_000; !ready;) {
-    if (child.exitCode !== null || Date.now() > deadline) throw Error(output);
+  for (let ready = false, deadline = performance.now() + 30_000; !ready;) {
+    if (child.exitCode !== null || performance.now() > deadline) throw Error(output);
     ready = await fetch(`${base}/health`)
       .then((r) => r.ok)
       .catch(() => false);
@@ -189,7 +189,7 @@ test("Push notifications reach registered Android and iOS devices after commit a
       )
     ).rows;
   const settled = async () => {
-    for (const deadline=Date.now()+90000;Date.now()<deadline;) {
+    for (const deadline=performance.now()+90000;performance.now()<deadline;) {
       const { rows } = await pg.pool.query("SELECT count(*)::int count FROM warehouse.notification_deliveries WHERE channel='push' AND status IN ('pending','sending')");
       if (!rows[0].count) return;
       await new Promise((r) => setTimeout(r, 250));
@@ -291,9 +291,9 @@ test("Push notifications reach registered Android and iOS devices after commit a
 
   // The token FCM reported as unregistered is removed.
   for (
-    let deadline = Date.now() + 5_000;
+    let deadline = performance.now() + 5_000;
     (await devices()).some((d) => d.token === goneToken) &&
-    Date.now() < deadline;
+    performance.now() < deadline;
   )
     await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(

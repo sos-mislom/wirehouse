@@ -126,8 +126,8 @@ test("HTTP notifications persist real reading decisions and mobile task changes 
     });
     child.stdout.on("data", (d) => (output += d));
     child.stderr.on("data", (d) => (output += d));
-    const deadline = Date.now() + 30000;
-    while (Date.now() < deadline) {
+    const deadline = performance.now() + 30000;
+    while (performance.now() < deadline) {
       try {
         if (
           (

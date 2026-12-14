@@ -1,7 +1,12 @@
+/* One row of columns; narrow screens scroll sideways instead of wrapping
+   «Отложены», «Выполнены», «Закрыты» under a long first column. */
 .kanban-board {
   display: grid;
-  grid-template-columns: repeat(6, minmax(215px, 1fr));
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: minmax(232px, 1fr);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   gap: 14px;
   padding-bottom: 14px;
   align-items: start;
@@ -151,8 +156,8 @@
   border-color: var(--success-line);
 }
 .unit-map-cell--vacant {
-  background: #f1f6fc;
-  border-color: var(--info-line);
+  background: var(--surface);
+  border: 1px dashed var(--neutral-400);
 }
 .unit-map-cell--maintenance {
   background: #fff4da;
@@ -180,7 +185,7 @@
   font-weight: 700;
 }
 .ops-error {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 button:focus-visible,
 select:focus-visible,
@@ -231,7 +236,7 @@ h3 {
 }
 .mvp-page-header h2,
 .mvp-detail-head h2 {
-  font-size: 26px;
+  font-size: 28px;
   line-height: 1.25;
   letter-spacing: -0.025em;
 }
@@ -291,7 +296,7 @@ h3 {
   text-decoration: underline;
 }
 .text-button--danger {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .primary-button:hover,
 .secondary-button:hover,
@@ -351,11 +356,11 @@ label > span,
   letter-spacing: 0;
 }
 .mvp-metric span {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--ink-soft);
 }
 .mvp-metric strong {
-  font-size: 26px;
+  font-size: 28px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;
 }
@@ -370,7 +375,7 @@ label > span,
 }
 .record-number {
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .empty-state {
@@ -415,22 +420,23 @@ label > span,
   flex: 1;
 }
 .kanban-board {
-  grid-template-columns: repeat(6, minmax(160px, 1fr));
   gap: 10px;
-  overflow: visible;
+}
+.kanban-board > .kanban-column[data-folded] {
+  min-width: 0;
 }
 .kanban-column {
   padding: 10px;
   border-radius: var(--radius-md);
 }
 .kanban-column h3 {
-  font-size: 13px;
+  font-size: 14px;
 }
 .kanban-ticket {
   padding: 10px;
 }
 .kanban-ticket .text-button {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 .kanban-ticket .status-pill {
@@ -487,10 +493,10 @@ label > span,
   min-width: 0;
 }
 .finance-value strong {
-  font-size: clamp(15px, 2vw, 24px);
+  font-size: 20px;
 }
 .finance-value span {
-  font-size: 13px;
+  font-size: 12px;
 }
 .banner,
 .notice {
@@ -502,20 +508,16 @@ label > span,
 }
 .banner--error,
 .notice--error {
-  color: var(--danger);
+  color: var(--danger-ink);
   background: #fff0ec;
   border: 1px solid var(--danger-line);
 }
 
-@container workspace (max-width: 1320px) {
-  .kanban-board {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 @container workspace (max-width: 820px) {
   .kanban-board {
+    grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: auto;
   }
 }
 .mobile-app-bar,
@@ -553,4 +555,26 @@ label > span,
 }
 .burger-icon--open i:last-child {
   transform: translateY(-6px) rotate(-45deg);
+}
+.equipment-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.equipment-facts > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.equipment-facts dt {
+  color: var(--ui-muted);
+}
+.equipment-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.equipment-facts .text-button {
+  min-height: 0;
+  padding: 0;
 }

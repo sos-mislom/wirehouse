@@ -106,8 +106,8 @@
   .personal-shell > .mobile-app-bar {
     gap: 8px;
   }
-  .personal-shell .worker-primary-nav--two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .personal-shell .worker-primary-nav--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .personal-shell > .workspace-main > .ui-page-header {
     display: none;
@@ -159,5 +159,12 @@
   }
   .personal-shell[data-personal-nav] > .workspace-main {
     padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 374px) {
+  .personal-shell .worker-primary-nav--four .ui-button {
+    padding-inline: 2px;
+    font-size: 12px;
+    letter-spacing: -0.01em;
   }
 }

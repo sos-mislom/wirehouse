@@ -25,6 +25,7 @@ export function TicketRoutingEditor({
   workflow,
   options,
   onSaved,
+  loading = false,
 }: {
   ticket: Ticket;
   workflow: Pick<
@@ -33,6 +34,8 @@ export function TicketRoutingEditor({
   > | null;
   options: TicketRoutingOptions | null;
   onSaved: () => Promise<unknown>;
+  /** Show the form's outline while the work order loads, not an empty gap. */
+  loading?: boolean;
 }) {
   const { session, locale } = useWorkspace();
   const initial = () => ({
@@ -64,7 +67,12 @@ export function TicketRoutingEditor({
     workflow?.reviewerId,
     dirty,
   ]);
-  if (!options || !workflow) return null;
+  if (!options || !workflow)
+    return loading ? (
+      <div className="ticket-work-skeleton" role="status" aria-label={locale === "ru" ? "Загрузка назначения" : "Loading assignment"}>
+        <span /><span /><span />
+      </div>
+    ) : null;
   const ru = locale === "ru",
     selected = options.types.find((row) => row.id === draft.typeId);
   const team = options.teams.find((row) => row.id === draft.teamId);

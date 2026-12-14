@@ -224,3 +224,16 @@
     display: none;
   }
 }
+.building-plan-card__empty--base {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 0;
+}
+.building-plan-card__empty--base > p {
+  margin: 0;
+}
+.building-plan-card__empty--base > .mvp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

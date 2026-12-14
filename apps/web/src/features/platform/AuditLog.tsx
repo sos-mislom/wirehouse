@@ -21,7 +21,7 @@ const entities: Record<string, string> = {
   tenants: "Арендатор",
   estimates: "Смета",
   service_acts: "Акт",
-  personal_accounts: "Лицевой счет",
+  personal_accounts: "Лицевой счёт",
   user_assignments: "Доступ",
   entity_documents: "Документ",
   reading_submissions: "Показание",

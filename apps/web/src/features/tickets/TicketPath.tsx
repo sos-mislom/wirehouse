@@ -78,7 +78,7 @@ export function ticketProgress(
   const accepted =
     current === 3 && state === "accepted" && !paused && !rejected;
   if (reviewing) label = ru ? "На приёмке" : "In review";
-  if (accepted) label = ru ? "Результат принят" : "Result accepted";
+  if (accepted) label = ru ? "Выполнена" : "Completed";
   const stationLabel =
     assigned || approval || reviewing || accepted ? label : null;
   const compactStationLabel = approval
@@ -91,8 +91,8 @@ export function ticketProgress(
         : "Review"
       : accepted
         ? ru
-          ? "Принято"
-          : "Approved"
+          ? "Выполнена"
+          : "Done"
         : stationLabel;
   return {
     status,
@@ -170,8 +170,12 @@ export function TicketPath({
     >
       <ol className="ticket-path__line">
         {STATIONS.map((station, index) => {
-          const state =
-            index < current || (finished && index === current)
+          // A station behind the current one with no date in the (loaded)
+          // history was skipped, e.g. assigned straight to work: not "done".
+          const skipped = index > 0 && index < current && events.length > 0 && !reachedAt[index];
+          const state = skipped
+            ? "skipped"
+            : index < current || (finished && index === current)
               ? "done"
               : index === current
                 ? "current"
@@ -195,7 +199,7 @@ export function TicketPath({
                   {compactStationLabel && index === current
                     ? compactStationLabel
                     : (locale === "ru"
-                        ? ["Новая", "Принята", "В работе", "Готово", "Закрыта"]
+                        ? ["Новая", "Принята", "В работе", "Выполнена", "Закрыта"]
                         : ["New", "Accepted", "Working", "Done", "Closed"])[
                         index
                       ]}
@@ -205,7 +209,7 @@ export function TicketPath({
                 className="ticket-path__time"
                 dateTime={reachedAt[index] ?? undefined}
               >
-                {reachedAt[index] ? when(reachedAt[index]!) : "—"}
+                {reachedAt[index] ? when(reachedAt[index]!) : skipped ? (locale === "ru" ? "пропущен" : "skipped") : "—"}
               </time>
             </li>
           );
@@ -223,12 +227,14 @@ export function TicketPath({
         </p>
       )}
 
-      <p className="ticket-path__sla" data-tone={sla.tone}>
-        {rejected ? "Заявка отменена" : finished ? "Заявка закрыта" : sla.label}
-        {ticket.slaDueAt && !finished && !rejected && (
-          <span> · срок {when(ticket.slaDueAt)}</span>
-        )}
-      </p>
+      {(rejected || finished || !sla.finished) && (
+        <p className="ticket-path__sla" data-tone={sla.tone}>
+          {rejected ? "Заявка отменена" : finished ? "Заявка закрыта" : sla.label}
+          {ticket.slaDueAt && !finished && !rejected && (
+            <span> · срок {when(ticket.slaDueAt)}</span>
+          )}
+        </p>
+      )}
     </section>
   );
 }

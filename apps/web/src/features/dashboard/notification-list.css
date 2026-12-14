@@ -29,3 +29,38 @@
 .notification-list .notification-card:not([data-unread]) .notification-dot {
   background: var(--ui-border);
 }
+
+/* Day headings, unread filter and a clearer unread state. */
+.notification-list .notification-filter {
+  display: flex;
+  gap: 4px;
+}
+.notification-list .notification-filter .ui-button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--neutral-700);
+}
+.notification-list .notification-filter .ui-button[aria-pressed="true"] {
+  background: var(--neutral-800);
+  color: var(--surface);
+}
+.notification-list .notification-day {
+  display: grid;
+  gap: 8px;
+}
+.notification-list .notification-day__label {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--neutral-600);
+}
+.notification-list .notification-card[data-unread] {
+  background: var(--info-soft);
+}
+.notification-list .notification-card:not([data-unread]) .notification-card-top strong {
+  font-weight: 500;
+  color: var(--neutral-700);
+}

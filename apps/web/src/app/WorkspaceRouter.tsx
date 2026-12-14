@@ -1,3 +1,6 @@
+import { useOfflineReadErrorReset } from "../features/shell/useOfflineReadErrorReset";
+import { PushPermissionCard } from "../features/shell/PushPermissionCard";
+import { personalIdentityCaption } from "../shared/format";
 import { DismissibleMessage } from "../ui";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { hasPermission } from "../../../../packages/contracts/src/permissions";
@@ -98,6 +101,7 @@ export function WorkspaceRouter() {
     refreshWorkspace,
     tickets,
   } = useWorkspaceContext();
+  useOfflineReadErrorReset(error, setError);
   useClientDiagnostics(
     session && overview && isRoleAllowedInApp(session.user.role)
       ? session.token
@@ -121,7 +125,20 @@ export function WorkspaceRouter() {
     () => void refreshWorkspace(),
   );
   if (bootstrapping) {
-    return <main className="loading-shell">{t.loading}</main>;
+    // The outline of the workspace instead of a blank page with a line of text.
+    return (
+      <main className="loading-shell" aria-busy="true">
+        <span className="ui-sr-only" role="status">{t.loading}</span>
+        <div className="loading-shell__frame" aria-hidden="true">
+          <i className="ui-skeleton loading-shell__nav" />
+          <div className="loading-shell__page">
+            <i className="ui-skeleton loading-shell__title" />
+            <i className="ui-skeleton" /><i className="ui-skeleton" /><i className="ui-skeleton" />
+            <i className="ui-skeleton loading-shell__short" />
+          </div>
+        </div>
+      </main>
+    );
   }
   if (!session || !overview) return <LoginPage />;
   if (!isRoleAllowedInApp(session.user.role))
@@ -142,6 +159,7 @@ export function WorkspaceRouter() {
       </>
     );
   }
+  const identityCaption = personalIdentityCaption(t.roles[session.user.role], session.user.role, overview);
   const sectionIcons = {
     overview: "dashboard",
     portfolio: "objects",
@@ -237,10 +255,7 @@ export function WorkspaceRouter() {
                   <RoleAvatar role={session.user.role} size={32} />
                   <span className="personal-account__identity">
                     <strong>{session.user.fullName}</strong>
-                    <small>
-                      {t.roles[session.user.role]} ·{" "}
-                      {selectedProperty?.name ?? productBrand.name}
-                    </small>
+                    <small>{identityCaption}</small>
                   </span>
                 </>
               }
@@ -263,6 +278,7 @@ export function WorkspaceRouter() {
           )}
 
           <OfflineBanner />
+          <PushPermissionCard />
           <OutboxBanner
             token={session.token}
             ticketNumber={(id) =>

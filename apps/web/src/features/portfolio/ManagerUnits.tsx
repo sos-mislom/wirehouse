@@ -1,5 +1,5 @@
 import { ActionIcon } from "../business/ActionIcon";
-import { IconButton } from "../../ui";
+import { IconButton, PageAction } from "../../ui";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { StructureWorkspace } from "../platform/StructureWorkspace";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
@@ -63,18 +63,17 @@ export function ManagerUnits() {
           </p>
         </div>
         <WorkspaceHeaderActions>
-          <IconButton
+          <PageAction
             label="Добавить помещение"
             variant="primary"
             onClick={() => {
-              cancelAdminEdit("unit");
-              setAdminPanel("unit");
-              setManagerScreen("unit-add");
+            cancelAdminEdit("unit");
+            setAdminPanel("unit");
+            setManagerScreen("unit-add");
             }}
             type="button"
-          >
-            <ActionIcon name="plus" />
-          </IconButton>
+            icon={<ActionIcon name="plus" />}
+          />
         </WorkspaceHeaderActions>
       </div>
 

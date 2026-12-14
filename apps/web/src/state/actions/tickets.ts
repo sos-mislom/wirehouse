@@ -560,6 +560,16 @@ export function useTicketsActions(
         ? window.prompt("Причина возобновления заявки")
         : undefined;
     if (reopenReason === null || reopenReason === "") return;
+    // Closing or cancelling from a board select is one stray tap away.
+    if (
+      (status === "closed" || status === "rejected") &&
+      !window.confirm(
+        status === "closed"
+          ? `Закрыть заявку ${ticket.number}? После закрытия её нельзя будет изменить.`
+          : `Отменить заявку ${ticket.number}?`,
+      )
+    )
+      return;
     setBusyAction("kanban");
     setError("");
     try {

@@ -80,6 +80,10 @@ export class TicketsDatabase extends LeasesDatabase {
           assigned_to_name: assignedTo?.full_name ?? null,
           comment_count: commentCount,
           attachment_count: attachmentCount,
+          // Lists show the same status name as the ticket card ("На приёмке").
+          work_state:
+            this.data.ticket_workflows.find((w) => w.ticketId === ticket.id)
+              ?.state ?? null,
         };
       })
       .sort(compareTickets);

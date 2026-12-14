@@ -1,3 +1,4 @@
+import { formatPhone } from "../../shared/format";
 import { calendarDate } from "../../shared/calendar";
 import { Disclosure } from "../../ui/Disclosure";
 import { useState } from "react";
@@ -117,28 +118,53 @@ export function OperationCard({
                   />
                 )}
                 <div>
-                  <p>
-                    {row.type} · {row.serialNumber || "Без номера"} ·{" "}
-                    {statusNames[row.status]}
-                  </p>
-                  {row.unitId?<Button
-                    variant="text"
-                    type="button"
-                    className="text-button"
-                    onClick={() => onUnit(row.unitId)}
-                  >
-                    Помещение {unitName(row.unitId)}
-                  </Button>:<p>Зона: {data.zones?.find((z)=>z.id===row.zoneId)?.name??'—'}</p>}
-                  <p>Система: {data.systems?.find((s)=>s.id===row.systemId)?.name??'Не назначена'}</p>
-                  <p>
-                    Гарантия до {date(row.warrantyUntil)} · {currency(row.cost)}
-                  </p>
-                  <p>
-                    Ответственный:{" "}
-                    {data.users.find((u) => u.id === row.responsibleId)
-                      ?.fullName || "Не назначен"}
-                  </p>
-                  <p className="preserve-lines">{row.specifications}</p>
+                  {/* Label — value pairs; empty facts are left out, not glued in as "—". */}
+                  <dl className="equipment-facts">
+                    {(
+                      [
+                        ["Тип", equipmentTypeLabel(row.type)],
+                        ["Заводской номер", row.serialNumber],
+                        ["Состояние", statusNames[row.status]],
+                        [
+                          row.unitId ? "Помещение" : "Зона",
+                          row.unitId ? (
+                            <Button
+                              variant="text"
+                              type="button"
+                              className="text-button"
+                              onClick={() => onUnit(row.unitId)}
+                            >
+                              {unitName(row.unitId)}
+                            </Button>
+                          ) : (
+                            data.zones?.find((z) => z.id === row.zoneId)?.name
+                          ),
+                        ],
+                        [
+                          "Система",
+                          data.systems?.find((s) => s.id === row.systemId)?.name ??
+                            "Не назначена",
+                        ],
+                        ["Гарантия до", row.warrantyUntil ? date(row.warrantyUntil) : null],
+                        ["Стоимость", Number(row.cost) > 0 ? currency(row.cost) : null],
+                        [
+                          "Ответственный",
+                          data.users.find((u) => u.id === row.responsibleId)
+                            ?.fullName || "Не назначен",
+                        ],
+                      ] as const
+                    )
+                      .filter(([, value]) => value !== null && value !== undefined && value !== "")
+                      .map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                  {row.specifications && (
+                    <p className="preserve-lines">{row.specifications}</p>
+                  )}
                 </div>
               </div>
               <Disclosure
@@ -397,7 +423,7 @@ export function OperationCard({
           {tab === "users" && (
             <>
               <p>
-                {row.email || "Без email"} · {row.phone || "Без телефона"}
+                {row.email || "Без email"} · {row.phone ? formatPhone(row.phone) : "Без телефона"}
               </p>
               <p>
                 {roleNames[row.role]}
@@ -418,4 +444,25 @@ export function OperationCard({
       )}
     </article>
   );
+}
+
+// Equipment types may arrive from imports as internal codes.
+const equipmentTypes: Record<string, string> = {
+  engineering: "Инженерное оборудование",
+  electrical: "Электрооборудование",
+  hvac: "Вентиляция и кондиционирование",
+  ventilation: "Вентиляция",
+  heating: "Отопление",
+  plumbing: "Водоснабжение и канализация",
+  fire: "Пожарная безопасность",
+  fire_safety: "Пожарная безопасность",
+  security: "Охрана и доступ",
+  lift: "Лифтовое оборудование",
+  elevator: "Лифтовое оборудование",
+  gates: "Ворота и доки",
+  lighting: "Освещение",
+};
+function equipmentTypeLabel(type: unknown) {
+  const value = String(type ?? "").trim();
+  return value ? (equipmentTypes[value.toLowerCase()] ?? value) : null;
 }

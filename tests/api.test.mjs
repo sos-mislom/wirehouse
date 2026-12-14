@@ -94,8 +94,8 @@ test("API regression: scoped finance, persisted notification reads, validation a
     });
     child.stdout.on("data", (d) => (output += d));
     child.stderr.on("data", (d) => (output += d));
-    const deadline = Date.now() + 30_000;
-    while (Date.now() < deadline) {
+    const deadline = performance.now() + 30_000;
+    while (performance.now() < deadline) {
       try {
         const r = await fetch(`http://127.0.0.1:${port}/health`, {
           signal: AbortSignal.timeout(2000),

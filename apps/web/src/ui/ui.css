@@ -31,7 +31,7 @@
   --accent: var(--ui-accent);
 }
 body {
-  font-size: 15px;
+  font-size: 14px;
   caret-color: var(--ui-accent);
   -webkit-tap-highlight-color: transparent;
 }
@@ -379,7 +379,7 @@ a:focus-visible {
   gap: 16px;
 }
 .ui-page-header h2 {
-  font-size: 22px;
+  font-size: 28px;
   line-height: 1.25;
   font-weight: 600;
 }
@@ -427,7 +427,7 @@ a:focus-visible {
     padding: 16px;
   }
   .ui-page-header h2 {
-    font-size: 22px;
+    font-size: 20px;
   }
 }
 @media (forced-colors: active) {
@@ -445,7 +445,7 @@ a:focus-visible {
 .mvp-page-header h2,
 .workspace-header h1,
 .surface-head h2 {
-  font-size: 24px;
+  font-size: 28px;
   line-height: 1.25;
   font-weight: 600;
   letter-spacing: normal;
@@ -479,7 +479,7 @@ label.secondary-button {
   .mvp-page-header h2,
   .workspace-header h1,
   .surface-head h2 {
-    font-size: 22px;
+    font-size: 20px;
   }
 }
 
@@ -489,6 +489,173 @@ label.secondary-button {
 }
 .ui-field-hint,
 .ui-field-error {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
+}
+
+/* Page main action: labelled on desktop, compact icon in narrow headers. */
+.ui-button.ui-page-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 14px 16px;
+  white-space: nowrap;
+  flex: none;
+}
+.ui-page-action__icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+.ui-page-action__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 1080px) {
+  .ui-button.ui-page-action {
+    width: var(--ui-control-height);
+    min-width: var(--ui-control-height);
+    padding: 0;
+    justify-content: center;
+  }
+  /* As a bare icon it sits next to other icon buttons: same frameless look. */
+  .ui-button.ui-page-action.ui-button--secondary:not(:hover, :focus-visible) {
+    /* theme.css pins the secondary border with !important. */
+    border-color: transparent !important;
+    background: transparent;
+  }
+  .ui-page-action__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Required fields are marked before submit, not only by the browser. */
+.required-label::after {
+  content: " *" / "";
+  color: var(--danger-ink);
+}
+
+/* A running action: keep the label (and the accessible name), add a spinner
+   so a slow server answer does not look like a dead, greyed-out button. */
+.ui-button[aria-busy="true"] {
+  position: relative;
+  cursor: progress;
+}
+.ui-button[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-button-spin 0.7s linear infinite;
+}
+.ui-button:not(.ui-button--plain)[aria-busy="true"]::before,
+.ui-icon-button[aria-busy="true"]::before {
+  margin-inline-end: 0;
+}
+.ui-icon-button[aria-busy="true"] > * {
+  display: none;
+}
+@keyframes ui-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-button[aria-busy="true"]::before {
+    animation-duration: 2s;
+  }
+}
+
+.ui-message__reference {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-soft, #5b616e);
+}
+.ui-message__reference > summary {
+  cursor: pointer;
+  width: max-content;
+}
+.ui-message__reference small {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Loading outlines: grey bars shaped like the content that is coming. */
+.ui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ui-skeleton-block {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+}
+.ui-skeleton {
+  display: block;
+  height: 20px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--neutral-100) 25%, var(--neutral-150) 50%, var(--neutral-100) 75%) 0 0 / 200% 100%;
+  animation: ui-skeleton 1.4s ease-in-out infinite;
+}
+.ui-skeleton--short {
+  width: 55%;
+}
+@keyframes ui-skeleton {
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton { animation: none; }
+}
+.loading-shell {
+  place-items: stretch;
+}
+.loading-shell__frame {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 28px;
+  min-height: 100vh;
+  padding: 24px;
+}
+.loading-shell__nav {
+  height: auto;
+}
+.loading-shell__page {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  max-width: 960px;
+}
+.loading-shell__title {
+  width: 220px;
+  height: 32px;
+  margin-bottom: 12px;
+}
+.loading-shell__short {
+  width: 55%;
+}
+@media (max-width: 760px) {
+  .loading-shell__frame { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .loading-shell__nav { display: none; }
+}
+
+/* A block that could not load while offline: one quiet line, no alarm. */
+.ui-offline-pending {
+  margin: 8px 0;
+  color: var(--ui-muted, var(--ink-soft));
+  font-size: 14px;
+  line-height: 20px;
 }

@@ -43,13 +43,13 @@
 .metric-panel span {
   display: block;
   color: var(--ink-soft);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .metric-panel strong {
   display: block;
   margin-top: 6px;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
 }
 
@@ -57,7 +57,7 @@
   display: block;
   margin-top: 4px;
   color: var(--ink-muted);
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 
 .metric-panel--alert {
@@ -124,14 +124,14 @@
 }
 
 .finance-value strong {
-  font-size: 1.4rem;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1;
 }
 
 .finance-value span {
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 
 .finance-bar small {
@@ -157,7 +157,7 @@
 .summary-chip span,
 .summary-tile span {
   display: block;
-  font-size: 0.74rem;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ink-soft);
@@ -174,7 +174,7 @@
   display: block;
   margin-top: 4px;
   color: var(--ink-muted);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .notification-stack,
@@ -320,7 +320,7 @@
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
 }
 .forecast-summary {
@@ -338,7 +338,7 @@
 .forecast-summary dd {
   margin: 4px 0 0;
   font-weight: 600;
-  font-size: 22px;
+  font-size: 20px;
 }
 @media (max-width: 760px) {
   .forecast-summary {
@@ -384,7 +384,7 @@
 }
 .dashboard-ticket-copy small {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 12px;
 }
 .dashboard-ticket-status {
   color: var(--ink-soft);

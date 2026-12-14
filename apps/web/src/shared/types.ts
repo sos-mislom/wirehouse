@@ -26,6 +26,7 @@ export type ManagerScreen =
   | "staff"
   | "staff-add"
   | "import"
+  | "system"
   | "profile";
 
 export type TenantDetailTab =
@@ -56,7 +57,8 @@ export type ChatMessage = {
 
 export type Section = (typeof navSections)[number];
 
-export type TicketFilter = "all" | (typeof ticketStatusOptions)[number];
+// "open" = everything not finished; the worker's list starts there.
+export type TicketFilter = "all" | "open" | (typeof ticketStatusOptions)[number];
 
 export type AdminPanel = "property" | "tenant" | "unit" | "lease";
 

@@ -30,7 +30,7 @@
   }
   .ui-workspace-tabs-mobile .ui-workspace-tab {
     padding-inline: 2px;
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 .ui-workspace-tab--more > svg {
@@ -96,4 +96,37 @@
 .ui-workspace-tabs-choices > button:focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: -2px;
+}
+
+/* One scrolling row on phones: every section stays one tap away. */
+.ui-workspace-tabs.ui-workspace-tabs--scroll {
+  flex-wrap: nowrap;
+  gap: 0 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: 16px;
+}
+.ui-workspace-tabs--scroll::-webkit-scrollbar {
+  display: none;
+}
+.ui-workspace-tabs--scroll > .ui-workspace-tab {
+  flex: none;
+  max-width: none;
+  white-space: nowrap;
+}
+.ui-workspace-tabs--scroll[data-more-end] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+.ui-workspace-tabs--scroll[data-more-start] {
+  mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+.ui-workspace-tabs--scroll[data-more-start][data-more-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 40px,
+    #000 calc(100% - 40px),
+    transparent
+  );
 }

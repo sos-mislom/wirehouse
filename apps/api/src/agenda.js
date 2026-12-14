@@ -213,7 +213,7 @@ export function agendaIcs(agenda, now = new Date()) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Wirehouse//Agenda//RU",
+    "PRODID:-//bytrix//Agenda//RU",
     "CALSCALE:GREGORIAN",
   ];
   for (const item of agenda.items) {

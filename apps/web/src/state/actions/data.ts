@@ -4,7 +4,7 @@ import { useQueryClient } from "../../realtime/RealtimeContext";
 import { assertProductRole } from "../../mobile-product";
 import { clearSessionToken, storeSessionToken } from "../../platform/native";
 import { getAccessToken } from "../../api/session";
-import { completeActiveRead, isRequestCancelled } from "../../api/read-errors";
+import { completeActiveRead, isRequestCancelled, isTransientFailure, retryTransient } from "../../api/read-errors";
 import {
   type BillingInvoice,
   type BillingReconciliation,
@@ -16,6 +16,10 @@ import {
   type Ticket,
 } from "../../shared/types";
 import type { WorkspaceBase } from "../types";
+
+// The session is kept; only the server could not be reached right now.
+export const SESSION_RESTORE_DEFERRED =
+  "Сервер временно не отвечает. Вход сохранён — нажмите «Повторить подключение».";
 export function useDataActions(
   deps: Pick<
     WorkspaceBase,
@@ -71,6 +75,10 @@ export function useDataActions(
         if (nextTickets.some((ticket) => ticket.id === candidate)) {
           return candidate;
         }
+        // A requested record that is missing or no longer visible stays
+        // selected so the card can say so; silently opening another ticket
+        // (often a closed one) made people act on the wrong record.
+        if (candidate) return candidate;
 
         return (
           nextTickets.find(
@@ -106,7 +114,9 @@ export function useDataActions(
     setError("");
 
     try {
-      const { me, nextOverview, nextTickets } = await fetchWorkspaceData(token);
+      const { me, nextOverview, nextTickets } = await retryTransient(() =>
+        fetchWorkspaceData(token),
+      );
       storeSessionToken(token);
       setSession({
         token: getAccessToken() ?? token,
@@ -130,9 +140,11 @@ export function useDataActions(
       setError(
         options.silentAuthFailure && invalid
           ? ""
-          : caughtError instanceof Error
-            ? caughtError.message
-            : "Auth failed",
+          : isTransientFailure(caughtError)
+            ? SESSION_RESTORE_DEFERRED
+            : caughtError instanceof Error
+              ? caughtError.message
+              : "Auth failed",
       );
     } finally {
       setBootstrapping(false);

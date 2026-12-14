@@ -201,9 +201,9 @@ test(
       false,
       "No full session before enrollment",
     );
-    await page.getByLabel("Код 2FA", { exact: true }).fill(totp(secret));
+    await page.getByLabel("Код из приложения", { exact: true }).fill(totp(secret));
     await page
-      .getByRole("button", { name: "Подтвердить 2FA", exact: true })
+      .getByRole("button", { name: "Подтвердить вход", exact: true })
       .click();
     await page.waitForFunction(
       () =>

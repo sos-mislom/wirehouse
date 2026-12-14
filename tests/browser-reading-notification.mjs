@@ -129,10 +129,10 @@ test(
     const browser = await chromium.launch();
     t.after(() => browser.close());
     const until = async (condition) => {
-      const deadline = Date.now() + 5000;
+      const deadline = performance.now() + 5000;
       while (!condition()) {
         assert(
-          Date.now() < deadline,
+          performance.now() < deadline,
           "Expected an actual reading HTTP request",
         );
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -151,7 +151,7 @@ test(
         const initial = calls;
         await page.goto(origin);
         await page
-          .getByRole("button", { name: "Передать показания", exact: true })
+          .getByRole("button", { name: "Прикрепить показания", exact: true })
           .waitFor();
         await until(() => calls > initial);
         await page.waitForTimeout(40);
@@ -178,7 +178,7 @@ test(
           mode = "success";
           await page.evaluate(() => window.toggleReading());
           await page
-            .getByRole("button", { name: "Передать показания", exact: true })
+            .getByRole("button", { name: "Прикрепить показания", exact: true })
             .waitFor();
           await until(() => calls > initial + 1);
           await page.waitForTimeout(50);

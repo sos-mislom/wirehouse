@@ -134,7 +134,9 @@ function incidentLabel(key: string) {
     ? `${queues[queue[1]]} · ${queue[2] === "failed" ? "ошибка отправки" : "ожидание больше 10 минут"}`
     : "Системный сигнал";
 }
-export function OperationalMonitoring({ token }: { token: string }) {
+export function OperationalMonitoring({ token, page = false }: { token: string; page?: boolean }) {
+  // As its own page the title is the page heading.
+  const Title = page ? "h2" : "h3";
   const resource = useResource<OperationalSnapshot | null>(
     token,
     "/api/system/observability",
@@ -171,7 +173,7 @@ export function OperationalMonitoring({ token }: { token: string }) {
     <div className="operational-monitoring">
       <header className="operational-monitoring__header">
         <div>
-          <h3>Состояние системы</h3>
+          <Title>Состояние системы</Title>
           {data && (
             <small>
               Обновлено {formatDateTime(data.metrics.capturedAt, "ru")}

@@ -25,7 +25,7 @@
 }
 
 .sidebar-brand strong {
-  font-size: 1rem;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0;
   color: var(--ink);
@@ -34,7 +34,7 @@
 .sidebar-brand span,
 .sidebar-footer small {
   color: var(--ink-soft);
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 
 .sidebar-nav {
@@ -66,7 +66,7 @@
   border-radius: var(--radius-md);
   background: var(--neutral-200);
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 
 .nav-button--active {
@@ -110,7 +110,7 @@
 }
 
 .workspace-header h1 {
-  font-size: 22px;
+  font-size: 28px;
 }
 
 .workspace-toolbar {
@@ -137,7 +137,7 @@
 
 .workspace-kpi span {
   display: block;
-  font-size: 0.72rem;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-soft);
@@ -153,7 +153,7 @@
   display: block;
   margin-top: 4px;
   color: var(--ink-muted);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .section-copy {
@@ -207,14 +207,14 @@
 .mvp-brand strong {
   display: block;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0;
 }
 
 .mvp-brand span {
   color: var(--ink-soft);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .mvp-user {
@@ -227,12 +227,12 @@
 
 .mvp-user strong {
   color: var(--ink);
-  font-size: 0.84rem;
+  font-size: 14px;
 }
 
 .mvp-user small {
   color: var(--ink-soft);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .mvp-main {
@@ -255,7 +255,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--ink-muted);
 }
 
@@ -288,7 +288,7 @@
 .mvp-detail-head h2,
 .mvp-card h3 {
   font-family: var(--display-font);
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -333,7 +333,7 @@
   display: block;
   margin-top: 3px;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 16px;
 }
 
 .action-grid {
@@ -362,13 +362,13 @@
 }
 
 .action-card strong {
-  font-size: 0.9rem;
+  font-size: 14px;
   line-height: 1.25;
 }
 
 .action-card span {
   color: var(--ink-muted);
-  font-size: 0.76rem;
+  font-size: 12px;
 }
 
 .action-card--primary {
@@ -395,6 +395,6 @@
   border: 0;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 0.95rem;
+  font-size: 14px;
   padding: 0;
 }

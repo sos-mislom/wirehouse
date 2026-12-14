@@ -62,6 +62,34 @@ const lifecycle = createPushLifecycle(async (token, target) => {
   };
 });
 
+// The system permission dialog is shown only after the person taps
+// «Включить уведомления» on our explanation, never straight after sign-in.
+export type PushPermissionState = "unknown" | "prompt" | "granted" | "denied";
+let permissionState: PushPermissionState = "unknown";
+const permissionListeners = new Set<() => void>();
+function setPermission(receive: string | undefined) {
+  const next: PushPermissionState =
+    receive === "granted"
+      ? "granted"
+      : receive === "denied"
+        ? "denied"
+        : receive?.startsWith("prompt")
+          ? "prompt"
+          : "unknown";
+  if (next === permissionState) return;
+  permissionState = next;
+  permissionListeners.forEach((listener) => listener());
+}
+export const pushPermission = {
+  subscribe(listener: () => void) {
+    permissionListeners.add(listener);
+    return () => {
+      permissionListeners.delete(listener);
+    };
+  },
+  get: () => permissionState,
+};
+
 let sessionToken: string | undefined;
 let listening: Promise<void> | undefined;
 let registrationChain = Promise.resolve();
@@ -146,17 +174,29 @@ async function registerPush(token: string, mounted: () => boolean) {
   await installPushListeners();
   if (!mounted() || !lifecycle.isCurrent(token)) return;
   const { PushNotifications } = await import("@capacitor/push-notifications");
-  let permission = await PushNotifications.checkPermissions();
+  const permission = await PushNotifications.checkPermissions();
   if (!mounted() || !lifecycle.isCurrent(token)) return;
-  if (permission.receive.startsWith("prompt"))
-    permission = await PushNotifications.requestPermissions();
-  if (!mounted() || !lifecycle.isCurrent(token)) return;
+  setPermission(permission.receive);
   if (permission.receive === "granted") await PushNotifications.register();
+}
+
+/** Called from the explanation card: only now does the system dialog appear. */
+export async function enablePush() {
+  const token = sessionToken;
+  const platform = nativePlatform();
+  if (!token || !platform || !configuredPlatforms.includes(platform)) return;
+  await installPushListeners();
+  const { PushNotifications } = await import("@capacitor/push-notifications");
+  const permission = await PushNotifications.requestPermissions();
+  setPermission(permission.receive);
+  if (permission.receive === "granted" && lifecycle.isCurrent(token))
+    await PushNotifications.register();
 }
 
 // On sign-out the device stops receiving this account's notifications.
 export function disablePush(token: string | undefined) {
   sessionToken = undefined;
+  setPermission(undefined);
   lifecycle.clear();
   const device = deviceToken ?? takeLegacyDevice();
   deviceToken = undefined;

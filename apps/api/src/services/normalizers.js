@@ -123,6 +123,7 @@ export function createNormalizersService({ db } = {}) {
     preferredVisit:record.preferred_visit??null,
     priority: record.priority,
     status: record.status,
+    workState: record.work_state ?? null,
     equipmentId: record.equipment_id ?? null,
     serviceId: record.service_id ?? null,
     leaseId: record.lease_id ?? null,

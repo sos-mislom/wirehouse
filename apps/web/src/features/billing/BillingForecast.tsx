@@ -1,13 +1,35 @@
+import { formatPercent } from "../../shared/format";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { formatBillingMoney } from "./format";
+import { EmptyState } from "../../ui";
 export function BillingForecast() {
   const { overview, locale } = useWorkspace();
+  // Nothing to plan: one message instead of three months of "0 ₽" rows.
+  const empty = overview.finance.series.every(
+    (month) =>
+      !month.details.length &&
+      !month.invoiceAmount &&
+      !month.contractAmount &&
+      !month.billed &&
+      !month.expenses &&
+      !month.collected &&
+      !month.forecast,
+  );
+  if (empty)
+    return (
+      <div className="billing-forecast-view">
+        <EmptyState title="Плана доходов пока нет">
+          На ближайшие три месяца нет действующих договоров со ставкой, выставленных
+          счетов и внесённых расходов. План появится, как только они будут.
+        </EmptyState>
+      </div>
+    );
   return (
     <div className="billing-forecast-view">
       <dl className="billing-summary billing-summary--three">
         <div>
           <dt>Доля операционных расходов</dt>
-          <dd>{overview.finance.opexRatio}%</dd>
+          <dd>{formatPercent(overview.finance.opexRatio, locale)}</dd>
         </div>
         <div>
           <dt>Чистый операционный доход</dt>

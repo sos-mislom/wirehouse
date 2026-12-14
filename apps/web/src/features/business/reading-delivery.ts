@@ -27,3 +27,10 @@ export function matchesReadingDelivery(reading: ReadingSubmission, filter: strin
     ? reading.status === "accepted" && ["pending", "failed", "unconfirmed"].includes(status)
     : status === filter;
 }
+
+/** Tenants see the outcome in their own words; 1С delivery states are internal. */
+export function tenantReadingDeliveryLabel(status: ReadingDeliveryStatus): string | null {
+  if (status === "transferred") return "Учтено в расчёте";
+  if (status === "not_required" || status === "not_accepted") return null;
+  return "Передаётся в расчёт";
+}

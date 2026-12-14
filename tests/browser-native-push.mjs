@@ -48,15 +48,17 @@ test(
       `
     import React,{useState} from 'react';import{createRoot}from'react-dom/client';
     import{usePushNotifications,disablePush}from'../../../apps/web/src/platform/push.ts';
+    import{PushPermissionCard}from'../../../apps/web/src/features/shell/PushPermissionCard.tsx';
+    const undecided=new URLSearchParams(location.search).has('undecided');
     const listeners=new Map(),counts={},state={register:0,check:0,requests:0};
     let retained=new URLSearchParams(location.search).has('retained')?{notification:{id:'retained-1',data:${JSON.stringify(ticket)}}}:null;
     const addListener=async(name,fn)=>{counts[name]=(counts[name]??0)+1;listeners.set(name,fn);if(name==='pushNotificationActionPerformed'&&retained){fn(retained);retained=null;}return{remove:async()=>listeners.delete(name)}};
-    window.fakePush={addListener,checkPermissions:async()=>{state.check++;return{receive:'granted'}},requestPermissions:async()=>{state.requests++;return{receive:'granted'}},register:async()=>{state.register++;listeners.get('registration')?.({value:'native-test-only-token'})}};
+    window.fakePush={addListener,checkPermissions:async()=>{state.check++;return{receive:undecided&&!state.requests?'prompt':'granted'}},requestPermissions:async()=>{state.requests++;return{receive:'granted'}},register:async()=>{state.register++;listeners.get('registration')?.({value:'native-test-only-token'})}};
     window.fakeApp={addListener};
     function Harness(){const[token,setToken]=useState(new URLSearchParams(location.search).get('token')||undefined),[opened,setOpened]=useState([]),[refreshes,setRefreshes]=useState(0);
       usePushNotifications(token,target=>setOpened(old=>[...old,target]),()=>setRefreshes(n=>n+1));
       window.fixture={setToken,opened,refreshes,counts,state,emit:(name,data)=>listeners.get(name)?.(data),logout:()=>{disablePush(token);setToken(undefined)}};
-      return <pre data-testid="state">{JSON.stringify({token,opened,refreshes})}</pre>;
+      return <><PushPermissionCard/><pre data-testid="state">{JSON.stringify({token,opened,refreshes})}</pre></>;
     }createRoot(document.getElementById('root')).render(<React.StrictMode><Harness/></React.StrictMode>);
   `,
     );
@@ -283,6 +285,52 @@ test(
           assert.deepEqual(errors, []);
         } finally {
           await context.close();
+        }
+      },
+    );
+    await t.test(
+      "Undecided permission: an explanation first, the system dialog only on «Включить»",
+      async () => {
+        const { context, page, requests, errors } = await pageFor(
+          origins[1],
+          "?token=worker-a&undecided",
+        );
+        try {
+          await page.waitForFunction(() => fixture.state.check === 1);
+          const enable = page.getByRole("button", {
+            name: "Включить уведомления",
+            exact: true,
+          });
+          await enable.waitFor();
+          // Signing in alone must not raise the system dialog or register.
+          assert.equal(await page.evaluate(() => fixture.state.requests), 0);
+          assert.equal(await page.evaluate(() => fixture.state.register), 0);
+          await enable.click();
+          await page.waitForFunction(() => fixture.state.register === 1);
+          assert.equal(await page.evaluate(() => fixture.state.requests), 1);
+          await enable.waitFor({ state: "detached" });
+          await page.waitForTimeout(100);
+          assert.ok(requests.some((r) => r.path === "/api/push/devices"));
+          assert.deepEqual(errors, []);
+        } finally {
+          await context.close();
+        }
+        // «Не сейчас» hides the card and still asks nothing.
+        const later = await pageFor(origins[1], "?token=worker-a&undecided");
+        try {
+          await later.page
+            .getByRole("button", { name: "Не сейчас", exact: true })
+            .click();
+          await later.page
+            .getByRole("heading", { name: "Уведомления на телефон" })
+            .waitFor({ state: "detached" });
+          assert.equal(
+            await later.page.evaluate(() => fixture.state.requests),
+            0,
+          );
+          assert.deepEqual(later.errors, []);
+        } finally {
+          await later.context.close();
         }
       },
     );

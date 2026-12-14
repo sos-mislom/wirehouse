@@ -35,7 +35,7 @@ export const managerExtraNavGroups = [
     label: "Работы и события",
     screens: ["agenda", "operations", "notifications"],
   },
-  { label: "Управление", screens: ["staff", "import", "profile"] },
+  { label: "Управление", screens: ["staff", "import", "system", "profile"] },
 ] as const satisfies readonly {
   label: string;
   screens: readonly ManagerScreen[];

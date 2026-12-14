@@ -94,6 +94,11 @@ function errorName(error: unknown) {
     : undefined;
 }
 
+// A read that could not reach the server. While the app knows it is offline,
+// the one «Нет связи» notice explains it and this message stays hidden.
+export const READ_OFFLINE_MESSAGE =
+  "Не удалось загрузить данные: нет связи с сервером. Повторите, когда связь появится.";
+
 export function normalizeRequestError(error: unknown, signal?: AbortSignal) {
   if (error instanceof ApiError) return error;
   if (isRequestCancelled(error, signal))
@@ -123,5 +128,35 @@ export async function completeActiveRead(read: () => Promise<void>) {
     await read();
   } catch (error) {
     if (!isRequestCancelled(error)) throw error;
+  }
+}
+
+// Rate limits, timeouts, lost connections and server restarts say nothing
+// about the session itself. Restoring a session retries them instead of
+// sending the person back to the sign-in screen.
+export function isTransientFailure(error: unknown) {
+  const status = (error as { status?: unknown } | null)?.status;
+  return (
+    typeof status === "number" &&
+    (status === 0 || status === 408 || status === 429 || status >= 500)
+  );
+}
+
+export async function retryTransient<T>(
+  run: () => Promise<T>,
+  {
+    delays = [2000, 5000, 10000],
+    stopped = () => false,
+  }: { delays?: number[]; stopped?: () => boolean } = {},
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= delays.length || !isTransientFailure(error) || stopped())
+        throw error;
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+      if (stopped()) throw error;
+    }
   }
 }

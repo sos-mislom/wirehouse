@@ -348,9 +348,11 @@ export function TicketOversightWorkspace() {
             <div>
               <dt>Статус</dt>
               <dd>
-                {t.ticketStatuses[
-                  selected.status as keyof typeof t.ticketStatuses
-                ] ?? selected.status}
+                <span className={`status-pill status-pill--${selected.status}`}>
+                  {t.ticketStatuses[
+                    selected.status as keyof typeof t.ticketStatuses
+                  ] ?? selected.status}
+                </span>
               </dd>
             </div>
             <CustomTicketFields

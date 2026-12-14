@@ -165,7 +165,9 @@ export function useWorkspaceView(state: WorkspaceState) {
     () =>
       ticketFilter === "all"
         ? serviceTickets
-        : serviceTickets.filter((ticket) => ticket.status === ticketFilter),
+        : ticketFilter === "open"
+          ? serviceTickets.filter((ticket) => isOpenTicket(ticket.status))
+          : serviceTickets.filter((ticket) => ticket.status === ticketFilter),
     [serviceTickets, ticketFilter],
   );
   const ticketUnits = useMemo(() => overview?.units ?? [], [overview]);
@@ -587,7 +589,8 @@ export function useWorkspaceView(state: WorkspaceState) {
 
     if (isTenant) {
       if (activeWorkspaceSection === "leases") {
-        return locale === "ru" ? "Договоры и оплаты" : "Leases and payments";
+        // Same word as the menu item the tenant tapped.
+        return locale === "ru" ? "Аренда" : "Lease";
       }
 
       if (activeWorkspaceSection === "service") {
@@ -595,7 +598,7 @@ export function useWorkspaceView(state: WorkspaceState) {
       }
 
       if (activeWorkspaceSection === "chat") {
-        return locale === "ru" ? "Чат с командой" : "Team chat";
+        return locale === "ru" ? "Сообщения по заявкам" : "Ticket messages";
       }
     }
 

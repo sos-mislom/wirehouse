@@ -11,8 +11,7 @@ import type { AccountingWorkspace } from "../../../../../packages/contracts/src/
 import type { TicketRoutingOptions } from "../../../../../packages/contracts/src/ticket-routing";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { ApiError, apiRequest } from "../../api/client";
-import { Button, IconButton, Input, Textarea } from "../../ui";
-import { ActionIcon } from "./ActionIcon";
+import { Button, Input, Textarea } from "../../ui";
 import {
   Feedback,
   downloadDocument,
@@ -26,18 +25,6 @@ import { TicketWorkPhotos } from "./TicketWorkPhotos";
 import { FileTransferProgress, useFileTransfer } from "../../ui/FileTransferProgress";
 import { sessionIdentity } from "../../platform/session-identity";
 import { TicketWorkPayment, workDateTime } from "./TicketWorkPayment";
-const states: Record<string, string> = {
-  registered: "Зарегистрирована",
-  awaiting_approval: "Ожидает согласования стоимости",
-  assigned: "Назначен исполнитель",
-  in_progress: "В работе",
-  paused: "Приостановлена",
-  awaiting_acceptance: "Результат ожидает приемки",
-  accepted: "Результат принят",
-  closed: "Закрыта",
-  rejected: "Отклонена",
-  refused: "Исполнитель отказался — требуется переназначение",
-};
 const actions: Record<string, string> = {
   acknowledge:"Получение подтверждено",
   terms: "Условия изменены",
@@ -47,7 +34,7 @@ const actions: Record<string, string> = {
   start: "Работа начата",
   pause: "Работа приостановлена",
   resume: "Работа продолжена",
-  submit: "Результат передан на приемку",
+  submit: "Результат передан на приёмку",
   accept: "Результат принят",
   return: "Возвращено в работу",
   close: "Заявка закрыта",
@@ -158,8 +145,9 @@ export function useTicketWorkflowModel(ticketId: string) {
         "photo",
         progress,
       ));
-      setRetryPhoto(null);
+      // Keep the preview until the refreshed list shows the stored photo.
       await docs.load();
+      setRetryPhoto(null);
     }, "Фотография прикреплена");
   };
   const worker = resource.data.capabilities.execute,
@@ -180,6 +168,7 @@ export function useTicketWorkflowModel(ticketId: string) {
     terms,
     upload,
     photoTransfer,
+    pendingPhoto: retryPhoto?.scope === uploadScope ? retryPhoto : null,
     retryUpload: () => { if(retryPhoto?.scope===uploadScope)upload(retryPhoto.file,retryPhoto.phase); },
     worker,
     review,
@@ -229,11 +218,35 @@ export function TicketWorkflowView({
     terms,
     upload,
     photoTransfer,
+    pendingPhoto,
     retryUpload,
     worker,
     review,
     refreshWorkspace,
   } = model;
+  const [confirmClose, setConfirmClose] = useState(false);
+  // The server refuses a hand-over while required items are open; say so
+  // before the tap instead of after it.
+  // Same rule as the server's proof(): an image linked as "before" photo of
+  // the current terms version.
+  const beforePhotoMissing = Boolean(
+    w?.requireBeforePhoto &&
+      !docs.loading &&
+      !docs.data.items.some(
+        (doc) =>
+          doc.mimeType?.startsWith("image/") &&
+          doc.links.some(
+            (link) =>
+              link.entityType === "tickets" &&
+              link.entityId === ticketId &&
+              link.phase === "before" &&
+              link.revision === w.termsVersion,
+          ),
+      ),
+  );
+  const checklistLeft = (ticket?.checklistItems ?? []).filter(
+    (item) => item.required && !item.completed,
+  ).length;
   const shows = (value: TicketWorkflowSection) =>
     section === "all" || section === value;
   const awaitingReview = w?.state === "awaiting_acceptance";
@@ -267,18 +280,18 @@ export function TicketWorkflowView({
                 ? "Приостановить работу"
                 : "Отклонить стоимость"}
         </Button>
-        <IconButton
-          label="Отмена"
-          onClick={() => setReasonAction("")}
-        >
-          <ActionIcon name="close" />
-        </IconButton>
+        <Button onClick={() => setReasonAction("")}>Отмена</Button>
       </div>
     </form>
   ) : null;
   return (
     <section className="ticket-workflow">
       <Feedback error={resource.error} notice={resource.notice} />
+      {resource.busy && (
+        <p className="field-hint ticket-workflow__saving" role="status">
+          Сохраняем…
+        </p>
+      )}
       {resource.loading && <div className="ticket-work-skeleton" aria-label="Загрузка условий заявки" role="status"><span /><span /><span /></div>}
       {shows("work") && workDescription}
       {section === "contacts" && !resource.loading && !resource.error && !resource.data.contacts?.length && (
@@ -289,11 +302,11 @@ export function TicketWorkflowView({
           {shows("work") && (
             <>
               <div className="register-heading">
-                {!["registered", "assigned"].includes(w.state) && (
+                {/* The status itself is in the ticket header and path; say only what is next. */}
+                {(awaitingReview && review) || waitingForReviewer ? (
                   <h3>{awaitingReview && review ? "Проверьте результат работы" :
-                    waitingForReviewer ? (w.reviewerName ? `Работу принимает ${w.reviewerName}` : "Работа ожидает проверки ответственным") :
-                    states[w.state]}</h3>
-                )}
+                    w.reviewerName ? `Работу принимает ${w.reviewerName}` : "Работа ожидает проверки ответственным"}</h3>
+                ) : null}
                 {w.paid && (
                   <strong>
                     {w.amount === null
@@ -337,50 +350,52 @@ export function TicketWorkflowView({
               {w.reviewerId && !waitingForReviewer && (
                 <p>Принимающий: {w.reviewerName ?? "Назначен диспетчером"}</p>
               )}
-              <dl className="business-stats ticket-work-summary">
-                <div>
-                  <dt>Работа</dt>
-                  <dd>{w.paid ? "Платная" : "Без оплаты"}</dd>
-                </div>
-                {w.paid && (
-                  <div>
-                    <dt>Согласование</dt>
-                    <dd>
-                      {w.approvedVersion === w.termsVersion
-                        ? "Получено"
-                        : "Требуется"}
-                    </dd>
-                  </div>
-                )}
-                <div>
-                  <dt>Фото до работы</dt>
-                  <dd>
-                    {w.requireBeforePhoto ? "Обязательно" : "Не обязательно"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Фото результата</dt>
-                  <dd>
-                    {w.requireAfterPhoto ? "Обязательно" : "Не обязательно"}
-                  </dd>
-                </div>
-              </dl>
-              {resource.data.execution?.startedAt && (
-                <dl className="business-stats ticket-execution-times">
-                  <div>
-                    <dt>Начало работы</dt>
-                    <dd>{workDateTime(resource.data.execution.startedAt)}</dd>
-                  </div>
-                  <div>
-                    <dt>Завершение</dt>
-                    <dd>
-                      {resource.data.execution.completedAt
-                        ? workDateTime(resource.data.execution.completedAt)
-                        : "Работа продолжается"}
-                    </dd>
-                  </div>
-                </dl>
-              )}
+              {/* One row of facts, only what differs from the usual (unpaid work,
+                  optional photos) plus when the work started and finished. */}
+              {(() => {
+                const photos = user.role !== "tenant" && (w.requireBeforePhoto || w.requireAfterPhoto);
+                const execution = resource.data.execution;
+                if (!w.paid && !photos && !execution?.startedAt) return null;
+                return (
+                  <dl className="business-stats ticket-work-summary">
+                    {w.paid && (
+                      <div>
+                        <dt>Платная работа</dt>
+                        <dd>
+                          {w.approvedVersion === w.termsVersion
+                            ? "Согласована"
+                            : "Нужно согласование"}
+                        </dd>
+                      </div>
+                    )}
+                    {/* Photo requirements instruct the executor, not the tenant. */}
+                    {photos && (
+                      <div>
+                        <dt>Обязательные фото</dt>
+                        <dd>
+                          {w.requireBeforePhoto && w.requireAfterPhoto
+                            ? "До и после работ"
+                            : w.requireBeforePhoto
+                              ? "До работ"
+                              : "После работ"}
+                        </dd>
+                      </div>
+                    )}
+                    {execution?.startedAt && (
+                      <div>
+                        <dt>Начало работы</dt>
+                        <dd>{workDateTime(execution.startedAt)}</dd>
+                      </div>
+                    )}
+                    {execution?.completedAt && (
+                      <div>
+                        <dt>Завершение</dt>
+                        <dd>{workDateTime(execution.completedAt)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                );
+              })()}
               <div className="mvp-actions ticket-execute-actions">
                 {w.state === "awaiting_approval" &&
                   resource.data.capabilities.approve && (
@@ -396,18 +411,20 @@ export function TicketWorkflowView({
                           ? "Стоимость доступна согласующему"
                           : money(w.amount)}
                       </Button>
-                      <IconButton
-                        label="Отклонить стоимость"
+                      <Button
+                        aria-label="Отклонить стоимость"
                         onClick={() => setReasonAction("decline")}
                       >
-                        <ActionIcon name="close" />
-                      </IconButton>
+                        Отклонить
+                      </Button>
                     </>
                   )}
                 {["registered", "assigned"].includes(w.state) && worker && (
                   <Button
                     variant="primary"
                     busy={resource.busy}
+                    disabled={beforePhotoMissing}
+                    aria-describedby={beforePhotoMissing ? `${ticketId}-before-photo` : undefined}
                     onClick={() => execute("start")}
                   >
                     Начать работу
@@ -418,29 +435,32 @@ export function TicketWorkflowView({
                 ) &&
                   worker &&
                   ticket?.assignedTo === user.id && (
-                    <IconButton
-                      label="Отказаться от задания"
-                      busy={resource.busy}
+                    <Button
+                      aria-label="Отказаться от задания"
+                      disabled={resource.busy}
                       onClick={() => setReasonAction("refuse")}
                     >
-                      <ActionIcon name="close" />
-                    </IconButton>
+                      Отказаться
+                    </Button>
                   )}
                 {w.state === "in_progress" && worker && (
                   <>
                     <Button
                       variant="primary"
                       busy={resource.busy}
+                      disabled={checklistLeft > 0}
+                      aria-describedby={checklistLeft > 0 ? `${ticketId}-checklist-left` : undefined}
                       onClick={() => execute("submit")}
                     >
-                      Передать на приемку
+                      Передать на приёмку
                     </Button>
-                    <IconButton
-                      label="Приостановить"
+                    {/* Kept apart from the main action; asks for a reason first. */}
+                    <Button
+                      className="ticket-pause-action"
                       onClick={() => setReasonAction("pause")}
                     >
-                      <ActionIcon name="pause" />
-                    </IconButton>
+                      Пауза
+                    </Button>
                   </>
                 )}
                 {w.state === "paused" && worker && (
@@ -452,19 +472,52 @@ export function TicketWorkflowView({
                     Продолжить работу
                   </Button>
                 )}
-                {w.state === "accepted" && worker && (
+                {w.state === "accepted" && worker && !confirmClose && (
                   <Button
                     variant="primary"
                     busy={resource.busy}
-                    onClick={() => execute("close")}
+                    onClick={() => setConfirmClose(true)}
                   >
                     Закрыть заявку
                   </Button>
                 )}
+                {w.state === "accepted" && worker && confirmClose && (
+                  <div className="ticket-close-confirm" role="group" aria-label="Подтверждение закрытия">
+                    <p>Закрыть заявку? После закрытия изменить её будет нельзя.</p>
+                    <div className="mvp-actions">
+                      <Button
+                        variant="primary"
+                        busy={resource.busy}
+                        onClick={async () => {
+                          await execute("close");
+                          setConfirmClose(false);
+                        }}
+                      >
+                        Да, закрыть
+                      </Button>
+                      <Button
+                        disabled={resource.busy}
+                        onClick={() => setConfirmClose(false)}
+                      >
+                        Не закрывать
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
+              {["registered", "assigned"].includes(w.state) && worker && beforePhotoMissing && (
+                <p className="field-hint" id={`${ticketId}-before-photo`}>
+                  Сначала прикрепите фото до работ во вкладке «Фото».
+                </p>
+              )}
+              {w.state === "in_progress" && worker && checklistLeft > 0 && (
+                <p className="field-hint" id={`${ticketId}-checklist-left`}>
+                  Осталось отметить обязательных пунктов чек-листа: {checklistLeft}.
+                </p>
+              )}
               {w.state === "awaiting_approval" && !w.accountId && (
                 <p className="field-hint">
-                  Управляющему нужно выбрать ЛС в условиях работы.
+                  Управляющему нужно выбрать лицевой счёт в условиях работы.
                 </p>
               )}
               {reasonAction !== "return" && reasonForm}
@@ -484,12 +537,24 @@ export function TicketWorkflowView({
                 canUpload={worker}
                 busy={resource.busy}
                 onUpload={upload}
+                // Progress sits in the block the photo is going to, with a
+                // preview, instead of "no photos yet" until the server answers.
+                pending={
+                  pendingPhoto && (photoTransfer.state || resource.busy)
+                    ? {
+                        phase: pendingPhoto.phase,
+                        file: pendingPhoto.file,
+                        progress: photoTransfer.state
+                          ? <FileTransferProgress state={photoTransfer.state} onRetry={retryUpload} />
+                          : <span className="field-hint">Сохраняем фото…</span>,
+                      }
+                    : null
+                }
                 onDownload={(document) =>
                   void downloadDocument(token, document.id, document.name).catch(error =>
                     resource.setError(error instanceof Error ? error.message : "Не удалось открыть фотографию"))
                 }
               />
-              <FileTransferProgress state={photoTransfer.state} onRetry={retryUpload} />
             </>
           )}
           {shows("conditions") && (

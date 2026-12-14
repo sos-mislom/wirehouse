@@ -1,3 +1,4 @@
+import { TicketStatus } from "../tickets/TicketStatus";
 import { ActionIcon } from "../business/ActionIcon";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { ResponsiveTable } from "../../ResponsiveTable";
@@ -305,11 +306,7 @@ export function ManagerUnitDetail() {
                         }
                       </td>
                       <td>
-                        {
-                          t.ticketStatuses[
-                            ticket.status as keyof typeof t.ticketStatuses
-                          ]
-                        }
+                        <TicketStatus ticket={ticket} locale={locale} />
                       </td>
                       <td>{formatDate(ticket.updatedAt, locale)}</td>
                     </tr>

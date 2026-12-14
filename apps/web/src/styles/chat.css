@@ -100,14 +100,14 @@
   gap: 8px;
   flex-wrap: wrap;
   color: var(--chat-meta);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
 .mvp-chat-body .mvp-chat-message > p {
   margin: 0;
   color: var(--chat-text);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
 }

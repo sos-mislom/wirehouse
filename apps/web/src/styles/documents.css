@@ -33,7 +33,7 @@
 .document-panel-head h3 {
   margin-top: 8px;
   font-family: var(--display-font);
-  font-size: 1.35rem;
+  font-size: 20px;
 }
 
 .document-panel-head p,
@@ -86,13 +86,13 @@
   background: var(--primary-500);
   color: var(--surface);
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: 14px;
 }
 
 .file-picker-control .file-picker-name {
   min-width: 0;
   color: var(--ink-muted);
-  font-size: 0.84rem;
+  font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -190,9 +190,7 @@
 
 .import-mode span {
   color: var(--ink-muted);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
 
 .import-diff-list {
@@ -213,12 +211,12 @@
 .import-diff-row span,
 .import-diff-list small {
   color: var(--ink-muted);
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 
 .import-diff-row strong {
   color: var(--ink);
-  font-size: 0.82rem;
+  font-size: 12px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -272,14 +270,14 @@
 
 .login-brand strong {
   display: block;
-  font-size: 1rem;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0;
 }
 
 .login-brand span {
   color: var(--ink-muted);
-  font-size: 0.82rem;
+  font-size: 14px;
 }
 
 .login-title {
@@ -291,7 +289,7 @@
 .login-title p {
   color: var(--ink-soft);
   line-height: 1.5;
-  font-size: 0.95rem;
+  font-size: 14px;
 }
 
 .auth-tabs--mvp {

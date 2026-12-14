@@ -1,3 +1,4 @@
+import { FinanceAccessNotice } from "../leases/FinanceAccessNotice";
 import { localDay } from "../../shared/calendar";
 import { useEffect, useId, useState } from "react";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions";
@@ -12,9 +13,8 @@ import { useWorkspace } from "../../app/WorkspaceContext";
 import {
   formatDate,
   formatDateTime,
-  reconciliationLabel,
-} from "../../shared/format";
-import { Badge, Button, IconButton, Input, Select } from "../../ui";
+  reconciliationLabel, formatPercent } from "../../shared/format";
+import { Badge, Button, IconButton, Input, PageAction, Select } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { WorkspaceHeaderActions } from "../../ui/WorkspaceHeaderActions";
 import { SidePanel } from "../../ui/SidePanel";
@@ -192,26 +192,27 @@ export function ManagerBilling() {
       <div className="mvp-page-header">
         <h2>{managerUi.titles.billing}</h2>
         <WorkspaceHeaderActions>
-          <IconButton
+          <PageAction
             label={
               locale === "ru"
                 ? "Скачать сверку XLSX"
                 : "Download reconciliation XLSX"
             }
+            variant="secondary"
             onClick={() => void downloadBillingReconciliation()}
-          >
-            <ActionIcon name="download" />
-          </IconButton>
-          <IconButton
+            icon={<ActionIcon name="download" />}
+          />
+          <PageAction
             label={
               locale === "ru" ? "Скачать реестр XLSX" : "Download ledger XLSX"
             }
+            variant="secondary"
             onClick={() => void downloadExport("billing-ledger")}
-          >
-            <ActionIcon name="document" />
-          </IconButton>
+            icon={<ActionIcon name="document" />}
+          />
         </WorkspaceHeaderActions>
       </div>
+      <FinanceAccessNotice />
       <WorkspaceTabs
         idPrefix="billing-views"
         label="Разделы платежей"
@@ -235,7 +236,7 @@ export function ManagerBilling() {
               <dl className="billing-summary">
                 <div>
                   <dt>Собираемость</dt>
-                  <dd>{billingReconciliation.summary.collectionRate}%</dd>
+                  <dd>{formatPercent(billingReconciliation.summary.collectionRate, locale)}</dd>
                 </div>
                 <div>
                   <dt>Остаток</dt>
@@ -546,7 +547,7 @@ export function ManagerBilling() {
                   </Select>
                 </label>
               }
-              empty="Счетов пока нет."
+              empty="Счетов пока нет. Они появятся после первого начисления по договору или после обмена с учётной системой."
             />
           </>
         )}

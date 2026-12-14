@@ -59,6 +59,16 @@
   --info-soft:     #eaf2fc;
   --info-line:     #b3c6f7;
 
+  /* Status colours: one meaning per colour on every screen.
+     new — blue; accepted/in work — graphite; waiting for someone — amber;
+     done — green; closed/cancelled — grey; overdue — red. */
+  --status-new:    var(--link-hover);
+  --status-work:   var(--neutral-800);
+  --status-wait:   var(--warning-ink);
+  --status-done:   var(--line-600);
+  --status-closed: var(--neutral-600);
+  --status-late:   var(--danger-ink);
+
   /* Typography */
   --font-sans: "Onest Variable", "Onest", -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, sans-serif;

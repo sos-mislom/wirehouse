@@ -15,7 +15,7 @@ const fields: Record<string, string> = {
   version: "Версия", issuedOn: "Дата документа", originalFileName: "Имя файла", fileName: "Имя файла", propertyName: "Объект", unitNumber: "Помещение", tenantName: "Контрагент", assignedToName: "Исполнитель", teamName: "Служба",
 };
 const terms: Record<string, string> = {
-  admin: "Администратор", manager: "Управляющий", worker: "Исполнитель", tenant: "Арендатор", owner: "Собственник", active: "Действует", closed: "Закрыто", pending: "В очереди", applied: "Обработано", failed: "Ошибка",
+  admin: "Администратор", manager: "Менеджер", worker: "Исполнитель", tenant: "Арендатор", owner: "Собственник", active: "Действует", closed: "Закрыто", pending: "В очереди", applied: "Обработано", failed: "Ошибка",
   registered: "Зарегистрирована", assigned: "Исполнитель назначен", awaiting_approval: "Ожидает согласования", in_progress: "В работе", paused: "Приостановлена", awaiting_acceptance: "Ожидает приёмки", accepted: "Принято", rejected: "Отклонено",
   draft: "Черновик", submitted: "На согласовании", approved: "Утверждено", acted: "Акт выпущен", internal: "Только сотрудники", client: "Сотрудники и арендатор", electricity: "Электроэнергия", water: "Вода", heating: "Тепло",
   individual: "Индивидуальный", common: "Общий", low: "Низкий", medium: "Обычный", high: "Высокий", urgent: "Срочный", phone: "Телефон", email: "Почта", messenger: "Мессенджер", in_person: "Личное обращение", web: "Сайт", mobile: "Приложение",

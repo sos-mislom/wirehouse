@@ -1,4 +1,4 @@
-import { Disclosure } from "./ui/Disclosure";
+import { SidePanel } from "./ui/SidePanel";
 import { useLiveQuery } from "./realtime/RealtimeContext";
 import {
   useState,
@@ -82,6 +82,9 @@ export function Agenda({
   );
   const [failure, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [renewalId, setRenewalId] = useState<string | null>(null);
+  // Long overdue lists start folded; a few stay open.
+  const [overdueOpen, setShowOverdue] = useState<boolean | null>(null);
   const query = new URLSearchParams({
     days,
     ...(property ? { propertyId: property } : {}),
@@ -118,8 +121,11 @@ export function Agenda({
   }
   const rows =
     data?.items.filter((item) => kind === "all" || item.kind === kind) ?? [];
+  // Overdue obligations form one group on top; the rest go by day.
+  const overdue = rows.filter((item) => item.overdue);
+  const showOverdue = overdueOpen ?? overdue.length <= 3;
   const groups = new Map<string, AgendaItemDto[]>();
-  for (const item of rows)
+  for (const item of rows.filter((row) => !row.overdue))
     groups.set(item.date, [...(groups.get(item.date) ?? []), item]);
   const open = (item: AgendaItemDto) => {
     if (item.kind === "ticket") onTicket(item.entityId);
@@ -130,6 +136,48 @@ export function Agenda({
       if (target) onOperations(target);
     }
   };
+  const renewalItem = rows.find((item) => item.id === renewalId && item.renewal);
+  const row = (item: AgendaItemDto) => (
+    <li className="agenda-item" key={item.id} data-overdue={item.overdue || undefined}>
+      <span className="agenda-item__when">
+        <Badge tone={item.overdue ? "danger" : item.daysLeft === 0 ? "warning" : "neutral"}>
+          {item.overdue
+            ? `Просрочено на ${Math.abs(item.daysLeft)} дн.`
+            : item.daysLeft === 0
+              ? "Сегодня"
+              : `Через ${item.daysLeft} дн.`}
+        </Badge>
+      </span>
+      <div className="agenda-item__body">
+        <h4>{item.title}</h4>
+        <p>
+          <span className="agenda-kind">{kindLabels[item.kind]}</span>
+          {" · "}
+          {item.propertyName}
+          {item.unitNumber ? ` · помещение ${item.unitNumber}` : ""}
+          {item.tenantName ? ` · ${item.tenantName}` : ""}
+          {item.overdue ? ` · срок ${formatDate(item.date)}` : ""}
+        </p>
+      </div>
+      {item.amount !== null && (
+        <strong className="agenda-item__amount">
+          {new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB" }).format(item.amount)}
+        </strong>
+      )}
+      <div className="agenda-item__actions">
+        {item.renewal && (
+          <Button variant="secondary" onClick={() => setRenewalId(item.id)}>
+            Продление: {renewalLabels[item.renewal.status]}
+          </Button>
+        )}
+        {/* Stretched over the row: the whole line opens the record. */}
+        <Button variant="text" className="agenda-item__open" onClick={() => open(item)}>
+          Открыть{" "}
+          {item.kind === "lease" ? "договор" : item.kind === "ticket" ? "заявку" : "раздел"}
+        </Button>
+      </div>
+    </li>
+  );
   return (
     <section className="mvp-page agenda-page">
       <PageHeader
@@ -216,74 +264,43 @@ export function Agenda({
           </EmptyState>
         </Card>
       )}
+      {overdue.length > 0 && (
+        <section className="agenda-day agenda-day--overdue" aria-label={`Просрочено: ${overdue.length}`}>
+          <h3>
+            <button
+              type="button"
+              className="agenda-day__toggle"
+              aria-expanded={showOverdue}
+              onClick={() => setShowOverdue((value) => !value)}
+            >
+              Просрочено <span>{overdue.length}</span>
+            </button>
+          </h3>
+          {showOverdue && <ul className="agenda-items">{overdue.map(row)}</ul>}
+        </section>
+      )}
       {[...groups].map(([date, items]) => (
-        <section
-          className="agenda-day"
-          key={date}
-          aria-label={formatDate(date)}
-        >
+        <section className="agenda-day" key={date} aria-label={formatDate(date)}>
           <h3>{formatDate(date)}</h3>
-          <div className="agenda-items">
-            {items.map((item) => (
-              <Card className="agenda-item" key={item.id}>
-                <div className="agenda-item-heading">
-                  <Badge
-                    tone={
-                      item.overdue
-                        ? "danger"
-                        : item.daysLeft === 0
-                          ? "warning"
-                          : "neutral"
-                    }
-                  >
-                    {item.overdue
-                      ? `Просрочено на ${Math.abs(item.daysLeft)} дн.`
-                      : item.daysLeft === 0
-                        ? "Сегодня"
-                        : `Через ${item.daysLeft} дн.`}
-                  </Badge>
-                  <span className="agenda-kind">{kindLabels[item.kind]}</span>
-                </div>
-                <h4>{item.title}</h4>
-                <p>
-                  {item.propertyName}
-                  {item.unitNumber ? ` · помещение ${item.unitNumber}` : ""}
-                </p>
-                {item.tenantName && <p>{item.tenantName}</p>}
-                {item.amount !== null && (
-                  <strong>
-                    {new Intl.NumberFormat("ru-RU", {
-                      style: "currency",
-                      currency: "RUB",
-                    }).format(item.amount)}{" "}
-                    к оплате
-                  </strong>
-                )}
-                <div className="ui-actions">
-                  <Button variant="text" onClick={() => open(item)}>
-                    Открыть{" "}
-                    {item.kind === "lease"
-                      ? "договор"
-                      : item.kind === "ticket"
-                        ? "заявку"
-                        : "раздел"}
-                  </Button>
-                </div>
-                {item.renewal && (
-                  <RenewalEditor
-                    token={token}
-                    leaseId={item.entityId}
-                    value={item.renewal}
-                    onSaved={() => {
-                      void resource.load().catch(() => {});
-                    }}
-                  />
-                )}
-              </Card>
-            ))}
-          </div>
+          <ul className="agenda-items">{items.map(row)}</ul>
         </section>
       ))}
+      {renewalItem?.renewal && (
+        <SidePanel
+          title={`Продление: ${renewalItem.tenantName ?? renewalItem.title}`}
+          description={renewalItem.title}
+          onClose={() => setRenewalId(null)}
+        >
+          <RenewalEditor
+            token={token}
+            leaseId={renewalItem.entityId}
+            value={renewalItem.renewal}
+            onSaved={() => {
+              void resource.load().catch(() => {});
+            }}
+          />
+        </SidePanel>
+      )}
     </section>
   );
 }
@@ -326,10 +343,8 @@ function RenewalEditor({
     }
   }
   return (
-    <Disclosure
-      title={<> Продление: {renewalLabels[value.status]} </>}
-      className="renewal-editor"
-    >
+    <div className="renewal-editor">
+      <p className="renewal-editor__current">Сейчас: {renewalLabels[value.status]}</p>
       <form onSubmit={save}>
         <Field label="Следующий шаг">
           {(props) => (
@@ -384,6 +399,6 @@ function RenewalEditor({
           </small>
         )}
       </form>
-    </Disclosure>
+    </div>
   );
 }

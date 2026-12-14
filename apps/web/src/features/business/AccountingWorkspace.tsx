@@ -287,6 +287,9 @@ export function AccountingWorkspace({
       {view === "accounts" && (
         <Register
           title="Лицевые счета"
+          empty={user.role === "tenant"
+            ? "Лицевые счета появятся, когда договор подключат к расчётам. Если договор уже действует, напишите в чат управляющей компании."
+            : "Лицевых счетов пока нет. Они появляются после обмена с учётной системой."}
           groupBy={groupedAccounts.some(account => account.unitNumber || account.propertyName)
             ? (a) => ({ key: a.unitId ?? a.leaseId, label: accountLocation(a) })
             : undefined}
@@ -319,28 +322,42 @@ export function AccountingWorkspace({
           columns={[
             {
               key: "number",
-              label: "ЛС",
+              label: "Лицевой счёт",
               render: (a) => <strong>{a.number}</strong>,
             },
             {
               key: "balance",
-              label: "Остаток по ЛС",
+              label: user.role === "tenant" ? "К оплате" : "Остаток",
               align: "end",
               render: (a) => {
                 const statement = latestStatements.get(a.id);
+                // closing = opening + charged − paid: above zero is a debt,
+                // below zero an overpayment. Say which, not just the number.
                 return statement ? (
                   <div className="account-context-label">
-                    <strong>{formatBillingMoney(statement.closing, locale)}</strong>
+                    <strong>
+                      {statement.closing > 0.005
+                        ? formatBillingMoney(statement.closing, locale)
+                        : statement.closing < -0.005
+                          ? `Переплата ${formatBillingMoney(-statement.closing, locale)}`
+                          : "Долга нет"}
+                    </strong>
                     <small>{statementMonth(statement.period)}</small>
                   </div>
                 ) : "Выписки пока нет";
               },
             },
-            {
-              key: "source",
-              label: "Источник учёта",
-              render: (a) => sourceName(a.sourceId),
-            },
+            // Which accounting base issued the account matters to staff only.
+            ...(user.role === "tenant"
+              ? []
+              : [
+                  {
+                    key: "source",
+                    label: "Учётная система",
+                    render: (a: (typeof groupedAccounts)[number]) =>
+                      sourceName(a.sourceId),
+                  },
+                ]),
             {
               key: "lease",
               label: "Договор",
@@ -358,7 +375,7 @@ export function AccountingWorkspace({
             },
             {
               key: "period",
-              label: "Период ЛС",
+              label: "Срок действия",
               render: (a) =>
                 `${date(a.validFrom)} — ${a.validTo ? date(a.validTo) : "бессрочно"}`,
               optional: true,
@@ -415,7 +432,8 @@ export function AccountingWorkspace({
               key: "active",
               label: "Состояние",
               render: (source) => (
-                <Badge tone={source.active ? "success" : "neutral"}>
+                // "Включён" is a setting, not health: green is kept for a live exchange.
+                <Badge tone="neutral">
                   {source.active ? "Включён" : "Отключён"}
                 </Badge>
               ),
@@ -423,49 +441,52 @@ export function AccountingWorkspace({
             {
               key: "connection",
               label: "Обмен с 1С",
-              render: (source) => (
-                <>
-                  <Badge
-                    tone={
-                      source.lastError
-                        ? "danger"
-                        : source.lastSuccessfulAt
-                          ? "success"
-                          : "neutral"
-                    }
-                  >
-                    {source.lastError
-                      ? "Ошибка обмена"
-                      : source.lastSuccessfulAt
-                        ? "Обмен выполнен"
-                        : "Нет подтверждения"}
-                  </Badge>
-                  {source.lastSeenAt && (
-                    <small>
-                      {new Date(source.lastSeenAt).toLocaleString("ru-RU")}
-                    </small>
-                  )}
-                </>
-              ),
+              render: (source) => {
+                // 1С calls in about once a minute while its schedule runs.
+                // Silence for longer than 15 minutes means no live exchange,
+                // whatever the last successful result was.
+                const silent =
+                  source.active &&
+                  (!source.lastSeenAt ||
+                    Date.now() - Date.parse(source.lastSeenAt) > 15 * 60_000);
+                const [tone, text] = source.lastError
+                  ? (["danger", "Ошибка обмена"] as const)
+                  : silent
+                    ? (["warning", source.lastSeenAt
+                        ? `Нет связи с ${new Date(source.lastSeenAt).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}`
+                        : "1С ещё не подключалась"] as const)
+                    : source.lastSuccessfulAt
+                      ? (["success", "Обмен выполнен"] as const)
+                      : (["neutral", "Нет подтверждения"] as const);
+                return (
+                  <>
+                    <Badge tone={tone}>{text}</Badge>
+                    {source.lastSeenAt && (
+                      <small>
+                        {silent ? "Последний сеанс " : ""}
+                        {new Date(source.lastSeenAt).toLocaleString("ru-RU")}
+                      </small>
+                    )}
+                  </>
+                );
+              },
             },
             {
               key: "actions",
               label: "Действия",
               render: (source) => (
                 <div className="mvp-actions">
-                  <IconButton
-                    label={
+                  <Button
+                    aria-label={
                       source.active ? "Отключить источник" : "Включить источник"
                     }
                     busy={busy}
                     onClick={() => toggleSource(source)}
                   >
                     <ActionIcon name="power" />
-                  </IconButton>
-                  <IconButton
-                    label={
-                      source.tokenConfigured ? "Заменить ключ" : "Создать ключ"
-                    }
+                    {source.active ? "Отключить" : "Включить"}
+                  </Button>
+                  <Button
                     disabled={busy}
                     onClick={() => {
                       setKeySource(source.id);
@@ -474,7 +495,8 @@ export function AccountingWorkspace({
                     }}
                   >
                     <ActionIcon name="key" />
-                  </IconButton>
+                    {source.tokenConfigured ? "Заменить ключ" : "Создать ключ"}
+                  </Button>
                 </div>
               ),
             },
@@ -661,7 +683,7 @@ export function AccountingWorkspace({
                     optional: true,
                   },
                 ]}
-                empty="Источник ещё не передал начисления по этому ЛС."
+                empty="Начислений по этому лицевому счёту пока нет."
               />
               {data.statements
                 .filter(

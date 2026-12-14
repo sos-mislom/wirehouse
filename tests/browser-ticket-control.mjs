@@ -267,26 +267,22 @@ test(
     });
     await page.goto(origin + "/?role=tenant");
     await page.setViewportSize({ width: 390, height: 960 });
+    // Tenant form: one text (title is its first sentence), default kind
+    // «Не знаю / другое», visit window picked in 24-hour time.
+    assert.equal(
+      await page.getByLabel("Что за проблема", { exact: true }).locator("option:checked").innerText(),
+      "Не знаю / другое",
+    );
+    assert.equal(await page.getByLabel("Тема", { exact: true }).count(), 0);
+    assert.equal(await page.getByLabel("Комментарий при создании", { exact: true }).count(), 0);
     await page
-      .getByLabel("Тип обращения", { exact: true })
-      .selectOption({ label: "Другое" });
-    await page
-      .getByLabel("Тема", { exact: true })
-      .fill("Проверить освещение коридора");
-    await page
-      .getByLabel("Описание", { exact: true })
-      .fill("Не горит свет у входа в помещение");
-    await page
-      .getByLabel("Комментарий при создании", { exact: true })
-      .fill("Вход со стороны двора открыт");
-    await page
-      .locator('input[type="datetime-local"]')
-      .nth(0)
-      .fill("2026-12-01T10:00");
-    await page
-      .locator('input[type="datetime-local"]')
-      .nth(1)
-      .fill("2026-12-01T12:00");
+      .getByLabel("Что случилось?", { exact: true })
+      .fill("Проверить освещение коридора. Не горит свет у входа в помещение");
+    await page.getByRole("button", { name: "Указать удобное время визита", exact: true }).click();
+    const visitDay = page.getByLabel("День визита", { exact: true });
+    await visitDay.selectOption({ index: 2 });
+    await page.getByLabel("Визит с", { exact: true }).selectOption("10:00");
+    await page.getByLabel("Визит до", { exact: true }).selectOption("12:00");
     await page
       .locator('input[type="file"][multiple]')
       .setInputFiles({
@@ -317,11 +313,8 @@ test(
     assert.equal(created.created_by, tenant.id);
     assert.equal(created.lease_id, f.lease.id);
     assert.ok(created.preferred_visit.from);
-    assert.equal(
-      state.ticket_comments.find((row) => row.ticket_id === created.id)
-        .audience,
-      "client",
-    );
+    assert.equal(new Date(created.preferred_visit.to) - new Date(created.preferred_visit.from), 2 * 3600 * 1000);
+    assert.equal(created.description, "Проверить освещение коридора. Не горит свет у входа в помещение");
     assert.equal(
       state.document_links.filter(
         (row) => row.entityId === created.id && row.phase === "general",

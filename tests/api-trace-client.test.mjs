@@ -170,6 +170,22 @@ test("User-facing API errors include the immutable server reference; forged meta
       /^[a-f0-9]{32}$/.test(error.traceId) &&
       !error.message.includes("private transport"),
   );
+  // A read that did not load says so (the offline notice covers it); an
+  // action that was not saved keeps the plain «could not reach» wording.
+  await assert.rejects(
+    client.apiRequest("/api/properties", { token: auth.token }),
+    (error) => error.message.startsWith("Не удалось загрузить данные"),
+  );
+  await assert.rejects(
+    client.apiRequest("/api/properties", {
+      token: auth.token,
+      method: "POST",
+      body: { name: "fixture" },
+    }),
+    (error) =>
+      error.code === "NETWORK_ERROR" &&
+      error.message.startsWith("Не удалось связаться с сервером"),
+  );
   globalThis.fetch = async () => {
     throw new DOMException("cancelled fixture", "AbortError");
   };

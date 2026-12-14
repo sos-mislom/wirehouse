@@ -5,7 +5,7 @@
 .bot-link-panel .tenant-channel small{font-size:12px;line-height:1.3;font-weight:400;color:var(--soft-ink)}
 .bot-link-panel .bot-link-result{justify-items:start}
 .bot-link-panel .bot-link-result p{margin:0}
-@media(max-width:360px){.bot-link-panel .tenant-channel{padding:12px 8px;gap:6px;font-size:14px}.bot-link-panel .tenant-channel>svg{width:20px;height:20px}.bot-link-panel .tenant-channel small{font-size:11px}}
+@media(max-width:360px){.bot-link-panel .tenant-channel{padding:12px 8px;gap:6px;font-size:14px}.bot-link-panel .tenant-channel>svg{width:20px;height:20px}.bot-link-panel .tenant-channel small{font-size:12px}}
 .bot-link-panel--compact {
   --messenger-telegram: #229ed9;
   --messenger-telegram-hover: #1688bd;

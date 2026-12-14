@@ -115,7 +115,7 @@ test(
     await step("new", "in_progress", {}, 2, "В работе");
     await step("in_progress", "paused", {}, 2, "Приостановлена");
     await step("completed", "awaiting_acceptance", {}, 3, "На приёмке");
-    await step("completed", "accepted", {}, 3, "Результат принят");
+    await step("completed", "accepted", {}, 3, "Выполнена");
     await step("closed", "closed", {}, 4, "Закрыта");
     await step(
       "new",

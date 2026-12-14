@@ -32,7 +32,7 @@
 }
 .operational-monitoring dt {
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 20px;
 }
 .operational-monitoring dd {

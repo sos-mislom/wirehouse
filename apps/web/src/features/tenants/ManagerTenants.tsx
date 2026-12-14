@@ -1,5 +1,6 @@
+import { FinanceAccessNotice } from "../leases/FinanceAccessNotice";
 import { ActionIcon } from "../business/ActionIcon";
-import { IconButton } from "../../ui";
+import { IconButton, PageAction } from "../../ui";
 import { useWorkspace } from "../../app/WorkspaceContext";
 import { riskLevelOptions } from "../../projectData";
 import { ResponsiveTable } from "../../ResponsiveTable";
@@ -51,25 +52,24 @@ export function ManagerTenants() {
           </p>
         </div>
         <WorkspaceHeaderActions>
-          <IconButton
+          <PageAction
             label={managerUi.import}
+            variant="secondary"
             onClick={() => setManagerScreen("import")}
             type="button"
-          >
-            <ActionIcon name="upload" />
-          </IconButton>
-          <IconButton
+            icon={<ActionIcon name="upload" />}
+          />
+          <PageAction
             label="Добавить арендатора"
             variant="primary"
             onClick={() => {
-              cancelAdminEdit("tenant");
-              setAdminPanel("tenant");
-              setManagerScreen("tenant-add");
+            cancelAdminEdit("tenant");
+            setAdminPanel("tenant");
+            setManagerScreen("tenant-add");
             }}
             type="button"
-          >
-            <ActionIcon name="plus" />
-          </IconButton>
+            icon={<ActionIcon name="plus" />}
+          />
         </WorkspaceHeaderActions>
       </div>
       <FilterBar>
@@ -113,6 +113,7 @@ export function ManagerTenants() {
           </Select>
         </label>
       </FilterBar>
+      <FinanceAccessNotice propertyId={selectedPropertyId} />
       <IndexedSearchNotice search={tenantIndexedSearch}/>
 
       <article className="mvp-card">

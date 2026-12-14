@@ -42,6 +42,22 @@ export const formatCompactMoney = (value: number, locale: Locale) =>
     maximumFractionDigits: 1,
   }).format(value);
 
+/** "53,6 %" in Russian, "53.6%" in English: one rule for every share. */
+export const formatPercent = (value: number | null | undefined, locale: Locale) =>
+  value == null || !Number.isFinite(Number(value))
+    ? "—"
+    : `${new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US", { maximumFractionDigits: 1 }).format(Number(value))}${locale === "ru" ? "\u00a0%" : "%"}`;
+
+/** Russian numbers read as "+7 912 345-67-89"; anything else stays as stored. */
+export const formatPhone = (value: string | null | undefined) => {
+  if (!value) return "—";
+  const digits = value.replace(/\D/g, "");
+  const ru = digits.length === 11 && /^[78]/.test(digits) ? digits.slice(1) : digits.length === 10 && digits.startsWith("9") ? digits : "";
+  return ru
+    ? `+7 ${ru.slice(0, 3)} ${ru.slice(3, 6)}-${ru.slice(6, 8)}-${ru.slice(8)}`
+    : value;
+};
+
 export const formatArea = (value: number, locale: Locale) =>
   `${new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US", {
     maximumFractionDigits: 0,
@@ -146,23 +162,54 @@ export const priorityWeight: Record<string, number> = {
   low: 1,
 };
 
+// One rounding rule for every deadline on every screen: hours under a day,
+// whole days under two months, then months ("12 ч", "84 дн.", "3 мес.").
+export const formatDuration = (hours: number, locale: Locale) => {
+  const ru = locale === "ru";
+  if (hours < 24) return `${Math.max(1, Math.ceil(hours))} ${ru ? "ч" : "h"}`;
+  const days = Math.round(hours / 24);
+  if (days < 60) return `${days} ${ru ? "дн." : "d"}`;
+  return `${Math.round(days / 30)} ${ru ? "мес." : "mo"}`;
+};
+
 export const getSlaState = (ticket: Ticket | null, locale: Locale) => {
   const value = slaState(ticket);
-  if (value.state === "none") return { tone: "info", label: "Срок не задан" };
+  // Grey, not green: a finished ticket may still have missed its deadline.
+  if (value.state === "none") return { tone: "muted", label: "Срок не задан" };
+  // The status ("Закрыта", "Решена") already says it; lists show no deadline.
   if (value.state === "finished")
-    return { tone: "success", label: locale === "ru" ? "Отсчёт срока выполнения остановлен" : "Work timer stopped" };
-  const duration =
-    value.hours > 24
-      ? `${new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US", {
-          maximumFractionDigits: 1,
-        }).format(value.hours / 24)} ${locale === "ru" ? "дн." : "d"}`
-      : `${value.hours} ${locale === "ru" ? "ч" : "h"}`;
+    return { tone: "muted", label: "—", finished: true };
+  const duration = formatDuration(value.hours, locale);
   if (value.state === "overdue")
     return { tone: "critical", label: `Просрочено ${duration}` };
   return {
-    tone: value.state === "warning" ? "warning" : "info",
+    tone: value.state === "warning" ? "warning" : "neutral",
     label: `Осталось ${duration}`,
   };
+};
+
+type StatusTicket = { status: string; workState?: string | null; assignedTo?: string | null };
+
+/**
+ * One name and colour for a ticket's state on every screen: lists, cards,
+ * the ticket path and the worker's app. The work-order state refines the
+ * coarse status (a "completed" ticket is "На приёмке" until accepted).
+ * `tone` is a status-pill modifier, see "Status colours" in tokens.css.
+ */
+export const getTicketStatus = (ticket: StatusTicket, locale: Locale) => {
+  const ru = locale === "ru";
+  const { status, workState: work } = ticket;
+  if (work === "awaiting_approval" && ["new", "accepted"].includes(status))
+    return { tone: "waiting_tenant", label: ru ? "На согласовании" : "Awaiting approval" };
+  if (work === "refused")
+    return { tone: "waiting_tenant", label: ru ? "Ожидает переназначения" : "Awaiting reassignment" };
+  if (work === "paused" && status === "in_progress")
+    return { tone: "deferred", label: ru ? "Приостановлена" : "Paused" };
+  if (work === "awaiting_acceptance" && ["completed", "resolved"].includes(status))
+    return { tone: "waiting_tenant", label: ru ? "На приёмке" : "In review" };
+  if (status === "new" && ticket.assignedTo)
+    return { tone: "accepted", label: ru ? "Назначена" : "Assigned" };
+  return { tone: status, label: getTicketStatusLabel(status, locale) };
 };
 
 export const getTicketStatusLabel = (status: string | null, locale: Locale) => {
@@ -211,3 +258,35 @@ export const reconciliationLabel = (status: string) =>
 
 export const countLabel = (count: number, forms: string[]) =>
   `${count} ${forms[count % 100 >= 11 && count % 100 <= 14 ? 2 : count % 10 === 1 ? 0 : count % 10 >= 2 && count % 10 <= 4 ? 1 : 2]}`;
+
+/**
+ * Caption under the tenant's or worker's name: who they act for and where.
+ * A tenant reads as the company with its properties ("ООО Ромашка · 2
+ * объекта"); the UI's currently selected property is not their binding.
+ */
+export const personalIdentityCaption = (
+  roleLabel: string,
+  role: string,
+  overview: {
+    properties: { id: string; name: string }[];
+    units: { id: string; propertyId: string }[];
+    leases: { unitId: string }[];
+    tenants?: { name: string }[];
+  },
+) => {
+  const unitProperty = new Map(overview.units.map((unit) => [unit.id, unit.propertyId]));
+  const leased = new Set(overview.leases.map((lease) => unitProperty.get(lease.unitId)).filter(Boolean));
+  const properties =
+    role === "tenant" && leased.size
+      ? overview.properties.filter((property) => leased.has(property.id))
+      : overview.properties;
+  const companies = role === "tenant" ? [...new Set((overview.tenants ?? []).map((row) => row.name).filter(Boolean))] : [];
+  const who = companies.length === 1 ? companies[0] : roleLabel;
+  const where =
+    properties.length === 1
+      ? properties[0].name
+      : properties.length > 1
+        ? countLabel(properties.length, ["объект", "объекта", "объектов"])
+        : "";
+  return where ? `${who} · ${where}` : who;
+};

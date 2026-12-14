@@ -50,7 +50,7 @@ export function DispatchWorkspace() {
     [tab, setTab] = useState("types");
   const [editing, setEditing] = useState<TicketType | "new" | null>(null),
     [editingTeam, setEditingTeam] = useState<ServiceTeam | "new" | null>(null);
-  const catalog = useResource<{ items: TicketType[] }>(
+  const catalog = useResource<{ items: TicketType[]; configurable?: boolean }>(
     session.token,
     `/api/ticket-types?all=true&propertyId=${encodeURIComponent(property)}`,
     { items: [] },
@@ -98,6 +98,14 @@ export function DispatchWorkspace() {
       </label>
       <Feedback {...catalog} />
       <Feedback {...dispatch} />
+      {catalog.data.configurable === false && (
+        <p className="notice" role="note">
+          У вас нет права «Услуги, материалы и подрядчики» на объект «
+          {overview.properties.find((row) => row.id === property)?.name}», поэтому
+          типы обращений и службы этого объекта здесь не показываются. У заявок
+          типы при этом есть. Право выдаёт администратор.
+        </p>
+      )}
       {tab === "types" ? (
         <Register
           title="Типы обращений"

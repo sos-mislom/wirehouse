@@ -43,7 +43,7 @@
 }
 .reading-photo-empty > span:last-child {
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 .reading-photo-trigger__icon {
   display: grid;
@@ -83,7 +83,7 @@
 .reading-photo-meta > span {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: 12px;
 }
 .reading-photo-actions,
 .readings-actions {
@@ -94,7 +94,7 @@
 }
 .reading-photo-error {
   color: var(--ui-danger);
-  font-size: 13px;
+  font-size: 12px;
 }
 .reading-photo-trigger--error {
   box-shadow: inset 0 0 0 1px var(--ui-danger);
@@ -128,7 +128,7 @@
 .reading-existing p {
   margin: 4px 0 0;
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 .reading-photo-record {
   display: grid;
@@ -248,7 +248,7 @@
   display: grid;
   gap: 4px;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12px;
 }
 .reading-photo-history p {
   margin: 0;

@@ -307,6 +307,10 @@ export function Operations(props: Props) {
             )}
             <Register
               title={tabs[tab] ?? "Записи"}
+              empty={operationEmptyText(
+                tab,
+                Boolean(tabPermission[tab] && hasPermission(user, tabPermission[tab])),
+              )}
               rows={rows}
               selectedId={selectedRow}
               toolbarAction={tabPermission[tab] &&
@@ -334,7 +338,7 @@ export function Operations(props: Props) {
               columns={[
                 {
                   key: "name",
-                  label: "Название",
+                  label: tab === "users" ? "Имя" : "Название",
                   render: (r) => <strong>{r.name ?? r.fullName}</strong>,
                 },
                 {
@@ -347,7 +351,7 @@ export function Operations(props: Props) {
                 },
                 {
                   key: "context",
-                  label: "Контекст",
+                  label: tab === "users" ? "Роль" : "Контекст",
                   render: (r) =>
                     r.unitId
                       ? `Помещение ${unitName(r.unitId)}`
@@ -361,7 +365,7 @@ export function Operations(props: Props) {
                 },
                 {
                   key: "status",
-                  label: "Состояние",
+                  label: tab === "users" ? "Статус" : "Состояние",
                   render: (r) =>
                     tab === "plans"
                       ? `${r.active ? "По расписанию" : "Приостановлен"} · ${r.nextDate}`
@@ -397,17 +401,32 @@ export function Operations(props: Props) {
                 Запись не найдена или недоступна в выбранном контексте.
               </p>
             )}
-            {!rows.length && (
-              <div className="mvp-card empty-state">
-                {tab === "audit"
-                  ? "Изменений пока нет."
-                  : "Записей пока нет. Добавьте первую запись или измените фильтр."}
-              </div>
-            )}
           </>
         ) : null}
         {draft && <OperationEditor model={model} />}
       </div>
     </section>
   );
+}
+
+// One empty state per list: say what belongs here and how it gets filled.
+function operationEmptyText(tab: string, canAdd: boolean) {
+  const what: Record<string, string> = {
+    estimates: "Смет и актов пока нет.",
+    templates: "Регламентов пока нет.",
+    materials: "Материалов пока нет.",
+    contractors: "Подрядчиков пока нет.",
+    equipment: "Оборудования пока нет.",
+    plans: "Графиков ППР пока нет.",
+    services: "Услуг пока нет.",
+    meters: "Счётчиков пока нет.",
+    news: "Объявлений пока нет.",
+    expenses: "Расходов пока нет.",
+    users: "Пользователей пока нет.",
+    access: "Выданных доступов пока нет.",
+    audit: "Изменений пока нет.",
+  };
+  const head = what[tab] ?? "Записей пока нет.";
+  if (tab === "audit") return head;
+  return canAdd ? `${head} Добавьте первую запись кнопкой «+».` : head;
 }

@@ -4,7 +4,7 @@
 .ticket-record-location {
   margin: 6px 0 0;
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
@@ -81,7 +81,7 @@
   }
   .service-ticket-mobile-summary > span {
     color: var(--ui-muted);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 20px;
     overflow-wrap: anywhere;
   }

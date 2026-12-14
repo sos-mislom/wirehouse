@@ -10,8 +10,10 @@ import { useWorkspaceContext } from "../../app/WorkspaceContext";
 import { Button, Input } from "../../ui";
 import { WorkspaceTabs } from "../../ui/WorkspaceTabs";
 import { LoginSitePlan } from "./LoginSitePlan";
-import { getAccessToken } from "../../api/session";
+import { getAccessToken, restoreAuthentication } from "../../api/session";
+import { SESSION_RESTORE_DEFERRED } from "../../state/actions/data";
 import { useEffect, useState, type FormEvent } from "react";
+import { useKeepFocusedFieldVisible } from "../../ui/useKeepFocusedFieldVisible";
 import { apiRequest } from "../../api/client";
 import {
   acceptAuthentication,
@@ -61,6 +63,7 @@ export function LoginPage() {
     hydrateSession,
     totpSetup,
   } = useWorkspaceContext();
+  useKeepFocusedFieldVisible();
 
   useEffect(() => {
     setTenantPasswordMode(false);
@@ -109,6 +112,11 @@ export function LoginPage() {
     }
   }
 
+  // The 2FA code step is its own screen: no "who are you" tabs, a hint where
+  // the code comes from and a way back.
+  const secondStep =
+    (authMode === "staff" && (staffAuthStep === "mfa" || staffAuthStep === "mfa-enroll")) ||
+    (authMode === "tenant" && tenantPasswordMode && Boolean(tenantPasswordMfa));
   return (
     <main className="auth-shell auth-shell--mvp">
       <LoginSitePlan />
@@ -118,7 +126,7 @@ export function LoginPage() {
             <div>
               <strong>{productBrand.name}</strong>
               <span>
-                {isMobileApp ? mobileAudience : productBrand.subtitle}
+                {isMobileApp ? mobileAudience : productBrand.tagline}
               </span>
             </div>
           </div>
@@ -128,7 +136,9 @@ export function LoginPage() {
           <p>
             {tenantConnectionOpen
               ? "Подключить мессенджер"
-              : authMode === "staff"
+              : secondStep
+                ? "Подтверждение входа"
+                : authMode === "staff"
                 ? t.auth.staffTitle
                 : tenantPasswordMode
                   ? "Вход с паролем"
@@ -137,6 +147,7 @@ export function LoginPage() {
         </div>
 
         {!tenantConnectionOpen &&
+          !secondStep &&
           (!isMobileApp ||
             (mobileAllowsPhoneLogin && mobileAllowsPasswordLogin)) && (
             <WorkspaceTabs
@@ -145,13 +156,14 @@ export function LoginPage() {
               onChange={(value) =>
                 setAuthMode(value === "tenant" ? "tenant" : "staff")
               }
-              // In the app people choose who they are; the browser keeps the
-              // sign-in method labels its users already know.
+              // People choose who they are; the sign-in method is chosen
+              // inside (phone or password for tenants). Same words on the
+              // site and in the app; the app lists tenants first.
               items={
                 isMobileApp
                   ? [
-                      { id: "tenant", label: "Клиент" },
-                      { id: "staff", label: "Сотрудник" },
+                      { id: "tenant", label: t.auth.tenantTab },
+                      { id: "staff", label: t.auth.staffTab },
                     ]
                   : [
                       { id: "staff", label: t.auth.staffTab },
@@ -164,8 +176,19 @@ export function LoginPage() {
         {error ? (
           <DismissibleMessage message={error} className="banner banner--error" role="alert" />
         ) : null}
-        {error && getAccessToken() && (
-          <Button onClick={() => void hydrateSession(getAccessToken()!)}>
+        {error && (getAccessToken() || error === SESSION_RESTORE_DEFERRED) && (
+          <Button
+            onClick={() =>
+              void (async () => {
+                // In the browser the access token lives in memory; after a
+                // failed restore only the HttpOnly session cookie remains.
+                const token =
+                  getAccessToken() ??
+                  (await restoreAuthentication().catch(() => null));
+                if (token) await hydrateSession(token);
+              })()
+            }
+          >
             Повторить подключение
           </Button>
         )}
@@ -182,6 +205,7 @@ export function LoginPage() {
                   <Input
                     name="email"
                     type="email"
+                    inputMode="email"
                     autoComplete="username"
                     required
                     onChange={handleFieldChange(setStaffForm)}
@@ -247,12 +271,21 @@ export function LoginPage() {
                     </a>
                   </>
                 ) : null}
+                {staffAuthStep === "mfa" && (
+                  <p className="auth-inline-copy">
+                    Откройте приложение для одноразовых кодов (Яндекс Ключ,
+                    Google Authenticator или другое, где вы настраивали вход) и
+                    введите 6 цифр для bytrix.
+                  </p>
+                )}
                 <label>
-                  <span>{t.auth.mfaCode}</span>
+                  <span>Код из приложения</span>
                   <Input
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     pattern="[0-9]{6}"
+                    maxLength={6}
+                    autoFocus
                     required
                     name="code"
                     onChange={handleFieldChange(setStaffMfaForm)}
@@ -267,6 +300,18 @@ export function LoginPage() {
                 >
                   {t.auth.verifyMfa}
                 </Button>
+                <Button
+                  variant="text"
+                  className="text-button text-button--neutral"
+                  type="button"
+                  disabled={busyAction === "staff-mfa"}
+                  onClick={() => {
+                    setStaffMfaForm((current) => ({ ...current, code: "" }));
+                    setStaffAuthStep("password");
+                  }}
+                >
+                  ← Назад к паролю
+                </Button>
               </form>
             ) : null}
 
@@ -278,6 +323,9 @@ export function LoginPage() {
                   <span>{t.auth.email}</span>
                   <Input
                     name="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="username"
                     onChange={handleFieldChange(setResetForm)}
                     value={resetForm.email}
                   />
@@ -308,6 +356,7 @@ export function LoginPage() {
                   <span>{t.auth.resetCode}</span>
                   <Input
                     inputMode="numeric"
+                    autoComplete="one-time-code"
                     name="code"
                     onChange={handleFieldChange(setResetForm)}
                     value={resetForm.code}
@@ -317,6 +366,7 @@ export function LoginPage() {
                   <span>{t.auth.newPassword}</span>
                   <Input
                     name="password"
+                    autoComplete="new-password"
                     onChange={handleFieldChange(setResetForm)}
                     type="password"
                     value={resetForm.password}
@@ -393,15 +443,18 @@ export function LoginPage() {
               {tenantPasswordMode ? (
                 <label>
                   <span>
-                    {tenantPasswordMfa ? t.auth.mfaCode : t.auth.password}
+                    {tenantPasswordMfa ? "Код из приложения" : t.auth.password}
                   </span>
                   <Input
+                    // A new field for the code, so it takes the focus.
+                    key={tenantPasswordMfa ? "code" : "password"}
                     name={tenantPasswordMfa ? "code" : "password"}
                     type={tenantPasswordMfa ? "text" : "password"}
                     autoComplete={
                       tenantPasswordMfa ? "one-time-code" : "current-password"
                     }
                     inputMode={tenantPasswordMfa ? "numeric" : undefined}
+                    autoFocus={Boolean(tenantPasswordMfa)}
                     pattern={tenantPasswordMfa ? "[0-9]{6}" : undefined}
                     maxLength={tenantPasswordMfa ? 6 : 256}
                     required
@@ -452,6 +505,12 @@ export function LoginPage() {
                     ? t.auth.verifyOtp
                     : t.auth.requestOtp}
               </Button>
+              {tenantPasswordMfa && (
+                <p className="auth-delivery-hint">
+                  Введите 6 цифр из приложения для одноразовых кодов, где вы
+                  настраивали вход в bytrix.
+                </p>
+              )}
               {!tenantPasswordMode && !tenantOtpRequested && (
                 <p className="auth-delivery-hint">
                   Код придёт в подключённый Telegram или VK.
@@ -464,7 +523,8 @@ export function LoginPage() {
               className="text-button"
               disabled={tenantPasswordBusy}
               onClick={() => {
-                setTenantPasswordMode((value) => !value);
+                // From the code step go back to the password, not to SMS.
+                if (!tenantPasswordMfa) setTenantPasswordMode((value) => !value);
                 setTenantPassword("");
                 setTenantPasswordMfa("");
                 setTenantPasswordCode("");
@@ -472,9 +532,9 @@ export function LoginPage() {
                 setNotice("");
               }}
             >
-              {tenantPasswordMode ? "Получить код" : "Войти с паролем"}
+              {tenantPasswordMfa ? "← Назад к паролю" : tenantPasswordMode ? "Получить код" : "Войти с паролем"}
             </Button>
-            <div className="auth-connect-link">
+            {!tenantPasswordMfa && <div className="auth-connect-link">
               <span>Впервые здесь?</span>
               <Button
                 variant="text"
@@ -489,7 +549,7 @@ export function LoginPage() {
               >
                 Подключить мессенджер
               </Button>
-            </div>
+            </div>}
           </>
         )}
       </section>
