@@ -10,6 +10,7 @@ import { AccessWorkspace } from "../business/AccessWorkspace";
 import { ReadingsWorkspace } from "../business/ReadingsWorkspace";
 import { MaintenanceProgress } from "../business/MaintenanceProgress";
 import { MaintenanceImport } from "../platform/MaintenanceImport";
+import { MaintenanceSchedule } from "./MaintenanceSchedule";
 import { Button, IconButton, Select } from "../../ui";
 import { OperationCard } from "./OperationCard";
 import { OperationEditor } from "./OperationEditor";
@@ -289,6 +290,9 @@ export function Operations(props: Props) {
           />
         ) : showRegister ? (
           <>
+            {tab === "plans" ? (
+              <MaintenanceSchedule model={model} selectedId={selectedRow} onSelect={setSelectedRow} />
+            ) : <>
             {tab !== "users" && (
               <div className="workspace-toolbar-row">
                 <Select
@@ -367,9 +371,7 @@ export function Operations(props: Props) {
                   key: "status",
                   label: tab === "users" ? "Статус" : "Состояние",
                   render: (r) =>
-                    tab === "plans"
-                      ? `${r.active ? "По расписанию" : "Приостановлен"} · ${r.nextDate}`
-                      : tab === "users"
+                    tab === "users"
                         ? r.isActive
                           ? "Активен"
                           : "Заблокирован"
@@ -381,6 +383,7 @@ export function Operations(props: Props) {
                 },
               ]}
             />
+            </>}
             {selectedRecord && !draft && (
               <SidePanel
                 title={

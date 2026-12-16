@@ -93,6 +93,9 @@ export function useOperationsModel({
     setDraft((current) => ({
       ...current,
       [key]: value,
+      ...(tab === "plans" && key === "unitId" ? { equipmentId: "" } : {}),
+      ...(tab === "plans" && key === "nextDate" && typeof value === "string" && value
+        ? { planYear: Number(value.slice(0, 4)) } : {}),
       ...(key === "role"
         ? { permissions: rolePermissions[String(value)] }
         : {}),
@@ -112,7 +115,7 @@ export function useOperationsModel({
       cost: 0,
       status: "active",
       recurrence: "months",
-      planYear: new Date().getUTCFullYear(),
+      planYear: new Date().getFullYear(),
       quantity: 1,
       normHours: 0,
       responsibleTeamId: "",

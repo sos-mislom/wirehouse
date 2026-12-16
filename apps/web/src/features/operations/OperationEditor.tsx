@@ -18,6 +18,7 @@ import {EquipmentLocationFields} from './EquipmentLocationFields';
 import {QUEUED_MESSAGE} from '../../platform/outbox';
 import { serviceLabel, serviceParentCandidates, serviceUnitLabels } from "./service-catalog";
 import "./service-catalog.css";
+import { localDay } from "../../shared/calendar";
 export function OperationEditor({ model }: { model: OperationsModel }) {
   const formId = useId();
   const [initialDraft] = useState(() => JSON.stringify(model.draft));
@@ -41,9 +42,11 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
     busy,
   } = model;
   if (!draft) return null;
+  const toggle = tab === "plans" && draft.confirmScheduleChange;
+  const toggleLabel = draft.active ? "Включить график" : "Приостановить график";
   return (
     <SidePanel
-      title={tab === "users" && draft.id ? model.data.users.find((u) => u.id === draft.id)?.fullName || "Пользователь" : `${draft.id ? "Редактирование" : "Новая запись"} · ${tabs[tab]}`}
+      title={toggle ? toggleLabel : tab === "users" && draft.id ? model.data.users.find((u) => u.id === draft.id)?.fullName || "Пользователь" : `${draft.id ? "Редактирование" : "Новая запись"} · ${tabs[tab]}`}
       description={model.notice===QUEUED_MESSAGE?'Ожидает связи':undefined}
       onClose={() => setDraft(null)}
       busy={busy}
@@ -62,7 +65,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
               : tab === "meters" && !draft.id && draft.takeReading
                 ? "Добавить и передать"
                 : tab==='news' && draft.sendNow ? 'Опубликовать и отправить'
-                : "Сохранить"}
+                : toggle ? toggleLabel : "Сохранить"}
           </Button>
           <Button
             variant="secondary"
@@ -84,7 +87,22 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
         <DismissibleMessage message={model.error} className="notice notice--error" role="alert" />
       )}
       <form id={formId} className="form-grid operation-editor-form" onSubmit={save}>
-        {tab === "users" ? (
+        {toggle ? (
+          <div className="form-wide">
+            <strong>{draft.name}</strong>
+            {draft.active ? (
+              <>
+                <p>{draft.leadDays ? `Заявки будут создаваться за ${draft.leadDays} дн. до выполнения.` : "Заявки будут создаваться в день выполнения."} Уже выданные задания сохранятся.</p>
+                <label>
+                  <span>Следующее выполнение</span>
+                  <Input required type="date" value={draft.nextDate} min={localDay()} max={draft.endDate || undefined}
+                    onChange={event => change("nextDate", event.target.value)} />
+                </label>
+                {draft.nextDate < localDay() && <p>Выберите новую дату, чтобы не создавать заявки за прошлые дни.</p>}
+              </>
+            ) : <p>Новые заявки создаваться не будут. Уже выданные задания сохранятся. Следующая дата по плану — {date(draft.nextDate)}.</p>}
+          </div>
+        ) : tab === "users" ? (
           <>
             {input("fullName", "Имя", "text", true)}
             {input("email", "Email", "email", draft.role !== "tenant")}
@@ -173,7 +191,7 @@ export function OperationEditor({ model }: { model: OperationsModel }) {
                     systemId:null,zoneId:null,
                     equipmentId: "",
                     responsibleId: "",
-                    ...(tab === "plans" ? { responsibleTeamId: "", serviceId: null } : {}),
+                    ...(tab === "plans" ? { responsibleTeamId: "", serviceId: null, templateId: null, templateVersion: null } : {}),
                     ...(tab === "services" ? { parentId: null } : {}),
                     ...(tab === "expenses" ? { serviceId: null } : {}),
                   })
