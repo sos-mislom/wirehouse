@@ -27,6 +27,9 @@ export function LoginPage() {
   const [tenantPasswordBusy, setTenantPasswordBusy] = useState(false);
   const [tenantPasswordMfa, setTenantPasswordMfa] = useState("");
   const [tenantPasswordCode, setTenantPasswordCode] = useState("");
+  const [smsSelected, setSmsSelected] = useState(false);
+  const [retryAt, setRetryAt] = useState(0);
+  const [waitSeconds, setWaitSeconds] = useState(0);
   const {
     session,
     overview,
@@ -55,6 +58,7 @@ export function LoginPage() {
     setTenantConnectionOpen,
     setError,
     tenantOtpRequested,
+    setTenantOtpRequested,
     handleTenantVerify,
     handleTenantOtpRequest,
     setTenantForm,
@@ -64,6 +68,43 @@ export function LoginPage() {
     totpSetup,
   } = useWorkspaceContext();
   useKeepFocusedFieldVisible();
+  const messengerEnabled = tenantOnboarding?.messengerOtpEnabled ??
+    tenantOnboarding?.channels.some(channel => channel.enabled);
+  const smsEnabled = Boolean(tenantOnboarding?.smsEnabled);
+  const useSms = smsEnabled && (smsSelected || !messengerEnabled);
+  const otpBusy = busyAction === "tenant-request" || busyAction === "tenant-verify";
+
+  useEffect(() => {
+    if (!retryAt) return;
+    function tick() {
+      const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+      setWaitSeconds(seconds);
+      if (!seconds) setRetryAt(0);
+    }
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
+
+  function resetOtp() {
+    setTenantOtpRequested(false);
+    setTenantForm(form => ({ ...form, otp: "" }));
+    setNotice("");
+    setError("");
+  }
+
+  async function submitCode(event: FormEvent) {
+    event.preventDefault();
+    if (otpBusy) return;
+    if (tenantOtpRequested) {
+      await handleTenantVerify(event, token => {
+        resetOtp();
+        setTenantPasswordMfa(token);
+      });
+    } else if (await handleTenantOtpRequest(event, useSms)) {
+      if (useSms) setRetryAt(Date.now() + 60_000);
+    }
+  }
 
   useEffect(() => {
     setTenantPasswordMode(false);
@@ -116,7 +157,7 @@ export function LoginPage() {
   // the code comes from and a way back.
   const secondStep =
     (authMode === "staff" && (staffAuthStep === "mfa" || staffAuthStep === "mfa-enroll")) ||
-    (authMode === "tenant" && tenantPasswordMode && Boolean(tenantPasswordMfa));
+    (authMode === "tenant" && Boolean(tenantPasswordMfa));
   return (
     <main className="auth-shell auth-shell--mvp">
       <LoginSitePlan />
@@ -153,9 +194,11 @@ export function LoginPage() {
             <WorkspaceTabs
               label="Способ входа"
               value={authMode}
-              onChange={(value) =>
-                setAuthMode(value === "tenant" ? "tenant" : "staff")
-              }
+              onChange={(value) => {
+                if (otpBusy || tenantPasswordBusy) return;
+                resetOtp();
+                setAuthMode(value === "tenant" ? "tenant" : "staff");
+              }}
               // People choose who they are; the sign-in method is chosen
               // inside (phone or password for tenants). Same words on the
               // site and in the app; the app lists tenants first.
@@ -419,13 +462,7 @@ export function LoginPage() {
           <>
             <form
               className="auth-form"
-              onSubmit={
-                tenantPasswordMode
-                  ? tenantPasswordLogin
-                  : tenantOtpRequested
-                    ? handleTenantVerify
-                    : handleTenantOtpRequest
-              }
+              onSubmit={tenantPasswordMode || tenantPasswordMfa ? tenantPasswordLogin : submitCode}
             >
               <label>
                 <span>{t.auth.phone}</span>
@@ -434,13 +471,29 @@ export function LoginPage() {
                   type="tel"
                   autoComplete="tel"
                   required
-                  readOnly={tenantPasswordMode && Boolean(tenantPasswordMfa)}
+                  readOnly={Boolean(tenantPasswordMfa) || tenantOtpRequested || otpBusy}
                   placeholder="+7 999 123-45-67"
                   onChange={handleFieldChange(setTenantForm)}
                   value={tenantForm.phone}
                 />
               </label>
-              {tenantPasswordMode ? (
+              {!tenantPasswordMode && !tenantPasswordMfa && !tenantOtpRequested &&
+                smsEnabled && messengerEnabled && (
+                  <WorkspaceTabs
+                    label="Куда отправить код"
+                    value={useSms ? "sms" : "messenger"}
+                    onChange={value => {
+                      if (otpBusy) return;
+                      setSmsSelected(value === "sms");
+                      setError("");
+                    }}
+                    items={[
+                      { id: "messenger", label: "Мессенджер" },
+                      { id: "sms", label: "СМС" },
+                    ]}
+                  />
+                )}
+              {tenantPasswordMode || tenantPasswordMfa ? (
                 <label>
                   <span>
                     {tenantPasswordMfa ? "Код из приложения" : t.auth.password}
@@ -473,6 +526,7 @@ export function LoginPage() {
                   <span>{t.auth.otp}</span>
                   <Input
                     name="otp"
+                    autoFocus
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     required
@@ -487,23 +541,22 @@ export function LoginPage() {
                 variant="primary"
                 className="primary-button"
                 disabled={
-                  tenantPasswordMode
+                  tenantPasswordMode || tenantPasswordMfa
                     ? tenantPasswordBusy
-                    : busyAction === "tenant-request" ||
-                      busyAction === "tenant-verify" ||
-                      !tenantOnboarding?.channels.some(
-                        (channel) => channel.enabled,
-                      )
+                    : otpBusy || (!tenantOtpRequested &&
+                      (!messengerEnabled && !useSms || useSms && waitSeconds > 0))
                 }
                 type="submit"
               >
-                {tenantPasswordMode
+                {tenantPasswordMode || tenantPasswordMfa
                   ? tenantPasswordMfa
                     ? t.auth.verifyMfa
                     : t.auth.signIn
                   : tenantOtpRequested
                     ? t.auth.verifyOtp
-                    : t.auth.requestOtp}
+                    : useSms
+                      ? waitSeconds ? `Повторить через ${waitSeconds} с` : "Получить код по СМС"
+                      : t.auth.requestOtp}
               </Button>
               {tenantPasswordMfa && (
                 <p className="auth-delivery-hint">
@@ -511,30 +564,34 @@ export function LoginPage() {
                   настраивали вход в bytrix.
                 </p>
               )}
-              {!tenantPasswordMode && !tenantOtpRequested && (
+              {!tenantPasswordMode && !tenantPasswordMfa && tenantOtpRequested && (
+                <Button variant="text" type="button" className="text-button"
+                  disabled={otpBusy} onClick={resetOtp}>
+                  Изменить номер или способ входа
+                </Button>
+              )}
+              {!tenantPasswordMode && !tenantPasswordMfa && !tenantOtpRequested && !useSms && messengerEnabled && (
                 <p className="auth-delivery-hint">
-                  Код придёт в подключённый Telegram или VK.
+                  Код придёт в подключённый мессенджер.
                 </p>
               )}
+              <Button
+                variant="text"
+                type="button"
+                className="text-button"
+                disabled={tenantPasswordBusy || otpBusy}
+                onClick={() => {
+                  resetOtp();
+                  if (!tenantPasswordMfa) setTenantPasswordMode((value) => !value);
+                  setTenantPassword("");
+                  setTenantPasswordMfa("");
+                  setTenantPasswordCode("");
+                }}
+              >
+                {tenantPasswordMfa ? "← Назад" : tenantPasswordMode ? "Получить код" : "Войти с паролем"}
+              </Button>
             </form>
-            <Button
-              variant="text"
-              type="button"
-              className="text-button"
-              disabled={tenantPasswordBusy}
-              onClick={() => {
-                // From the code step go back to the password, not to SMS.
-                if (!tenantPasswordMfa) setTenantPasswordMode((value) => !value);
-                setTenantPassword("");
-                setTenantPasswordMfa("");
-                setTenantPasswordCode("");
-                setError("");
-                setNotice("");
-              }}
-            >
-              {tenantPasswordMfa ? "← Назад к паролю" : tenantPasswordMode ? "Получить код" : "Войти с паролем"}
-            </Button>
-            {!tenantPasswordMfa && <div className="auth-connect-link">
+            {!tenantPasswordMfa && !tenantOtpRequested && tenantOnboarding?.channels.some(channel => channel.enabled) && <div className="auth-connect-link">
               <span>Впервые здесь?</span>
               <Button
                 variant="text"

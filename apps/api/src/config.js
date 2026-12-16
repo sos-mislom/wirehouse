@@ -130,6 +130,10 @@ export const config = {
   otpDeliveryChannels: toList(
     process.env.OTP_DELIVERY_CHANNELS ?? "telegram,vk",
   ),
+  smscApiKey: process.env.SMSC_API_KEY?.trim() ?? "",
+  smscSender: process.env.SMSC_SENDER?.trim() ?? "",
+  smsDailyLimit: Number(process.env.SMS_DAILY_LIMIT ?? 30),
+  smsKazakhstan: process.env.SMS_KAZAKHSTAN === "true",
   allowOtpWithoutDelivery: process.env.ALLOW_OTP_WITHOUT_DELIVERY === "true",
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN ?? "",
   telegramOtpChatIds: toJsonObject(process.env.TELEGRAM_OTP_CHAT_IDS_JSON),

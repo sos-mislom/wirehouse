@@ -6,6 +6,7 @@ export function createOperationalMonitor({ db, metrics = operationalMetrics, log
   const eventLoop = monitorEventLoopDelay({ resolution: 20 });
   eventLoop.enable();
   let running;
+  let latest;
   let unpersistedDatabaseFailures = 0;
   const processState = () => {
     const memory = process.memoryUsage();
@@ -13,6 +14,10 @@ export function createOperationalMonitor({ db, metrics = operationalMetrics, log
     return { rssBytes: memory.rss, heapUsedBytes: memory.heapUsed, heapTotalBytes: memory.heapTotal, eventLoopDelayMs: { mean: ms(eventLoop.mean), max: ms(eventLoop.max), p99: ms(eventLoop.percentile(99)) } };
   };
   return {
+    // Reuse the background collection. A scrape must never start SQL queries.
+    metricsSnapshot() {
+      return { ...latest, metrics: metrics.snapshot(), process: processState() };
+    },
     async snapshot() {
       return { ...await db.operationalState(), metrics: metrics.snapshot(), process: processState() };
     },
@@ -30,11 +35,14 @@ export function createOperationalMonitor({ db, metrics = operationalMetrics, log
           return { ok: false, code: "DATABASE_UNAVAILABLE" };
         }
         await db.integrationCircuitCheckHeartbeats?.();
+        let sample;
         const transitions = await db.operationalScope({}, async () => {
           const state = await db.operationalState();
+          sample = { queues: state.queues, clients: state.clients, pool: state.pool, integrations: state.integrations };
           const outage = unpersistedDatabaseFailures ? await db.operationalSyncIncidents([{ key: "database.unavailable", service: "database", severity: "critical", active: true, value: unpersistedDatabaseFailures, threshold: 1 }]) : [];
           return [...outage, ...await db.operationalSyncIncidents(operationalAlertFacts(metrics.snapshot(), state))];
         });
+        latest = { state: sample, collectedAt: Date.now() };
         unpersistedDatabaseFailures = 0;
         for (const transition of transitions) logger({ event: "operational_alert", ...transition });
         return { ok: true };

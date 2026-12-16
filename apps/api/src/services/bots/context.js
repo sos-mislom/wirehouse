@@ -2,6 +2,7 @@ import { defaultTicketPriority } from "../../../../../packages/contracts/src/tic
 import { contextCan } from "../../domain/context-access.js";
 import { isOpenTicket } from "../../../../../packages/contracts/src/domain.js";
 import { config } from "../../config.js";
+import { smsEnabled } from "../smsc.js";
 import { hasPermission } from "../../../../../packages/contracts/src/permissions.ts";
 
 export function createBotContextManager(deps) {
@@ -14,6 +15,14 @@ export function createBotContextManager(deps) {
   } = deps;
 
   const tenantOnboardingPayload = () => ({
+    smsEnabled: smsEnabled(config),
+    smsKazakhstan: smsEnabled(config) && config.smsKazakhstan,
+    messengerOtpEnabled: Boolean(
+      (config.otpDeliveryChannels.includes("telegram") && config.telegramBotToken) ||
+      (config.otpDeliveryChannels.includes("vk") && config.vkGroupToken) ||
+      (config.otpDeliveryChannels.includes("whatsapp") && config.whatsappAccessToken &&
+        config.whatsappPhoneNumberId && config.whatsappOtpTemplateName),
+    ),
     channels: [
       {
         id: "telegram",

@@ -105,14 +105,14 @@ export function createAuthChallenges({
     mfaChallengeStore.delete(token);
     return { user: fresh, client: entry.client };
   };
-  const saveOtp = ({ phone, code, channels }) => {
+  const saveOtp = ({ userId, phone, code, channels }) => {
     const nonce = crypto.randomUUID(),
       expiresAt = new Date(Date.now() + config.tenantOtpTtlMs).toISOString();
     otpStore.set(
       phone,
       {
         nonce,
-        codeHash: digest(`otp:${phone}:${nonce}:${code}`),
+        codeHash: digest(`tenant-login:${userId}:${phone}:${nonce}:${code}`),
         expiresAt,
         attempts: 0,
         channels,
@@ -120,7 +120,7 @@ export function createAuthChallenges({
       config.tenantOtpTtlMs,
     );
   };
-  const verifyOtp = (phone, code) => {
+  const verifyOtp = (phone, code, userId) => {
     const entry = otpStore.get(phone);
     if (!entry?.codeHash || Date.parse(entry.expiresAt) <= Date.now()) {
       otpStore.delete(phone);
@@ -135,7 +135,7 @@ export function createAuthChallenges({
     if (
       !secretEqual(
         entry.codeHash,
-        digest(`otp:${phone}:${entry.nonce}:${code}`),
+        digest(`tenant-login:${userId}:${phone}:${entry.nonce}:${code}`),
       )
     )
       throw failure("OTP_INVALID");

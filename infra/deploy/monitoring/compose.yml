@@ -1,0 +1,81 @@
+name: bytrix-monitor
+x-hardened: &hardened
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp:size=32m,noexec,nosuid,nodev"]
+  logging:
+    driver: local
+    options:
+      max-size: "5m"
+      max-file: "2"
+
+services:
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    user: "65534:65534"
+    networks: [monitor, scrape]
+    mem_limit: 192m
+    cpus: 0.3
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --query.max-concurrency=4
+      - --query.max-samples=500000
+    volumes:
+      - prom-data:/prometheus
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./keys/scrape:/run/secrets/scrape:ro
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    user: "472:0"
+    networks: [monitor, loopback]
+    mem_limit: 384m
+    cpus: 0.5
+    ports: ["127.0.0.1:13307:3000"]
+    environment:
+      GF_SERVER_DOMAIN: grafana.bytrix.localhost
+      GF_SERVER_ENFORCE_DOMAIN: "true"
+      GF_SERVER_ROOT_URL: http://grafana.bytrix.localhost:13307/
+      GF_SECURITY_ADMIN_USER: bytrix_admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/admin
+      GF_SECURITY_SECRET_KEY__FILE: /run/secrets/secret
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SECURITY_ALLOW_EMBEDDING: "false"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_SECURITY_DISABLE_BRUTE_FORCE_LOGIN_PROTECTION: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_LOGIN_COOKIE_NAME: bytrix_monitor_session
+      GF_AUTH_LOGIN_MAXIMUM_INACTIVE_LIFETIME_DURATION: 30m
+      GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION: 8h
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_ORG_CREATE: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/boards/bytrix.json
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./keys/admin:/run/secrets/admin:ro
+      - ./keys/secret:/run/secrets/secret:ro
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./boards:/etc/grafana/boards:ro
+
+volumes:
+  grafana-data: {}
+  prom-data: {}
+
+networks:
+  # Docker does not forward published ports on internal-only networks.
+  loopback: {}
+  monitor:
+    internal: true
+  scrape:
+    external: true
+    name: bytrix_scrape

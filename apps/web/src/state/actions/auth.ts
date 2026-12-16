@@ -240,53 +240,62 @@ export function useAuthActions(
     }
   };
 
-  const handleTenantOtpRequest = async (event: FormEvent) => {
+  const handleTenantOtpRequest = async (event: FormEvent, sms = false) => {
     event.preventDefault();
     setBusyAction("tenant-request");
     setError("");
+    setNotice("");
 
     try {
       await apiRequest("/api/auth/tenant/request-otp", {
         method: "POST",
         body: {
           phone: tenantForm.phone,
+          ...(sms ? { channel: "sms" } : {}),
           client: await signInDevice(),
         },
       });
       setTenantOtpRequested(true);
-      setNotice(t.messages.otpSent);
+      setNotice(sms ? "Если номер зарегистрирован, код придёт по СМС" : t.messages.otpSent);
+      return true;
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
           ? caughtError.message
-          : "OTP request failed",
+          : "Не удалось запросить код",
       );
+      return false;
     } finally {
       setBusyAction("");
     }
   };
 
-  const handleTenantVerify = async (event: FormEvent) => {
+  const handleTenantVerify = async (event: FormEvent, onMfa: (token: string) => void) => {
     event.preventDefault();
     setBusyAction("tenant-verify");
     setError("");
 
     try {
       await waitForAuthenticationIdle();
-      const result = await apiRequest<AuthEnvelope>(
+      const result = await apiRequest<AuthEnvelope | { mfaRequired: true; mfaToken: string }>(
         "/api/auth/tenant/verify-otp",
         {
           method: "POST",
           body: { ...tenantForm, client: await signInDevice() },
         },
       );
+      if ("mfaRequired" in result) {
+        setNotice("");
+        onMfa(result.mfaToken);
+        return;
+      }
       await acceptAuthentication(result);
       await hydrateSession(result.token);
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
           ? caughtError.message
-          : "OTP verification failed",
+          : "Не удалось проверить код",
       );
     } finally {
       setBusyAction("");

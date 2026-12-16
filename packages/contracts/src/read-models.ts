@@ -554,6 +554,9 @@ export type TenantOnboardingChannel = {
 
 export type TenantOnboarding = {
   channels: TenantOnboardingChannel[];
+  smsEnabled?: boolean;
+  smsKazakhstan?: boolean;
+  messengerOtpEnabled?: boolean;
 };
 export type FloorplanPreview = {
   id: string;

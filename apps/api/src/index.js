@@ -1,3 +1,4 @@
+import { createConfirmations } from "./services/confirmations.js";
 import { attachRealtime } from "./realtime/server.js";
 import { createBusinessWorkflowRoutes } from "./routes/business-workflows.js";
 import { createDocumentsRegistryRoutes } from "./routes/documents-registry.js";
@@ -30,6 +31,7 @@ import { createPropertiesRoutes } from "./routes/properties.js";
 import { createSystemRoutes } from "./routes/system.js";
 import { createObservabilityRoutes } from "./routes/observability.js";
 import { createOperationalMonitor } from "./services/operational-monitor.js";
+import { startMetricsServer } from "./services/prometheus.js";
 import {createBackgroundJobsService} from './services/background-jobs.js';
 import {createBackgroundJobsRoutes} from './routes/background-jobs.js';
 import {createIndexedSearchRoutes} from './routes/indexed-search.js';
@@ -243,20 +245,13 @@ const {
 const {
   timeoutSignal,
   fetchJson,
-  buildOtpMessage,
-  buildPasswordResetMessage,
-  hashResetCode,
   encodeEmailHeader,
   smtpRead,
   smtpCommand,
   createSmtpSocket,
   sendEmail,
-  createMfaChallenge,
-  consumeMfaChallenge,
   sendTelegramText,
   answerTelegramCallback,
-  sendTelegramOtp,
-  sendVkOtp,
   sendVkText,
   downloadUrlBuffer,
   extractTelegramMedia,
@@ -264,14 +259,10 @@ const {
   extractVkMedia,
   isCompletionText,
   sendWhatsAppOtp,
-  deliverTenantOtp,
-  deliverPasswordResetCode,
-} = createDeliveryService({
-  mfaChallengeStore,
-  normalizeWhatsAppPhone,
-  normalizePhoneKey,
-  db,
-  getMappedValue,
+} = createDeliveryService({ normalizeWhatsAppPhone, db });
+const confirmations = createConfirmations({
+  db, config, authChallenges, createOtpCode, normalizePhoneKey, getMappedValue,
+  sendTelegramText, sendVkText, sendWhatsAppOtp, sendEmail,
 });
 const notificationPush = createPushService({
   config: readPushConfig(),
@@ -442,18 +433,11 @@ const routes = [
     db,
     unauthorized,
     ok,
-    createMfaChallenge,
     sanitizeUser,
-    consumeMfaChallenge,
-    mfaChallengeStore,
-    createOtpCode,
-    deliverPasswordResetCode,
+    confirmations,
     serviceUnavailable,
-    hashResetCode,
     normalizePhoneKey,
     notFound,
-    deliverTenantOtp,
-    otpStore,
     requireAuth,
     forbidden,
   }),
@@ -879,6 +863,7 @@ const maintenanceTimer = setInterval(performMaintenance, 60_000);
 maintenanceTimer.unref();
 const performOperationalCycle=()=>backgroundJobs.run('observability',async()=>{const result=await operationalMonitor.cycle();if(result?.ok===false)throw Object.assign(new Error('Operational collection failed'),{code:safeTraceCode(result.code,'OPERATIONAL_STATE_UNAVAILABLE')});}).catch(error=>console.error('Operational job failed',{code:safeTraceCode(error.code,'JOB_EXECUTION_FAILED')}));
 await performOperationalCycle();
+const metricsServer = await startMetricsServer({ monitor: operationalMonitor, tokenFile: process.env.BYTRIX_METRICS_TOKEN_FILE });
 const operationalTimer = setInterval(() => { void performOperationalCycle(); }, 60_000);
 operationalTimer.unref();
 server.listen(config.port, config.host, () => {
@@ -890,6 +875,7 @@ for (const signal of ["SIGTERM", "SIGINT"])
   process.once(signal, async () => {
     clearInterval(maintenanceTimer);
     clearInterval(operationalTimer);
+    await metricsServer?.close();
     await realtime.close();
     server.close(async () => {
       await maintenanceRunning;

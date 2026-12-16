@@ -12,6 +12,7 @@ if [[ -f compose.tls.yml ]]; then compose_args+=(-f compose.tls.yml); fi
 runtime_args=("${compose_args[@]}")
 if [[ -f compose.logging.yml ]]; then runtime_args+=(-f compose.logging.yml); fi
 if [[ -f compose.runtime.yml ]]; then runtime_args+=(-f compose.runtime.yml); fi
+if [[ -f compose.monitoring.yml ]]; then runtime_args+=(-f compose.monitoring.yml); fi
 release_tag=${1:?Usage: update-wirehouse.sh RELEASE_TAG [ARCHIVE] [migrate|status] [PREBUILT_IMAGE_ID]}
 [[ "$release_tag" =~ ^[A-Za-z0-9_.-]+$ ]] || exit 2
 archive=$(realpath -- "${2:-release.tar.gz}")
@@ -30,6 +31,7 @@ cp .env compose.yml deployed-revision.txt "$release/previous-deployment/"
 if [[ -f compose.network.yml ]]; then cp compose.network.yml "$release/previous-deployment/"; fi
 if [[ -f compose.fcm.yml ]]; then cp compose.fcm.yml "$release/previous-deployment/"; fi
 if [[ -f compose.runtime.yml ]]; then cp compose.runtime.yml "$release/previous-deployment/"; fi
+if [[ -f compose.monitoring.yml ]]; then cp compose.monitoring.yml "$release/previous-deployment/"; fi
 if [[ -f compose.tls.yml ]]; then cp compose.tls.yml "$release/previous-deployment/"; fi
 if [[ -f compose.logging.yml ]]; then cp compose.logging.yml "$release/previous-deployment/"; fi
 readlink -f /var/www/wirehouse/current > "$release/previous-deployment/web-release.txt"

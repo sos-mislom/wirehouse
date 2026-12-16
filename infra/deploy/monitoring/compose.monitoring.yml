@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      BYTRIX_METRICS_TOKEN_FILE: /run/secrets/bytrix-metrics
+    volumes:
+      - ./monitoring/keys/api:/run/secrets/bytrix-metrics:ro
+    networks: [default, scrape]
+networks:
+  scrape:
+    external: true
+    name: bytrix_scrape

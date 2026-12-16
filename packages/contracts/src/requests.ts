@@ -404,7 +404,11 @@ export const requestContracts: {
   {
     method: "POST",
     path: /^\/api\/auth\/tenant\/request-otp$/,
-    schema: z.strictObject({ phone,client:authClientInput.optional() }),
+    schema: z.strictObject({
+      phone,
+      channel: z.enum(["messenger", "sms"]).optional(),
+      client: authClientInput.optional(),
+    }),
   },
   {
     method: "POST",

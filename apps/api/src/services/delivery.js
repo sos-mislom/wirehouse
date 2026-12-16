@@ -5,11 +5,8 @@ import tls from "node:tls";
 import { config } from "../config.js";
 import { callWithIntegrationCircuit } from "../domain/integration-circuit.js";
 export function createDeliveryService({
-  mfaChallengeStore,
   normalizeWhatsAppPhone,
-  normalizePhoneKey,
   db,
-  getMappedValue,
 }) {
   const timeoutSignal = (timeoutMs = 8000) => {
     const controller = new AbortController();
@@ -43,18 +40,6 @@ export function createDeliveryService({
     if(!service)return fetchJsonRaw(url,options);
     return callWithIntegrationCircuit(db,service,'default',signal=>fetchJsonRaw(url,options,signal));
   };
-
-  const buildOtpMessage = (code) =>
-    `Код входа в bytrix: ${code}. Никому не сообщайте код. Он действует 5 минут.`;
-
-  const buildPasswordResetMessage = (code) =>
-    `Код восстановления пароля bytrix: ${code}. Если вы не запрашивали сброс, сообщите администратору. Код действует 10 минут.`;
-
-  const hashResetCode = ({ userId, code }) =>
-    crypto
-      .createHash("sha256")
-      .update(`${userId}:${code}:${config.jwtSecret}`)
-      .digest("hex");
 
   const encodeEmailHeader = (value) => {
     const text = String(value ?? "");
@@ -168,34 +153,6 @@ export function createDeliveryService({
   };
   const sendEmail=input=>callWithIntegrationCircuit(db,'smtp','default',signal=>sendEmailRaw(input,signal));
 
-  const createMfaChallenge = (user) => {
-    const challenge = crypto.randomUUID();
-    mfaChallengeStore.set(
-      challenge,
-      {
-        userId: user.id,
-        attempts: 0,
-      },
-      config.mfaChallengeTtlMs,
-    );
-    return challenge;
-  };
-
-  const consumeMfaChallenge = (challenge) => {
-    const entry = mfaChallengeStore.get(challenge);
-    if (!entry) {
-      mfaChallengeStore.delete(challenge);
-      return null;
-    }
-    entry.attempts += 1;
-    if (entry.attempts > 5) {
-      mfaChallengeStore.delete(challenge);
-      return null;
-    }
-    mfaChallengeStore.set(challenge, entry, config.mfaChallengeTtlMs);
-    return entry;
-  };
-
   const sendTelegramText = async ({ chatId, text, replyMarkup = null }) => {
     const payload = await fetchJson(
       `https://api.telegram.org/bot${config.telegramBotToken}/sendMessage`,
@@ -235,19 +192,6 @@ export function createDeliveryService({
         }),
       },
     );
-  };
-
-  const sendTelegramOtp = async ({ chatId, code }) =>
-    sendTelegramText({
-      chatId,
-      text: buildOtpMessage(code),
-    });
-
-  const sendVkOtp = async ({ userId, code }) => {
-    return sendVkText({
-      userId,
-      message: buildOtpMessage(code),
-    });
   };
 
   const sendVkText = async ({ userId, message, keyboard = null }) => {
@@ -438,189 +382,16 @@ export function createDeliveryService({
     }
   };
 
-  const deliverTenantOtp = async ({ user, phone, code }) => {
-    const phoneKey = normalizePhoneKey(phone);
-    const tenant = user.tenant_id ? db.getTenant(user.tenant_id) : null;
-    const telegramBinding = db.getOtpBinding("telegram", phoneKey);
-    const vkBinding = db.getOtpBinding("vk", phoneKey);
-    const telegramChatId =
-      tenant?.telegram_chat_id ??
-      telegramBinding?.recipient_id ??
-      getMappedValue(
-        config.telegramOtpChatIds,
-        phone,
-        phoneKey,
-        user.id,
-        user.tenant_id,
-      );
-    const vkUserId =
-      tenant?.vk_user_id ??
-      vkBinding?.recipient_id ??
-      getMappedValue(
-        config.vkOtpUserIds,
-        phone,
-        phoneKey,
-        user.id,
-        user.tenant_id,
-      );
-    const channels = new Set(config.otpDeliveryChannels);
-    const tasks = [];
-
-    if (channels.has("telegram") && config.telegramBotToken && telegramChatId) {
-      tasks.push({
-        channel: "telegram",
-        run: () => sendTelegramOtp({ chatId: telegramChatId, code }),
-      });
-    }
-
-    if (channels.has("vk") && config.vkGroupToken && vkUserId) {
-      tasks.push({
-        channel: "vk",
-        run: () => sendVkOtp({ userId: vkUserId, code }),
-      });
-    }
-
-    if (
-      channels.has("whatsapp") &&
-      config.whatsappAccessToken &&
-      config.whatsappPhoneNumberId &&
-      config.whatsappOtpTemplateName
-    ) {
-      tasks.push({
-        channel: "whatsapp",
-        run: () => sendWhatsAppOtp({ phone, code }),
-      });
-    }
-
-    if (tasks.length === 0) {
-      return {
-        delivered: false,
-        channels: [],
-        errors: [
-          "Сначала привяжите Telegram или VK во вкладке арендатора, затем запросите код ещё раз",
-        ],
-      };
-    }
-
-    const results = await Promise.all(
-      tasks.map(async (task) => {
-        try {
-          await task.run();
-          return {
-            channel: task.channel,
-            ok: true,
-          };
-        } catch (error) {
-          return {
-            channel: task.channel,
-            ok: false,
-            error: error instanceof Error ? error.message : "Delivery failed",
-          };
-        }
-      }),
-    );
-
-    return {
-      delivered: results.some((result) => result.ok),
-      channels: results
-        .filter((result) => result.ok)
-        .map((result) => result.channel),
-      errors: results
-        .filter((result) => !result.ok)
-        .map((result) => `${result.channel}: ${result.error}`),
-    };
-  };
-
-  const deliverPasswordResetCode = async ({ user, code }) => {
-    const bindings = db.getActiveOtpBindingsForUser(user);
-    const tasks = bindings
-      .filter((binding) => config.otpDeliveryChannels.includes(binding.channel))
-      .map((binding) => ({
-        channel: binding.channel,
-        run: () => {
-          if (binding.channel === "telegram" && config.telegramBotToken) {
-            return sendTelegramText({
-              chatId: binding.recipient_id,
-              text: buildPasswordResetMessage(code),
-            });
-          }
-          if (binding.channel === "vk" && config.vkGroupToken) {
-            return sendVkText({
-              userId: binding.recipient_id,
-              message: buildPasswordResetMessage(code),
-            });
-          }
-          throw new Error("Channel is not configured");
-        },
-      }));
-
-    if (config.notificationChannels.includes("email") && user.email) {
-      tasks.push({
-        channel: "email",
-        run: () =>
-          sendEmail({
-            to: user.email,
-            subject: "Код восстановления пароля bytrix",
-            text: buildPasswordResetMessage(code),
-          }),
-      });
-    }
-
-    if (tasks.length === 0) {
-      return {
-        delivered: false,
-        channels: [],
-        errors: [
-          "Сначала привяжите Telegram или VK к телефону сотрудника, затем запросите восстановление ещё раз",
-        ],
-      };
-    }
-
-    const results = await Promise.all(
-      tasks.map(async (task) => {
-        try {
-          await task.run();
-          return {
-            channel: task.channel,
-            ok: true,
-          };
-        } catch (error) {
-          return {
-            channel: task.channel,
-            ok: false,
-            error: error instanceof Error ? error.message : "Delivery failed",
-          };
-        }
-      }),
-    );
-
-    return {
-      delivered: results.some((result) => result.ok),
-      channels: results
-        .filter((result) => result.ok)
-        .map((result) => result.channel),
-      errors: results
-        .filter((result) => !result.ok)
-        .map((result) => `${result.channel}: ${result.error}`),
-    };
-  };
   return {
     timeoutSignal,
     fetchJson,
-    buildOtpMessage,
-    buildPasswordResetMessage,
-    hashResetCode,
     encodeEmailHeader,
     smtpRead,
     smtpCommand,
     createSmtpSocket,
     sendEmail,
-    createMfaChallenge,
-    consumeMfaChallenge,
     sendTelegramText,
     answerTelegramCallback,
-    sendTelegramOtp,
-    sendVkOtp,
     sendVkText,
     downloadUrlBuffer,
     extractTelegramMedia,
@@ -628,7 +399,5 @@ export function createDeliveryService({
     extractVkMedia,
     isCompletionText,
     sendWhatsAppOtp,
-    deliverTenantOtp,
-    deliverPasswordResetCode,
   };
 }

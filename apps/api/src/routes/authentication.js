@@ -15,11 +15,8 @@ export function createAuthRoutes({
   notFound,
   serviceUnavailable,
   sanitizeUser,
-  createOtpCode,
-  deliverPasswordResetCode,
-  hashResetCode,
+  confirmations,
   normalizePhoneKey,
-  deliverTenantOtp,
   requireAuth,
   authenticate,
   authSessions,
@@ -44,6 +41,15 @@ export function createAuthRoutes({
       authSessions.finishAuthentication(request, response, envelope),
     );
   };
+  const finishTenantLogin = async (request, response, user, client) => {
+    if (user.totp_enabled) {
+      ok(response, authChallenges.createMfaChallenge(user, client, {
+        loginPurpose: "tenant-password",
+      }));
+      return;
+    }
+    await signIn(request, response, user, client);
+  };
   return async (request, response, url) => {
     const path = url.pathname,
       method = request.method;
@@ -66,29 +72,14 @@ export function createAuthRoutes({
           phone,
           body.client,
         );
-        const candidates = db.data.users.filter(
-          (user) =>
-            user.role === "tenant" &&
-            user.is_active === 1 &&
-            normalizePhoneKey(user.phone) === phone,
-        );
-        const user = candidates.length === 1 ? candidates[0] : null;
+        const user = confirmations.tenantForPhone(phone);
         if (!user || !verifyPassword(body.password, user.password_hash))
           throw new AuthPolicyError(
             "Неверный телефон или пароль",
             401,
             "INVALID_CREDENTIALS",
           );
-        if (user.totp_enabled) {
-          ok(
-            response,
-            authChallenges.createMfaChallenge(user, body.client, {
-              loginPurpose: "tenant-password",
-            }),
-          );
-          return true;
-        }
-        await signIn(request, response, user, body.client);
+        await finishTenantLogin(request, response, user, body.client);
         return true;
       }
       if (method === "POST" && path === "/api/auth/tenant/verify-password-2fa") {
@@ -297,25 +288,7 @@ export function createAuthRoutes({
           body.email.toLowerCase(),
           body.client,
         );
-        const user = db.getUserByEmail(body.email.toLowerCase());
-        if (!user || user.role === "tenant") {
-          ok(response, { success: true, channels: [] });
-          return true;
-        }
-        const code = createOtpCode(),
-          delivery = await deliverPasswordResetCode({ user, code });
-        if (!delivery.delivered) {
-          serviceUnavailable(response, "Восстановление пароля пока недоступно");
-          return true;
-        }
-        db.createPasswordReset({
-          userId: user.id,
-          codeHash: hashResetCode({ userId: user.id, code }),
-          expiresAt: new Date(
-            Date.now() + config.passwordResetTtlMs,
-          ).toISOString(),
-        });
-        ok(response, { success: true, channels: delivery.channels });
+        ok(response, await confirmations.requestPasswordReset(body.email.toLowerCase()));
         return true;
       }
       if (method === "POST" && path === "/api/auth/password-reset/confirm") {
@@ -326,26 +299,8 @@ export function createAuthRoutes({
           body.email.toLowerCase(),
           body.client,
         );
-        const user = db.getUserByEmail(body.email.toLowerCase()),
-          reset = user && db.getActivePasswordReset(user.id);
-        if (!user || user.role === "tenant" || !reset || reset.attempts >= 5)
-          throw new AuthPolicyError(
-            "Код недействителен или истёк",
-            401,
-            "RESET_INVALID",
-          );
-        db.incrementPasswordResetAttempts(reset.id);
-        if (
-          reset.code_hash !==
-          hashResetCode({ userId: user.id, code: body.code })
-        )
-          throw new AuthPolicyError(
-            "Код недействителен или истёк",
-            401,
-            "RESET_INVALID",
-          );
+        const user = confirmations.verifyPasswordReset(body.email.toLowerCase(), body.code);
         db.updateUserPassword(user.id, body.password);
-        db.consumePasswordReset(reset.id);
         await db.authRevokeUserSessions(user.id, "password_reset");
         ok(response, { success: true });
         return true;
@@ -354,34 +309,15 @@ export function createAuthRoutes({
         const body = await parseJsonBody(request),
           phone = normalizePhoneKey(body.phone);
         await authSessions.rateLimit(request, "otp-send", phone, body.client);
-        const user = db.getTenantUserByPhone(phone);
-        if (!user) {
-          notFound(response);
-          return true;
-        }
-        const code = config.tenantOtpCode ?? createOtpCode(),
-          delivery = await deliverTenantOtp({ user, phone, code });
-        if (!delivery.delivered && !config.allowOtpWithoutDelivery) {
-          serviceUnavailable(response, "Не получилось отправить код. Попробуйте позже или войдите по паролю.");
-          return true;
-        }
-        authChallenges.saveOtp({ phone, code, channels: delivery.channels });
-        ok(response, { success: true, channels: delivery.channels });
+        ok(response, await confirmations.requestTenantLogin(phone, body.channel));
         return true;
       }
       if (method === "POST" && path === "/api/auth/tenant/verify-otp") {
         const body = await parseJsonBody(request),
           phone = normalizePhoneKey(body.phone);
         await authSessions.rateLimit(request, "otp-verify", phone, body.client);
-        const user = db.getTenantUserByPhone(phone);
-        if (!user)
-          throw new AuthPolicyError(
-            "Код недействителен или истёк",
-            401,
-            "OTP_INVALID",
-          );
-        authChallenges.verifyOtp(phone, body.otp);
-        await signIn(request, response, user, body.client);
+        const user = confirmations.verifyTenantLogin(phone, body.otp);
+        await finishTenantLogin(request, response, user, body.client);
         return true;
       }
       if (method === "GET" && path === "/api/integrations/bot-links") {
