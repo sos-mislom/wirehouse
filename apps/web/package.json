@@ -13,7 +13,7 @@
     "@capacitor/filesystem": "7.1.9",
     "@capacitor/preferences": "7.0.4",
     "@capacitor/push-notifications": "7.0.7",
-    "@capacitor/share": "7.0.4",
+    "@capacitor/share": "9.0.2",
     "@fingerprintjs/fingerprintjs": "5.0.1",
     "@fontsource-variable/onest": "5.3.1",
     "pdfjs-dist": "6.5.438",
